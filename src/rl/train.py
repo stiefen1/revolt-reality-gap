@@ -1,3 +1,16 @@
+def _make_tb_run_name(base: str, combo: dict) -> str:
+    """Build a TensorBoard run name that encodes the active overrides.
+
+    Single run  → "demo"
+    Array task  → "demo__lr=0.0003__n_wpts=2"
+    """
+    if not combo:
+        return base
+    # Use only the last part of each dot-path key for brevity
+    parts = [f"{k.split('.')[-1]}={v}" for k, v in combo.items()]
+    return base + "__" + "__".join(parts)
+
+
 if __name__ == "__main__":
     from src.rl.env import TrajTrackingEnv
     from src.rl.configs import TrainCfg
@@ -44,6 +57,7 @@ if __name__ == "__main__":
 
     # Apply per-task overrides when running inside a SLURM array
     task_id_str = os.environ.get("SLURM_ARRAY_TASK_ID")
+    combo = {}
     if task_id_str is not None and args.combinations is not None:
         import json as _json
         from src.utils.configs import apply_overrides
@@ -52,6 +66,9 @@ if __name__ == "__main__":
         combo = combos[int(task_id_str)]
         print(f"Array task {task_id_str}: applying overrides {combo}")
         cfg = TrainCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
+
+    # Unique run ID: timestamp + task ID (prevents path collisions across array workers)
+    run_id = f"{today_and_now}_task{task_id_str}" if task_id_str is not None else today_and_now
 
     rl_cfg = cfg.rl
     io_cfg = cfg.io
@@ -62,11 +79,11 @@ if __name__ == "__main__":
     alg_cfg = rl_cfg["alg"]
     n_envs = rl_cfg.get("n_envs", 1)
     requested_device = cfg.as_dict()["device"]
-    checkpoints_path = os.path.join(root_dir, checkpoints_cfg.pop("dir"), alg_cfg["name"], today_and_now)
+    checkpoints_path = os.path.join(root_dir, checkpoints_cfg.pop("dir"), alg_cfg["name"], run_id)
     os.makedirs(pathlib.Path(checkpoints_path), exist_ok=True)
 
     # Create path for final model
-    models_path = os.path.join(root_dir, io_cfg["final_model_dir"], alg_cfg["name"], today_and_now, name_prefix)
+    models_path = os.path.join(root_dir, io_cfg["final_model_dir"], alg_cfg["name"], run_id, name_prefix)
     os.makedirs(pathlib.Path(models_path).parent, exist_ok=True)
 
     # Export observation space (will be loaded at test time)
@@ -121,7 +138,7 @@ if __name__ == "__main__":
 
     model.learn(
         total_timesteps=int(float(rl_cfg["total_timesteps"])),
-        tb_log_name=name_prefix,
+        tb_log_name=_make_tb_run_name(name_prefix, combo),
         callback=checkpoint_callback,
         log_interval=io_cfg["logging"]["interval"]
     )
