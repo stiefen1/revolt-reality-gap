@@ -24,6 +24,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
     wpts_space_multiplicator: int   # Provided in .yaml    
     max_steps: int                  # Provided in .yaml 
     simple_path: bool               # Provided in .yaml     
+    reward_params: Dict             # Provided in .yaml     
     metadata = {"render_modes": ["human"], "render_fps": 30}
     actuators_params = RevoltThrusterParameters()
 
@@ -52,7 +53,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.fault_params = np.array(fault_params)
         self.path_params = self.cfg["odm"]["guidance"]
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
-        self.reward_params = self.cfg["reward"]
 
         # Weather ranges
         self.current_speed_range = self.cfg["odm"]["current"]["speed"]

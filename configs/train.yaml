@@ -85,7 +85,7 @@ env: # Configuration of training environment
   max_steps: 500
   simple_path: true
 
-  reward:
+  reward_params:
     mu_path: 1.0
     mu_speed: 2.0
     mu_power: 6.0
