@@ -31,6 +31,7 @@ io:
 
 rl:
   alg: SAC                  # SAC | PPO 
+  n_envs: 4                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
   total_timesteps: 5e4      # 3e6
   resume_from: null
   policy: 
