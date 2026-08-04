@@ -33,7 +33,7 @@ rl:
   alg:
     name: SAC                  # SAC | PPO
     hyperparams:
-      learning_rate: 3e-4
+      learning_rate: 0.0003
       batch_size: 256
       tau: 0.005
       gamma: 0.99
@@ -70,7 +70,10 @@ hpc:
 
   array:
     enabled: false
-    size: 8                   # number of parallel workers; each runs n_trials / size trials
+    params: # Launch one training for each combination of parameters
+      rl.alg.hyperparams.learning_rate: [3e-4, 4e-4, 5e-4]
+      env.n_wpts: [2, 3, 4]
+      
 
   launcher:
     kind: python
