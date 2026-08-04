@@ -1,7 +1,7 @@
-# Filling in the reality gap for the ReVolt
+# Filling in the *reality gap* for the ReVolt
 
 # TODO
-Make the observation space of env and controller automatically the same to avoid redundancy -> maybe we can rely on the candidate obs and select the desired observations in the .yaml file to centralize information -> probably have to provide the shape of each observation as well ?
+- Build arena for systematic testing of each method
 
 # Main features
 All tests are run through configuration files (.yaml). 
@@ -16,6 +16,10 @@ Make sure each submodule is set to branch ```revolt-reality-gap``` and then crea
 
 ```
 conda env create -f env.yml
+```
+Then activate it:
+```
+conda activate revolt-reality-gap
 ```
 
 And install PyTorch 
@@ -36,11 +40,11 @@ pip install -e submodules/stable-baselines3-mpc
 casadi, tqdm, shapely, scipy, pyYAML -->
 
 # Verify local installation
-```python scripts/nmpc_tracking.py```
+```python -m scripts.nmpc_tracking```
 
 # Training an agent
 ## On your computer
-```python -m src.rl.train -c configs/train.yaml```
+```python -m src.rl.train -c configs/train_local.yaml```
 
 ### Tracking performance along learning (Tensorboard)
 Open another terminal and launch
@@ -48,9 +52,11 @@ Open another terminal and launch
 make sure you replace ```<path_to_your_log_dir>``` by a valid logging directory (e.g. .\tb_logs\demo\).
 
 ## On NTNU's HPC unit
-To get access to the [HPC unit](https://www.hpc.ntnu.no/idun/how-to-get-access-to-idun/), send an e-mail to support@itk.ntnu.no mentioning who you are and why you need access to it and put your main supervisor and I as CC. To train your agent on the HPC, you first need to clone the repo in there, follow the same installation instruction as for your personal computed, and run:
+To get access to the [HPC unit](https://www.hpc.ntnu.no/idun/how-to-get-access-to-idun/), send an e-mail to support@itk.ntnu.no mentioning who you are and why you need access to it and put your main supervisor and I as CC. To train your agent on the HPC, you first need to clone the repo in there, follow the same installation instruction as for your personal computer, and run:
 
-```python scripts/launch_slurm.py -c configs/train.yaml```
+```python -m scripts.launch_slurm.py -c configs/train_cluster.yaml --submit```
+
+You can check the status of your launched jobs using ```squeue --me```
 
 To ease your work, we highly recommend you to mount your personal folder from the hpc to easily access it from your local machine. Among other things, this will allow you to load weights trained on the cluster directly from your personal computer. To do so, please follow the instructions of **Method 2** [here](https://www.hpc.ntnu.no/idun/documentation/transferring-data/#ib-toc-anchor-4).
 

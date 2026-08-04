@@ -11,15 +11,10 @@ from src.vessel.navigation import NavigationRevolt
 from src.vessel.nmpc import NMPCTrajectoryTrackerRevolt
 
 import numpy as np, matplotlib.pyplot as plt
-from python_vehicle_simulator.vehicles.revolt3 import RevoltThrusterParameters
 
 dt = 0.2
 horizon = 30
 dp_mode = False
-
-a = RevoltThrusterParameters()
-
-print(a)
 
 vessel = ReVolt3(
         dt,

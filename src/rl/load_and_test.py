@@ -8,7 +8,8 @@ from pathlib import Path
 from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 
-path_to_weights = "models/SAC/2026_08_03_16_07_28/demo.zip"
+path_to_weights = "Z:/dev/revolt-reality-gap/models/SAC/2026_08_04_16_03_33_task0/demo.zip"
+# path_to_weights = "models/SAC/2026_08_03_16_07_28/demo.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 # path_to_weights = "checkpoints/SAC/2026_08_03_16_07_28/demo_40000_steps.zip"
 # path_to_cfg = "checkpoints/SAC/2026_08_03_16_07_28/demo.yaml"
