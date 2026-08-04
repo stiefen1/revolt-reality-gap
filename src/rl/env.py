@@ -52,6 +52,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.fault_params = np.array(fault_params)
         self.path_params = self.cfg["odm"]["guidance"]
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
+        self.reward_params = self.cfg["reward"]
 
         # Weather ranges
         self.current_speed_range = self.cfg["odm"]["current"]["speed"]
@@ -250,9 +251,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         se = self.speed_error()
         p = self.weighted_power_consumption()
 
-        return np.exp(-d/5) * (
-            1 + 2*np.exp(-se*2.0) * (
-                1 + 6*np.exp(-5*p)
+        return self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) * (
+                1 + self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"]) * (
+                1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
                 )
             )
     

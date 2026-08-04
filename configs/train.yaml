@@ -85,6 +85,14 @@ env: # Configuration of training environment
   max_steps: 500
   simple_path: true
 
+  reward:
+    mu_path: 1.0
+    mu_speed: 2.0
+    mu_power: 6.0
+    lambda_path: 0.2
+    lambda_speed: 2.0
+    lambda_power: 5.0
+
   observation_space: # [min, max] 
     uvr: [[-10, -10, -10], [10, 10, 10]]
     rel_target: [[0.0, 0.0], [10.0, 10.0]]
