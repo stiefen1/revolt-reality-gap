@@ -250,9 +250,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         se = self.speed_error()
         p = self.weighted_power_consumption()
 
-        return np.exp(-d/30) * (
-            1 + 2*np.exp(-se/2.0) * (
-                1 + 6*np.exp(-20*p)
+        return np.exp(-d/5) * (
+            1 + 2*np.exp(-se*2.0) * (
+                1 + 6*np.exp(-5*p)
                 )
             )
     
