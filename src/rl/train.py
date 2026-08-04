@@ -56,8 +56,10 @@ if __name__ == "__main__":
     cfg.save_to(os.path.join(checkpoints_path, proj_cfg["experiment_name"] + ".yaml")) # where the checkpoints will be saved
 
     if requested_device == "cuda" and not th.cuda.is_available():
-        print("CUDA requested but not available. Falling back to CPU.")
-        device = "cpu"
+        raise RuntimeError(
+            "CUDA requested but not available. "
+            "Check that the PyTorch version matches the cluster's CUDA driver (see nvidia-smi)."
+        )
     else:
         device = requested_device
 

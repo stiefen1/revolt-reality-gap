@@ -98,6 +98,16 @@ def build_slurm_script(cfg: dict) -> str:
             "",
         ]
 
+    # ---- Diagnostics (logged to .out before training starts) -------------
+    lines += [
+        "# Diagnostics",
+        "echo '=== nvidia-smi ==='",
+        "nvidia-smi",
+        "echo '=== Python/PyTorch ==='",
+        "python -c \"import torch; print('torch:', torch.__version__); print('CUDA available:', torch.cuda.is_available()); print('CUDA version:', torch.version.cuda)\"",
+        "",
+    ]
+
     # ---- Launch command ---------------------------------------------------
     raw_command = hpc["launcher"]["command"].strip()
     lines += ["# Launch", _resolve_refs(raw_command, cfg), ""]
