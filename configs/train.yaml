@@ -39,8 +39,8 @@ rl:
       gamma: 0.99
       gradient_steps: 4
       
-  n_envs: 4                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 5e4      # 3e6
+  n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
+  total_timesteps: 1e5      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -54,14 +54,14 @@ hpc:
   time: "12:00:00" 
   ntasks: 1
   nodes: 1
-  cpus_per_task: 16
+  cpus_per_task: 10
   gpus: 1
   mem: 32G
 
   slurm_script:
     enabled: true # Launch done through a slurm file
     output_dir: slurm_files/
-    job_name: revolt_demo
+    job_name: demo_array
 
   environment:
     modules:
@@ -69,10 +69,10 @@ hpc:
     conda_env: revolt-reality-gap
 
   array:
-    enabled: false
+    enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [3e-4, 4e-4, 5e-4]
-      env.n_wpts: [2, 3, 4]
+      rl.alg.hyperparams.learning_rate: [0.0003, 0.0004, 0.0005]
+      rl.alg.hyperparams.gradient_steps: [2, 4, 8]
       
 
   launcher:
