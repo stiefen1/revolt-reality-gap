@@ -38,6 +38,7 @@ if __name__ == "__main__":
 
     rl_cfg = cfg.rl
     io_cfg = cfg.io
+    seed_cfg = cfg.as_dict()["seed"]
     proj_cfg = cfg.as_dict()["project"]
     checkpoints_cfg = io_cfg["checkpoints"]
     name_prefix = proj_cfg["experiment_name"]
@@ -69,7 +70,7 @@ if __name__ == "__main__":
     env = make_vec_env(
         TrajTrackingEnv,
         n_envs=n_envs,
-        seed=0,
+        seed=seed_cfg["global"],
         vec_env_cls=vec_env_cls,
         env_kwargs={"cfg": cfg.env},
         wrapper_class=gym.wrappers.FlattenObservation,
