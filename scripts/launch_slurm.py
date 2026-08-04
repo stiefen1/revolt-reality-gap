@@ -195,18 +195,6 @@ def main() -> None:
         combos_path.write_text(json.dumps(combos, indent=2))
         print(f"Combinations ({len(combos)} total) written to: {combos_path}")
 
-    # Write combinations file alongside the script (needed at job runtime)
-    hpc = cfg["hpc"]
-    array_cfg = hpc.get("array", {})
-    if array_cfg.get("enabled") and array_cfg.get("params"):
-        slurm_cfg = hpc.get("slurm_script", {})
-        output_dir = Path(slurm_cfg.get("output_dir", "slurm_files"))
-        output_dir.mkdir(parents=True, exist_ok=True)
-        combos = compute_combinations(array_cfg["params"])
-        combos_path = output_dir / "combinations.json"
-        combos_path.write_text(json.dumps(combos, indent=2))
-        print(f"Combinations ({len(combos)} total) written to: {combos_path}")
-
     if args.submit:
         result = subprocess.run(
             ["sbatch", str(output_path)],
