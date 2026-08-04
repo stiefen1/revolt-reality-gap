@@ -99,7 +99,7 @@ if __name__ == "__main__":
             tensorboard_log=tensorboard_path,
             policy_kwargs=rl_cfg["policy"]["kwargs"],
             device=device,
-            **alg_cfg.get("hyperparams", {})
+            **{key: float(val) for key, val in alg_cfg.get("hyperparams", {}).items()} # type: ignore
         )
 
     model.learn(
