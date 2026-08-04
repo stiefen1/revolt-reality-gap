@@ -93,6 +93,7 @@ def build_slurm_script(cfg: dict) -> str:
     if conda_env:
         lines += [
             "# Activate conda environment",
+            'eval "$(conda shell.bash hook)"',
             f"conda activate {conda_env}",
             "",
         ]
