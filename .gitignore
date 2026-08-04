@@ -1,0 +1,6 @@
+checkpoints/
+models/
+.vscode/
+tb_logs/
+
+__pycache__/

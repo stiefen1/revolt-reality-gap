@@ -1,0 +1,144 @@
+# Draft testing overlay config.
+#
+# Intended usage:
+# 1) Load configs/base.yaml first (shared settings).
+# 2) Merge this file on top for training-specific behavior.
+#
+# Example merge order in your loader:
+#   base.yaml -> test.yaml
+
+config:
+  base: configs/base.yaml
+
+project:
+  mode: test
+  experiment_name: demo
+
+device: cuda            # cuda | cpu
+
+hpc:
+  partition: GPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 16
+  gpus: 1
+  mem: 32G
+
+  array:
+    enabled: true
+    size: 8                   # number of parallel workers; each runs n_trials / size trials
+
+  launcher:
+    kind: python
+    command: python -m src.test.run -c configs/test.yaml
+
+env: # Configuration of training environment
+  dt: 0.2
+  n_wpts: 2
+  action_repeat: 5
+  wpts_space_multiplicator: 3
+  max_steps: 500
+  simple_path: true
+
+  observation_space: # [min, max] 
+    uvr: [[-10, -10, -10], [10, 10, 10]]
+    rel_target: [[0.0, 0.0], [10.0, 10.0]]
+    rel_yaw: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    speed_error: [[-3.0, -3.0], [3.0, 3.0]]
+    azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    thruster_speeds: [[0, 0], [96.225, 96.225]]
+    rel_current_uv: [[-5, -5], [5, 5]]
+
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.1
+        max: 1.0
+      actuators:
+        T_n:
+          min: 1.0
+          max: 3.0
+        T_a:
+          min: 3.0
+          max: 10.0
+      hull:
+        volume:
+          min: 0.25
+          max: 0.28
+        volume_iz:
+          min: 0.3
+          max: 0.32
+        cx:
+          min: 0.4
+          max: 0.6
+        cy:
+          min: 0.6
+          max: 0.8
+        cn: 
+          min: 0.05
+          max: 0.1
+        m:
+          min: 140.0
+          max: 175.0
+      
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          min:
+            - 1e-3
+            - 1e-3
+            - 0.00035
+            - 5e-3
+            - 5e-3
+            - 5e-3
+            - 0.00314159
+            - 0.00314159
+            - 0.00314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.05
+      speed:
+        min: 0.0
+        max: 5.0
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.1
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.1
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.1
