@@ -45,7 +45,7 @@ if __name__ == "__main__":
     alg = rl_cfg["alg"]
     requested_device = cfg.as_dict()["device"]
     checkpoints_path = os.path.join(root_dir, checkpoints_cfg.pop("dir"), alg, today_and_now)
-
+    os.makedirs(pathlib.Path(checkpoints_path), exist_ok=True)
 
     # Create path for final model
     models_path = os.path.join(root_dir, io_cfg["final_model_dir"], alg, today_and_now, name_prefix)
