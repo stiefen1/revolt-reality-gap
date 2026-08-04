@@ -256,16 +256,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                 )
             )
     
-    def eval(self) -> Dict:
-        """
-        Evaluate current performance of the RL agent
-        """
-        d = self.dist_to_target()
-        se = self.speed_error()
-        p_a = np.linalg.norm(self.own_vessel.states[12:16] - self.prev_states[12:16])**2
-        p_n = np.linalg.norm(self.own_vessel.states[16:20])**2
-        return {'distance': d, 'speed_error': se, 'thruster_power_cons': p_n, 'azimuth_power_cons': p_a}
-    
     def speed_error(self) -> float:
         return np.abs(np.linalg.norm(self.own_vessel.states[6:8]).astype(float) - self.V_des[0])
 
@@ -288,7 +278,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                 1 / (self.actuators_params.speed_max - self.actuators_params.speed_min)**2,
             ])) / 100.0
 
-        dx = np.concatenate([self.own_vessel.states[12:16] - self.prev_states[12:16], self.own_vessel.states[16:20]])
+        dx = np.concatenate([self.own_vessel.states[12:15] - self.prev_states[12:15], self.own_vessel.states[15:18]])
         return float((dx @ w @ dx))
     
     def get_target_wpts(self) -> List[Tuple[float, float, float]]:
