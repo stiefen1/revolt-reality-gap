@@ -42,14 +42,14 @@ if __name__ == "__main__":
     proj_cfg = cfg.as_dict()["project"]
     checkpoints_cfg = io_cfg["checkpoints"]
     name_prefix = proj_cfg["experiment_name"]
-    alg = rl_cfg["alg"]
+    alg_cfg = rl_cfg["alg"]
     n_envs = rl_cfg.get("n_envs", 1)
     requested_device = cfg.as_dict()["device"]
-    checkpoints_path = os.path.join(root_dir, checkpoints_cfg.pop("dir"), alg, today_and_now)
+    checkpoints_path = os.path.join(root_dir, checkpoints_cfg.pop("dir"), alg_cfg["name"], today_and_now)
     os.makedirs(pathlib.Path(checkpoints_path), exist_ok=True)
 
     # Create path for final model
-    models_path = os.path.join(root_dir, io_cfg["final_model_dir"], alg, today_and_now, name_prefix)
+    models_path = os.path.join(root_dir, io_cfg["final_model_dir"], alg_cfg["name"], today_and_now, name_prefix)
     os.makedirs(pathlib.Path(models_path).parent, exist_ok=True)
 
     # Export observation space (will be loaded at test time)
@@ -86,7 +86,7 @@ if __name__ == "__main__":
 
     tensorboard_path = os.path.join(root_dir, io_cfg["logging"]["dir"]) # You can check the learning curve by opening a new terminal and typing tensorboard --logdir=tensorboard_logs
     resume_from = rl_cfg.get("resume_from", None)
-    alg_cls = ALGS[alg]
+    alg_cls = ALGS[alg_cfg["name"]]
 
     # Load from checkpoints or instantiate model
     if resume_from is not None:
@@ -98,7 +98,8 @@ if __name__ == "__main__":
             verbose=1,
             tensorboard_log=tensorboard_path,
             policy_kwargs=rl_cfg["policy"]["kwargs"],
-            device=device
+            device=device,
+            **alg_cfg.get("hyperparams", {})
         )
 
     model.learn(
