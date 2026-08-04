@@ -71,9 +71,7 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.0003, 0.0004, 0.0005]
-      rl.alg.hyperparams.gradient_steps: [2, 4, 8]
-      
+      rl.alg.hyperparams.learning_rate: [0.0001, 0.0002, 0.0004, 0.0008, 0.0016, 0.0032, 0.0064, 0.0128]      
 
   launcher:
     kind: python
