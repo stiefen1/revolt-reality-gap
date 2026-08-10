@@ -166,11 +166,6 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = TrainCfg.from_yaml(args.config).as_dict()
-
-    if not cfg.get("hpc", {}).get("slurm_script", {}).get("enabled", True):
-        print("hpc.slurm_script.enabled is false — nothing to do.")
-        return
-
     script = build_slurm_script(cfg)
 
     if args.dry_run:

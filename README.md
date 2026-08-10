@@ -22,7 +22,7 @@ Then activate it:
 conda activate revolt-reality-gap
 ```
 
-And install PyTorch 
+Install PyTorch 
 
 - On the cluster: ```pip install torch --index-url https://download.pytorch.org/whl/cu124```
 - On your local machine (CPU-only): ```pip install torch=2.12.0```
@@ -81,3 +81,29 @@ python -m src.rl.load_and_test.py
 An interactive window should open and display the vessel trying to track a trajectory.
 
 # Testing your agent - The Arena (TODO)
+Depending on the scope of the projects, we will build the code required to compare quantitatively the performance of your RL agents.
+
+# Ressources
+See [this document](Reinforcement_Learning_for_Trajectory_Tracking_of_a_Model_Vessel.pdf) for details about how we formulate the trajectory tracking problem in the current RL implementation.
+## Theory of Reinforcement Learning
+- OpenAI's introduction to RL: 
+    - [Part 1: Key Concepts in RL](https://spinningup.openai.com/en/latest/spinningup/rl_intro.html)
+    - [Part 2: Kinds of RL Algorithms](https://spinningup.openai.com/en/latest/spinningup/rl_intro2.html)
+    - [Part 3: Intro to Policy Optimization](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)
+
+## Books & Papers
+The book [*Reinforcement Learning: An Introduction*](https://www.akademika.no/teknologi/kunstig-intelligens/reinforcement-learning/9780262039246?srsltid=AfmBOorJo0TLUGkhOprYJVgdTiTFJhbqMt21W5JbXrordO_19_Ypur0I) is generally considered as the holy bible of RL. It's maybe too much of a read for this project, but if you're curious about specific RL-related topics, you should start here.
+
+Papers related to autonomous vessels:
+- [*Deep Reinforcement Learning Based Tracking Control of an Autonomous Surface Vessel in Natural Waters*
+](https://arxiv.org/abs/2302.08100) (2023)
+- [*Path Following Optimization for an Underactuated USV Using Smoothly-Convergent Deep Reinforcement Learning*](https://ieeexplore.ieee.org/document/9086759) (2020)
+- [*Deep reinforcement learning-based controller for path following of an unmanned surface vehicle*](https://www.sciencedirect.com/science/article/pii/S0029801819302203) (2019)
+
+## Videos
+- Intro to RL by the great youtube channel Arxiv Insights: [An Introduction to Reinforcement Learning](https://www.youtube.com/watch?v=JgvyzIkgxF0&pp=ygULaW50cm8gdG8gcmw%3D)
+- High-level course on RL by Steve Brunton (his channel is amazing): [Reinforcement Learning](https://www.youtube.com/watch?v=0MNVhXEX9to&list=PLMrJAkhIeNNQe1JXNvaFvURxGY4gE9k74)
+- Serie of very detailed videos on RL by the Mutual Information youtube channels. These ones are more advanced and go much more into the technical details. You can start here: [Reinforcement Learning, by the book](https://www.youtube.com/watch?v=NFo9v_yKQXA)
+
+
+
