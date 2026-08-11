@@ -94,11 +94,27 @@ See [this document](Reinforcement_Learning_for_Trajectory_Tracking_of_a_Model_Ve
 ## Books & Papers
 The book [*Reinforcement Learning: An Introduction*](https://www.akademika.no/teknologi/kunstig-intelligens/reinforcement-learning/9780262039246?srsltid=AfmBOorJo0TLUGkhOprYJVgdTiTFJhbqMt21W5JbXrordO_19_Ypur0I) is generally considered as the holy bible of RL. It's maybe too much of a read for this project, but if you're curious about specific RL-related topics, you should start here.
 
+Papers related to reality gap / sim-to-real transfer:
+- [*Sim-to-Real Transfer in Deep Reinforcement Learning for Robotics: a Survey*](https://arxiv.org/abs/2009.13303) (2021, **Note**: According to them, the main methods used at that time were *domain randomization*, *domain adaptation*, *imitation learning*, *meta-learning* and *knowledge distillation*)
+
 Papers related to autonomous vessels:
 - [*Deep Reinforcement Learning Based Tracking Control of an Autonomous Surface Vessel in Natural Waters*
 ](https://arxiv.org/abs/2302.08100) (2023)
 - [*Path Following Optimization for an Underactuated USV Using Smoothly-Convergent Deep Reinforcement Learning*](https://ieeexplore.ieee.org/document/9086759) (2020)
+- [*USV Path-Following Control Based On Deep Reinforcement Learning and Adaptive Control*](https://ieeexplore.ieee.org/document/9389360) (2020)
 - [*Deep reinforcement learning-based controller for path following of an unmanned surface vehicle*](https://www.sciencedirect.com/science/article/pii/S0029801819302203) (2019)
+- [*Straight-Path Following for Underactuated Marine Vessels using Deep Reinforcement Learning*](https://www.sciencedirect.com/science/article/pii/S2405896318321918) (2018)
+
+Domain Randomization:
+- [*Deep Reinforcement Learning for Path-Following Control of an Autonomous Surface Vehicle using Domain Randomization*](https://www.sciencedirect.com/science/article/pii/S2405896324017816) (2024, **Note**: Interestingly, path tracking is represented in a very similar way to our implementation)
+
+Domain Adaptation:
+- [*RMA: Rapid Motor Adaptation for Legged Robots*](https://arxiv.org/abs/2107.04034) (2021)
+- [*Domain Adaptation In Reinforcement Learning Via Latent Unified State Representation*](https://arxiv.org/abs/2102.05714) (2021)
+- [*DARLA: Improving Zero-Shot Transfer in Reinforcement Learning*](https://arxiv.org/abs/1707.08475) (2018)
+
+Robust RL:
+- [*Robust Adversarial Reinforcement Learning*](https://arxiv.org/abs/1703.02702) (2017, **Note**: It could somewhat be interpreted as domain randomization, but domain is controlled by an adversarial agent)
 
 ## Videos
 - Intro to RL by the great youtube channel Arxiv Insights: [An Introduction to Reinforcement Learning](https://www.youtube.com/watch?v=JgvyzIkgxF0&pp=ygULaW50cm8gdG8gcmw%3D)
