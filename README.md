@@ -94,12 +94,34 @@ python -m src.rl.load_and_test.py
 
 An interactive window should open and display the vessel trying to track a trajectory.
 
-# Changing the *observation space*
-
-
 
 # Testing your agent - The Arena (TODO)
 Depending on the scope of the projects, we will build the code required to compare quantitatively the performance of your RL agents.
+
+# Contributing to the repository
+To add your own contributions to this repository, create your own branch based on the `origin/master` branch:
+```
+git fetch origin
+git checkout -b <new-branch-name> origin/master
+```
+When applicable, the feature can be merged via a pull request. 
+
+If you need to modify one of the submodules, do it the same way, by creating a new branch with your name, but this time based on the `origin/revolt-reality-gap`, e.g.
+
+```
+cd submodules/PythonVehicleSimulator
+git fetch origin
+git checkout -b <new-branch-name> origin/revolt-reality-gap
+```
+After creating a new branch for one of the submodules, you need to update the main repo (this one, i.e. revolt-reality-gap) to point to the correct branch, e.g.
+```
+cd ../.. # change directory to /revolt-reality-gap
+git submodule set-branch --branch <new-branch-name> submodules/PythonVehicleSimulator
+git submodule sync
+git submodule update --init --remote
+git add .gitmodules submodules/PythonVehicleSimulator
+git commit -m "Update submodule to branch <new-branch-name>
+```
 
 # Ressources
 See [this document](Reinforcement_Learning_for_Trajectory_Tracking_of_a_Model_Vessel.pdf) for details about how we formulate the trajectory tracking problem in the current RL implementation.
