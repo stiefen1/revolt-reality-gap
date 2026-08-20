@@ -32,7 +32,7 @@ conda activate revolt-reality-gap
 Install PyTorch 
 
 - On the cluster: ```pip install torch --index-url https://download.pytorch.org/whl/cu124```
-- On your local machine (CPU-only): ```pip install torch=2.12.0```
+- On your local machine (CPU-only): ```pip install torch==2.12.0```
 
 Then install the submodules with
 
