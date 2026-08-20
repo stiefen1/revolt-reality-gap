@@ -130,6 +130,8 @@ See [this document](Reinforcement_Learning_for_Trajectory_Tracking_of_a_Model_Ve
     - [Part 1: Key Concepts in RL](https://spinningup.openai.com/en/latest/spinningup/rl_intro.html)
     - [Part 2: Kinds of RL Algorithms](https://spinningup.openai.com/en/latest/spinningup/rl_intro2.html)
     - [Part 3: Intro to Policy Optimization](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)
+- [Gymnasium documentation](https://gymnasium.farama.org/) (Python library for creating RL environments used in this repo)
+- [stable-baselines3 documentation](https://stable-baselines3.readthedocs.io/en/master/) (Python library implementing many SOTA RL algorithms used in this repo)
 
 ## Books & Papers
 The book [*Reinforcement Learning: An Introduction*](https://www.akademika.no/teknologi/kunstig-intelligens/reinforcement-learning/9780262039246?srsltid=AfmBOorJo0TLUGkhOprYJVgdTiTFJhbqMt21W5JbXrordO_19_Ypur0I) is generally considered as the holy bible of RL. It's maybe too much of a read for this project, but if you're curious about specific RL-related topics, you should start here.
