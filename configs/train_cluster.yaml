@@ -31,7 +31,7 @@ io:
 
 rl:
   alg:
-    name: SAC                  # SAC | PPO
+    name: PPO                  # SAC | PPO
     hyperparams:
       learning_rate: 0.0003
       batch_size: 256
