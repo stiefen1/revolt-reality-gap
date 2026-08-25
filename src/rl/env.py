@@ -53,10 +53,12 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.fault_params = np.array(fault_params)
         self.path_params = self.cfg["odm"]["guidance"]
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
-
+        self.seed = 43 # Default value => used in def reset 
+        
         # Weather ranges
         self.current_speed_range = self.cfg["odm"]["current"]["speed"]
         self.current_angle_range = self.cfg["odm"]["current"]["angle"]
+        
 
         # Target speed range
         self.V_range = tuple(self.cfg["odm"]["vessel"]["target_speed"].values())
@@ -84,15 +86,17 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             Tuple: (observation, info) for the initial state
         """
         # IMPORTANT: Must call this first to seed the random number generator
-        super().reset(seed=seed, options=options)
-        self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
+        #super().reset(seed=seed, options=options)
+        #self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
 
         # Sample scenario
-        self.cfg.reset(seed=seed)
+        #self.seed += 1 we need this to induce randomeness. 
+        self.cfg.reset(seed=self.seed)
         scenario = self.cfg(n=1)[0]
         odm = scenario["odm"]
         current_cfg = odm["current"]
         wind_cfg = odm["wind"]
+        print(wind_cfg)
 
         # Reset own vessel
         self.own_vessel = ReVolt3(self.dt)
@@ -107,7 +111,10 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                *self.actuators_params.alpha_max,
                                *self.actuators_params.speed_max])
         
-        self.own_vessel.reset(random=True, seed=seed, x_min=x_init_min, x_max=x_init_max)
+        self.own_vessel.reset(random=True, seed=self.seed, x_min=x_init_min, x_max=x_init_max)
+        print("initialized North ", self.own_vessel.states[0])
+        print("initialized East ", self.own_vessel.states[1])
+        
         self.prev_states = self.own_vessel.states.copy()
 
         R_se = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
