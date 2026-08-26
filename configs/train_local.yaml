@@ -72,8 +72,8 @@ env: # Configuration of training environment
     speed_error: [[-3.0, -3.0], [3.0, 3.0]]
     azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
     thruster_speeds: [[0, 0], [96.225, 96.225]]
-    rel_current_uv: [[-5, -5], [5, 5]]
-
+    #rel_current_uv: [[-5, -5], [5, 5]]
+    #rel_wind_uv: [[-5, -5], [5, 5]]
   odm: # Operational Domain Model
     seed: 42
     vessel:

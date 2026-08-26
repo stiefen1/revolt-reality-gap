@@ -345,8 +345,15 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         Returns:
             Dict: Normalized observations 
         """
+        
+        # self.own_vessel.navigation has a __get__ function that is called here. This uses states estimates
+        # To estimate eta, and nu, however, wind and current is not state estimates. 
+        # They are just assumed to be known. / lowpassed filtered?
         states = self.own_vessel.navigation.prev["states"] # type: ignore
         current: Current = self.own_vessel.navigation.prev["current"] or self.current
+        wind: Wind = self.own_vessel.navigation.prev["wind"] or self.wind #Adding wind as well
+        print("Current: ", current)
+        print("Wind: ", wind)
         self.targets = self.get_target_wpts()
 
         out = {}
@@ -354,11 +361,12 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             obs_range = getattr(self, obs_name + "_range")
             out = out | {
                 obs_name: normalize(
-                    getattr(self, "get_" + obs_name)(states=states, current=current, V_des=self.V_des, targets=self.targets, n_active_thrusters=self.n_active_thrusters),
+                    getattr(self, "get_" + obs_name)(states=states, current=current, wind=wind, V_des=self.V_des, targets=self.targets, n_active_thrusters=self.n_active_thrusters),
                     obs_range["min"],
                     obs_range["max"]
                 ).astype(np.float32)
             }
+        print(out)
         return out
 
     def init_observation_space(self) -> None:

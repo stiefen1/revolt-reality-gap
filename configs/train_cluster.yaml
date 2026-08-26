@@ -101,6 +101,9 @@ env: # Configuration of training environment
     azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
     thruster_speeds: [[0, 0], [96.225, 96.225]]
     rel_current_uv: [[-5, -5], [5, 5]]
+    rel_wind_uv: [[-5, -5], [5, 5]]
+    #Coriolis matrix?
+    #Mass matrix?
 
   odm: # Operational Domain Model
     seed: 42

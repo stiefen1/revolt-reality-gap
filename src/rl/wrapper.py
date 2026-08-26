@@ -1,4 +1,4 @@
-from python_vehicle_simulator.lib.weather import Current
+from python_vehicle_simulator.lib.weather import Current, Wind
 from python_vehicle_simulator.utils.math_fn import ssa
 import numpy as np, numpy.typing as npt
 from typing import List
@@ -30,6 +30,10 @@ class RLWrapper:
     def get_thruster_speeds(self, states: npt.NDArray, n_active_thrusters: int, **kwargs) -> npt.NDArray:
         return states[12+n_active_thrusters:12+2*n_active_thrusters]
 
+    
+    ########################################################
+    #               THIS DOES NOT PRODUCE RELATIVE CURRENT!
+    # THIS PROVIDES ABSOlUTE CURRENT SPEED, IN BODY FRAME
     def get_rel_current_uv(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
         u_current_0, v_current_0 = current.uv0(states[5])
         return np.array([u_current_0, v_current_0]) - states[6:8]
@@ -39,7 +43,28 @@ class RLWrapper:
 
     def get_rel_current_v(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
         return self.get_rel_current_uv(states, current, **kwargs)[1]
+    
+    
+    
+    #########################################################
+    #               RELATIVE WIND SPEED
+    #   
 
+    def get_rel_wind_uv(self, states: npt.NDArray, wind: Wind, **kwargs) -> npt.NDArray:
+        u_wind_0, v_current_0 = wind.uv0(states[5])
+        return np.array([u_wind_0, v_current_0]) - states[6:8]
+
+    def get_rel_wind_u(self, states: npt.NDArray, wind: Wind, **kwargs) -> npt.NDArray:
+        return self.get_rel_current_uv(states, wind, **kwargs)[0]
+
+    def get_rel_wind_v(self, states: npt.NDArray, wind: Wind, **kwargs) -> npt.NDArray:
+        return self.get_rel_current_uv(states, wind, **kwargs)[1]
+    
+    
+    
+    
+    
+    
     def map_action_to_command(self, action: npt.NDArray, n_active_thrusters: int) -> npt.NDArray:
         """
         Map normalized action [-1,1] to actuator command range.
