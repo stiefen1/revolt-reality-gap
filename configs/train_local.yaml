@@ -81,7 +81,54 @@ env: # Configuration of training environment
       target_speed:
         min: 0.1
         max: 1.0
-      
+      actuators:
+        T_n:
+          min: 1.0
+          max: 3.0
+        T_a:
+          min: 3.0
+          max: 10.0
+      hull:
+        volume:
+          min: 0.25
+          max: 0.28
+        volume_iz:
+          min: 0.3
+          max: 0.32
+        cx:
+          min: 0.4
+          max: 0.6
+        cy:
+          min: 0.6
+          max: 0.8
+        cn: 
+          min: 0.05
+          max: 0.1
+        m:
+          min: 140.0
+          max: 175.0
+        mp:
+          min: 90.0
+          max: 110.0
+        rg:
+          min: 
+            - 0.0
+            - 0.0
+            - 0.0
+          max: 
+            - 0.1
+            - 0.1
+            - 0.1
+        rp:
+          min:
+            - 0.0
+            - 0.0
+            - 0.0
+          max:
+            - 0.1
+            - 0.1
+            - 0.1
+
     guidance:
       d_tot: 500
       max_turn_deg: 80.0

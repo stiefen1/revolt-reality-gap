@@ -6,7 +6,7 @@ from python_vehicle_simulator.utils.math_fn import Rzyx
 from python_vehicle_simulator.lib.thruster import ROTATION_MATRIX
 from python_vehicle_simulator.lib.path import PWLPath
 
-from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters, RevoltParameters3DOF
 
 from src.utils.normalize import normalize
 import matplotlib.pyplot as plt
@@ -27,6 +27,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
     reward_params: Dict             # Provided in .yaml     
     metadata = {"render_modes": ["human"], "render_fps": 30}
     actuators_params = RevoltThrusterParameters()
+    
 
     def __init__(
             self,
@@ -90,7 +91,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         #self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
 
         # Sample scenario
-        #self.seed += 1 we need this to induce randomeness. 
+        self.seed += 1 #we need this to induce randomeness. 
         self.cfg.reset(seed=self.seed)
         scenario = self.cfg(n=1)[0]
         odm = scenario["odm"]
@@ -98,9 +99,44 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         wind_cfg = odm["wind"]
         print(wind_cfg)
 
-        # Reset own vessel
-        self.own_vessel = ReVolt3(self.dt)
+        
+        ###################################################
+        #                DOMAIN RANDOMIZATION
+        ##################################################
+        
+        
+                
+        #Hull-Parameters
+        rg = np.array(odm["vessel"]["hull"]["rg"]["value"]) #Dette funker fjell
+        rp = np.array(odm["vessel"]["hull"]["rp"]["value"])
+        m = odm["vessel"]["hull"]["m"]["value"]
+        volume = odm["vessel"]["hull"]["volume"]["value"]
+        volume_iz = odm["vessel"]["hull"]["volume_iz"]["value"]
+        cx = odm["vessel"]["hull"]["cx"]["value"] 
+        cy = odm["vessel"]["hull"]["cy"]["value"]
+        cn = odm["vessel"]["hull"]["cn"]["value"]
+        mp = odm["vessel"]["hull"]["mp"]["value"]
 
+        #Actuators: (Not sure how to fix this yet.)
+        T_n = odm["vessel"]["actuators"]["T_n"]["value"]
+        T_a = odm["vessel"]["actuators"]["T_a"]["value"]
+        
+        # creating instance of both vessel parameters, and also, actuator parameters based on DOMAIN RANDOMIZATION
+        self.vessel_params = RevoltParameters3DOF(rg=rg, rp=rp, m=m, volume=volume, volume_iz=volume_iz, cx=cx, cy=cy, cn=cn, mp=mp)
+        self.actuators_params = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
+
+
+        # These are the parameters, used in state estimation => 
+        self.vessel_params_navigation = RevoltParameters3DOF(m=169) #just to see that this value is passed on, rest is default
+        self.actuators_params_navigation = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
+
+        
+        # Vessel and actuator parameters, are passed on. Further more, they are passed on to ReVolt3Dynamics. Which is used in the def step. 
+        self.own_vessel = ReVolt3(self.dt, vessel_params=self.vessel_params, actuators_params=self.actuators_params)
+        #self.own_vessel = ReVolt3(self.dt) #Use this if you want default values, and not domain randomization
+        
+        print("ENV RESET m : ", self.own_vessel.vessel_params.m)
+        
         # self.map_bounds
         x_init_min = np.array([-1+DEFAULT_CENTER_NE[0], -1+DEFAULT_CENTER_NE[1], 0, 0, 0, -np.pi, 
                                -self.V_range[1], -self.V_range[1]/10, 0, 0, 0, -0.1,
@@ -118,12 +154,16 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.prev_states = self.own_vessel.states.copy()
 
         R_se = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
+
+        
         self.own_vessel.navigation=NavigationRevolt(
                                         self.own_vessel.states,
                                         dt=self.dt,
                                         seed=seed,
                                         R_se=R_se,
-                                        dp_mode=self.dp_mode
+                                        dp_mode=self.dp_mode,
+                                        actuators_params=self.actuators_params_navigation,
+                                        vessel_params=self.vessel_params_navigation
                                     )
 
         

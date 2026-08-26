@@ -3,7 +3,7 @@ from python_vehicle_simulator.lib.obstacle import Obstacle
 from python_vehicle_simulator.lib.sensor import ISensor
 from python_vehicle_simulator.lib.weather import Wind, Current
 from python_vehicle_simulator.vehicles.vessel import IVessel
-from python_vehicle_simulator.vehicles.revolt3 import  RevoltParameters3DOF
+from python_vehicle_simulator.vehicles.revolt3 import  RevoltParameters3DOF, RevoltThrusterParameters
 
 from src.vessel.state_estimator import StateEstimatorEKF
 
@@ -40,22 +40,25 @@ class NavigationRevolt(INavigation):
             P0_se: np.ndarray = np.eye(18),                 # state covariance  (state estimator)
             seed: Optional[int] = None,
             sensors: Dict[str, ISensor] = {},
+            actuators_params: RevoltThrusterParameters = RevoltThrusterParameters(), 
             vessel_params: RevoltParameters3DOF = RevoltParameters3DOF(),
             **kwargs
     ):
         self.vessel_params = vessel_params
-
+        self.actuators_params = actuators_params
         self.state_estimator_params = {
             'Q': Q_se,
             'R': R_se,
             'P0': P0_se,
-            'dt': dt
+            'dt': dt,
         }
 
         self.state_estimator = StateEstimatorEKF(
             **self.state_estimator_params,
             x0=states,
             dp_mode=dp_mode,
+            actuators_params = self.actuators_params,
+            vessel_params = self.vessel_params,
         )
         # self.dp_mode = dp_mode
         
@@ -86,6 +89,9 @@ class NavigationRevolt(INavigation):
         target_vessels are does that are part of the simulation, i.e that we have control over.
         AIS is considered as a Sensor, and hence is and instance of ISensor.
         """
+        print("this is the mass used in state estimation: ", self.state_estimator.revolt_dynamics.vessel_params.m) #Print what parameter used in estimation
+        print("this should be the same: ", self.vessel_params.m) #this should be passed on to revolt_dynamics.
+        
         wind_meas = self.measure_wind(wind or Wind(0, 0))
         current_meas = self.measure_current(current or Current(0, 0))
 
