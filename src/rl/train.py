@@ -14,6 +14,7 @@ def _make_tb_run_name(base: str, combo: dict) -> str:
 if __name__ == "__main__":
     from src.rl.env import TrajTrackingEnv
     from src.rl.configs import TrainCfg
+    from src.rl.custom_features_extraction import CustomFeatureExtraction
     from typing import Dict
 
     import gymnasium as gym, torch as th
@@ -106,7 +107,7 @@ if __name__ == "__main__":
         n_envs=n_envs,
         seed=seed_cfg["global"],
         vec_env_cls=vec_env_cls,
-        env_kwargs={"cfg": cfg.env},
+        env_kwargs={"cfg": cfg.env}, 
         wrapper_class=gym.wrappers.FlattenObservation,
     )
     print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__})")
@@ -120,18 +121,55 @@ if __name__ == "__main__":
 
     tensorboard_path = os.path.join(root_dir, io_cfg["logging"]["dir"]) # You can check the learning curve by opening a new terminal and typing tensorboard --logdir=tensorboard_logs
     resume_from = rl_cfg.get("resume_from", None)
-    alg_cls = ALGS[alg_cfg["name"]]
+    
+    # ALG_CLS is either a sac class, or ppo class. 
+    alg_cls = ALGS[alg_cfg["name"]] 
 
+    #############################################################
+    #
+    #               Initialize the custom feature extractor
+    #
+    env_cfg = cfg.env
+    features_extractor_net_size = rl_cfg["custom_features_extraction"]["net_size"]
+    features_extractor_latent_space_dim = rl_cfg["custom_features_extraction"]["latent_space_dim"]
+    prv_info_dim = env_cfg["dimentions"]["priveledged_information_dimention"]
+    observation_space_ordinary_dim = env_cfg["dimentions"]["observation_space_ordinary_dimention"]
+    
+    #Do a double check=>
+    obs_space_full = env_cfg["observation_space"]
+    count_dim = 0
+    for k, v in obs_space_full.items():
+        count_dim += len(v[0])
+    if(count_dim == prv_info_dim+observation_space_ordinary_dim): 
+        print("The dimentions checks out")
+    assert count_dim == prv_info_dim+observation_space_ordinary_dim
+    
+    # Create the extractor
+    custom_extractor_kwargs = dict(
+        features_extractor_class=CustomFeatureExtraction,
+        features_extractor_kwargs = {
+            "net_size":features_extractor_net_size,
+            "prv_info_dim":prv_info_dim,
+            "latent_space_dim":features_extractor_latent_space_dim,
+            "observation_space_ordinary_dim":observation_space_ordinary_dim
+        }
+    )
+    policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
+    
     # Load from checkpoints or instantiate model
     if resume_from is not None:
         model = alg_cls.load(resume_from, env)
     else:
+        
+        # Here the model structure is set up
         model = alg_cls( # Or SAC # PPO
             rl_cfg["policy"]["type"],
             env,
             verbose=1,
             tensorboard_log=tensorboard_path,
-            policy_kwargs=rl_cfg["policy"]["kwargs"],
+            
+            #TODO NOW THIS IS A STRING, B.C it is called from yaml, i need to fix this!
+            policy_kwargs=policy_kwargs, #<- this is where the network architecture is set. Should also add the Feature Extraction Class here!
             device=device,
             **alg_cfg.get("hyperparams", {})
         )

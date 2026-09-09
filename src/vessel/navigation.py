@@ -89,8 +89,8 @@ class NavigationRevolt(INavigation):
         target_vessels are does that are part of the simulation, i.e that we have control over.
         AIS is considered as a Sensor, and hence is and instance of ISensor.
         """
-        print("this is the mass used in state estimation: ", self.state_estimator.revolt_dynamics.vessel_params.m) #Print what parameter used in estimation
-        print("this should be the same: ", self.vessel_params.m) #this should be passed on to revolt_dynamics.
+        #print("this is the mass used in state estimation: ", self.state_estimator.revolt_dynamics.vessel_params.m) #Print what parameter used in estimation
+        #print("this should be the same: ", self.vessel_params.m) #this should be passed on to revolt_dynamics.
         
         wind_meas = self.measure_wind(wind or Wind(0, 0))
         current_meas = self.measure_current(current or Current(0, 0))

@@ -70,7 +70,24 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.setup_env() # overrides default arguments with those provided in cfg
         self.init_action_space()
         self.init_observation_space() # override arguments provided in cfg (.json has priority over .yaml) 
-
+                
+         
+        
+        
+        #Initializing Priveledged information / what features to include - this is the same during training - therefore here and NOT in reset. 
+        # This will later be used to normalized the sampled scenario to [-1, 1]. Example: mass = [300, 310] => mass_normalized = [-1, 1]
+        #self.priveledged_information_list = self.cfg["priveledged_information"]
+        actuators_params_min_max = self.cfg["odm"]["vessel"]["actuators"]
+        hull_params_min_max = self.cfg["odm"]["vessel"]["hull"]
+        hydrodynamic_params_min_max = self.cfg["odm"]["vessel"]["HydrodynamicParameters"]
+        params_min_max = actuators_params_min_max | hull_params_min_max | hydrodynamic_params_min_max # merging all three min max dicts. 
+        
+        
+        # self.priveledged_information_min_max = {}
+        # for prv_info in self.priveledged_information_list:
+        #     self.priveledged_information_min_max[prv_info] = params_min_max[prv_info] #Append Add all min/maxes defined in the list. Retrieved from the ODM
+        
+        
         # Rendering 
         self.fig = None
         self.ax = None
@@ -97,15 +114,13 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         odm = scenario["odm"]
         current_cfg = odm["current"]
         wind_cfg = odm["wind"]
-        print(wind_cfg)
 
         
         ###################################################
         #                DOMAIN RANDOMIZATION
         ##################################################
         
-        
-                
+    
         #Hull-Parameters
         rg = np.array(odm["vessel"]["hull"]["rg"]["value"]) #Dette funker fjell
         rp = np.array(odm["vessel"]["hull"]["rp"]["value"])
@@ -117,25 +132,54 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         cn = odm["vessel"]["hull"]["cn"]["value"]
         mp = odm["vessel"]["hull"]["mp"]["value"]
 
-        #Actuators: (Not sure how to fix this yet.)
+        #Actuators parameters: (Not sure how to fix this yet.)
         T_n = odm["vessel"]["actuators"]["T_n"]["value"]
         T_a = odm["vessel"]["actuators"]["T_a"]["value"]
+        k_pos = odm["vessel"]["actuators"]["k_pos"]["value"]
+        
+        #Hydrodynamic Parameters:
+        X_u_dot = odm["vessel"]["HydrodynamicParameters"]["X_u_dot"]["value"]
+        Y_v_dot = odm["vessel"]["HydrodynamicParameters"]["Y_v_dot"]["value"]
+        Y_r_dot = odm["vessel"]["HydrodynamicParameters"]["Y_r_dot"]["value"]
+        N_v_dot = odm["vessel"]["HydrodynamicParameters"]["N_v_dot"]["value"]
+        X_u = odm["vessel"]["HydrodynamicParameters"]["X_u"]["value"]
+        Y_r = odm["vessel"]["HydrodynamicParameters"]["Y_r"]["value"]
+        Y_v = odm["vessel"]["HydrodynamicParameters"]["Y_v"]["value"]
+        N_v = odm["vessel"]["HydrodynamicParameters"]["N_v"]["value"]
+        N_r = odm["vessel"]["HydrodynamicParameters"]["N_r"]["value"]
+        
+        #NOT USED YET
+        # X_uabs_u = odm["vessel"]["HydrodynamicParameters"]["X_uabs_u"]["value"]
+        # Y_vabs_v = odm["vessel"]["HydrodynamicParameters"]["Y_vabs_v"]["value"]
+        # Y_vabs_r = odm["vessel"]["HydrodynamicParameters"]["Y_vabs_r"]["value"]
+        # Y_rabs_v = odm["vessel"]["HydrodynamicParameters"]["Y_rabs_v"]["value"]
+        # Y_rabs_r = odm["vessel"]["HydrodynamicParameters"]["Y_rabs_r"]["value"]
+        # N_vabs_v = odm["vessel"]["HydrodynamicParameters"]["N_vabs_v"]["value"]
+        # N_vabs_r = odm["vessel"]["HydrodynamicParameters"]["N_vabs_r"]["value"]
+        # N_rabs_v = odm["vessel"]["HydrodynamicParameters"]["N_rabs_v"]["value"]
+        # N_rabs_r = odm["vessel"]["HydrodynamicParameters"]["N_rabs_r"]["value"]
+        
         
         # creating instance of both vessel parameters, and also, actuator parameters based on DOMAIN RANDOMIZATION
-        self.vessel_params = RevoltParameters3DOF(rg=rg, rp=rp, m=m, volume=volume, volume_iz=volume_iz, cx=cx, cy=cy, cn=cn, mp=mp)
+        self.vessel_params = RevoltParameters3DOF(rg=rg, rp=rp, m=m, volume=volume, volume_iz=volume_iz, cx=cx, cy=cy, cn=cn, mp=mp,
+                                                  Xu = X_u, Yv = Y_v, Yr = Y_r, Nv = N_v, Nr = N_r,
+                                                  Xudot = X_u_dot, Yvdot=Y_v_dot, Yrdot = Y_r_dot, Nvdot = N_v_dot)
         self.actuators_params = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
+        print("Thrust coef. ", self.actuators_params.k_pos)
+        self.actuators_params.k_pos = k_pos
+        print("Thrust coef. ", self.actuators_params.k_pos)
+        self.actuators_params.T_n = T_n
+        self.actuators_params.T_a = T_a
 
-
-        # These are the parameters, used in state estimation => 
-        self.vessel_params_navigation = RevoltParameters3DOF(m=169) #just to see that this value is passed on, rest is default
-        self.actuators_params_navigation = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
+        # These are the parameters, used in state estimation => DEFAULT USED
+        self.vessel_params_navigation = RevoltParameters3DOF() 
+        self.actuators_params_navigation = RevoltThrusterParameters() 
 
         
         # Vessel and actuator parameters, are passed on. Further more, they are passed on to ReVolt3Dynamics. Which is used in the def step. 
         self.own_vessel = ReVolt3(self.dt, vessel_params=self.vessel_params, actuators_params=self.actuators_params)
         #self.own_vessel = ReVolt3(self.dt) #Use this if you want default values, and not domain randomization
         
-        print("ENV RESET m : ", self.own_vessel.vessel_params.m)
         
         # self.map_bounds
         x_init_min = np.array([-1+DEFAULT_CENTER_NE[0], -1+DEFAULT_CENTER_NE[1], 0, 0, 0, -np.pi, 
@@ -195,6 +239,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         )
 
         observation = self._get_obs()
+        print("observation ", observation)
         info = self._get_info()
 
         # Reset figure
@@ -241,6 +286,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         self.prev_states = self.own_vessel.states.copy()
 
+        
         return observation, reward, terminated, truncated, info
 
     #############################################
@@ -352,21 +398,32 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         states = self.own_vessel.navigation.prev["states"] # type: ignore
         current: Current = self.own_vessel.navigation.prev["current"] or self.current
         wind: Wind = self.own_vessel.navigation.prev["wind"] or self.wind #Adding wind as well
-        print("Current: ", current)
-        print("Wind: ", wind)
+
         self.targets = self.get_target_wpts()
 
         out = {}
+        
+        #This is the "Normal observation" rel pos. u, v, r, rel_target, etc. 
         for obs_name in self.cfg.observation_space.keys():
             obs_range = getattr(self, obs_name + "_range")
             out = out | {
                 obs_name: normalize(
-                    getattr(self, "get_" + obs_name)(states=states, current=current, wind=wind, V_des=self.V_des, targets=self.targets, n_active_thrusters=self.n_active_thrusters),
+                    getattr(self, "get_" + obs_name)(states=states, current=current, wind=wind, V_des=self.V_des, targets=self.targets, n_active_thrusters=self.n_active_thrusters, vessel=self.own_vessel),
                     obs_range["min"],
                     obs_range["max"]
                 ).astype(np.float32)
             }
-        print(out)
+
+        #ADD the priveledged information to the observation / out 
+        # prv_info_normalized = []
+        # for prv_info in self.priveledged_information_list: #Go through all parameters and scale them
+        #     prv_info_normalized.append(normalize(
+        #         self.priveledged_information_not_normalized[prv_info],
+        #         self.priveledged_information_min_max[prv_info]["min"],
+        #         self.priveledged_information_min_max[prv_info]["max"]).astype(np.float32))
+        # prv_info_normalized = np.array(prv_info_normalized) #Convert to NUMPY
+        #out = out | {"priveledged_information" : prv_info_normalized} #Add the normalized priveledged information to the observation
+        
         return out
 
     def init_observation_space(self) -> None:

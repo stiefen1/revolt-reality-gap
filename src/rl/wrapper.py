@@ -1,5 +1,6 @@
 from python_vehicle_simulator.lib.weather import Current, Wind
 from python_vehicle_simulator.utils.math_fn import ssa
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3
 import numpy as np, numpy.typing as npt
 from typing import List
 
@@ -21,6 +22,9 @@ class RLWrapper:
             rel_yaws.append(ssa(states[5] + np.atan2(-delta[1], delta[0])))
         return np.array(rel_yaws)
 
+    ##################################################################
+    #                       Speed error, but not r - error?
+    #
     def get_speed_error(self, states: npt.NDArray, V_des: List[float], **kwargs) -> npt.NDArray:
         return np.linalg.norm(states[6:8]) - np.array(V_des)
 
@@ -32,8 +36,8 @@ class RLWrapper:
 
     
     ########################################################
-    #               THIS DOES NOT PRODUCE RELATIVE CURRENT!
-    # THIS PROVIDES ABSOlUTE CURRENT SPEED, IN BODY FRAME
+    #                           Rel Current Speed and not rel Ship speed? OK
+    #                           
     def get_rel_current_uv(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
         u_current_0, v_current_0 = current.uv0(states[5])
         return np.array([u_current_0, v_current_0]) - states[6:8]
@@ -43,6 +47,26 @@ class RLWrapper:
 
     def get_rel_current_v(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
         return self.get_rel_current_uv(states, current, **kwargs)[1]
+    
+    
+    
+    #Assuming that the OCEAN IS IRROTATIONAL => JUST PICK r
+    #####################################################3
+    #           Also since u_rel = u - u_current
+    #           This is just -rel_current_uv
+    def get_rel_u_times_v(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
+        return self.get_rel_current_u(states, current, **kwargs) * self.get_rel_current_v(states, current, **kwargs)
+    
+    def get_rel_u_times_r(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
+        return -self.get_rel_current_u(states, current, **kwargs) * self.get_uvr(states)[2]
+    
+    def get_rel_v_times_r(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
+        return -self.get_rel_current_v(states, current, **kwargs) * self.get_uvr(states)[2]
+    
+    # This is not truly "relative" since the ocean is irrotational, but, but
+    def get_rel_r_times_r(self, states: npt.NDArray, **kwargs) -> npt.NDArray:
+            return self.get_uvr(states)[2] * self.get_uvr(states)[2]
+    
     
     
     
@@ -62,9 +86,46 @@ class RLWrapper:
     
     
     
+    #########################################################<33
+    #               Priveledged information
+    #    
+
+    
+    def get_time_constants(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
+        return np.hstack((vessel.actuator_params.T_n, vessel.actuator_params.T_a))
+    
+    def get_wind_coef(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
+        return np.hstack((vessel.vessel_params.cx, vessel.vessel_params.cy, vessel.vessel_params.cn))
+    
+    def get_mass_matrix(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
+        #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
+        array = np.hstack((vessel.vessel_params.m_tot-vessel.vessel_params.Xudot, 
+                           vessel.vessel_params.m_tot-vessel.vessel_params.Yvdot,
+                           vessel.vessel_params.m_tot*vessel.vessel_params.rg[0]-vessel.vessel_params.Yrdot,
+                           vessel.vessel_params.Iz - vessel.vessel_params.Nvdot))
+        return array
+    
+    def get_coriolis_matrix_no_munk_moment(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
+        #Return this: (m - X_u_dot), (mxg - Y_v_dot)
+        vp = vessel.vessel_params
+        array = np.hstack((vp.m_tot - vp.Xudot,
+                           vp.m_tot*vp.rg[0] - vp.Yvdot))
+        return array
+         
+    def get_munk_moment(self,vessel: ReVolt3, **kwargs) -> npt.NDArray:
+        vp = vessel.vessel_params
+        array = np.array([vp.Xudot - vp.Yvdot]) 
+        return array
     
     
+    def get_damping_matrix(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
+        vp = vessel.vessel_params
+        return np.hstack((vp.Xu, vp.Yv, vp.Nv, vp.Yr, vp.Nr))
     
+    def get_thrust_power_coef(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
+        return vessel.actuator_params.k_pos
+    
+        
     def map_action_to_command(self, action: npt.NDArray, n_active_thrusters: int) -> npt.NDArray:
         """
         Map normalized action [-1,1] to actuator command range.
