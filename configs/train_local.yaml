@@ -26,7 +26,7 @@ io:
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/demo
+    dir: tb_logs/test
     interval: 1
 
 rl:
@@ -125,6 +125,7 @@ env: # Configuration of training environment
             - 3.0
             - 3.0
             - 3.0
+
         T_a:
           min: 
             - 3.0

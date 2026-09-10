@@ -69,6 +69,6 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         privledged_info_encoded = self.ann(observations[:, self.observation_space_ordinary_dim:])   #This should use the last data of the observations
         ordinary_observation = observations[:, :self.observation_space_ordinary_dim]
         return th.cat([ordinary_observation, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
-    
+        
     
     
