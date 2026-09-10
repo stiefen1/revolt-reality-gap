@@ -47,7 +47,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             layers.append(layer_)
         
         layers.append(nn.Linear(n_out, latent_space_dim)) #truncate it down to the latent space
-        layers.append(nn.Sigmoid())
+        layers.append(nn.Tanh())
         self.ann = nn.Sequential(*layers)
         
 
