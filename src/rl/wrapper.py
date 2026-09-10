@@ -77,6 +77,21 @@ class RLWrapper:
     def get_rel_wind_uv(self, states: npt.NDArray, wind: Wind, **kwargs) -> npt.NDArray:
         u_wind_0, v_current_0 = wind.uv0(states[5])
         return np.array([u_wind_0, v_current_0]) - states[6:8]
+    
+    def get_rel_wind_V_squared_and_gamma(self, states: npt.NDArray, wind: Wind, **kwargs) -> npt.NDArray:
+        gamma = wind.gamma_w(states[5])
+        v = self.get_rel_wind_uv(states, wind, **kwargs)
+        V_squared = np.inner(v, v)
+        return np.array([V_squared, gamma])
+    
+    def get_rel_wind_V_squared_and_cos_sin_gamma(self, states: npt.NDArray, wind: Wind, **kwargs) -> npt.NDArray:
+            gamma = wind.gamma_w(states[5])
+            v = self.get_rel_wind_uv(states, wind, **kwargs)
+            V_squared = np.inner(v, v)
+            cos_gamma = np.cos(gamma)
+            sin_gamma = np.sin(gamma)
+            sin_2gamma = np.sin(2 * gamma)
+            return np.array([V_squared, cos_gamma, sin_gamma, sin_2gamma])
 
     def get_rel_wind_u(self, states: npt.NDArray, wind: Wind, **kwargs) -> npt.NDArray:
         return self.get_rel_current_uv(states, wind, **kwargs)[0]
@@ -95,7 +110,7 @@ class RLWrapper:
         return np.hstack((vessel.actuator_params.T_n, vessel.actuator_params.T_a))
     
     def get_wind_coef(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
-        return np.hstack((vessel.vessel_params.cx, vessel.vessel_params.cy, vessel.vessel_params.cn))
+        return np.hstack((vessel.vessel_params.cx, vessel.vessel_params.cy, vessel.vessel_params.cn, vessel.vessel_params.proj_area_f, vessel.vessel_params.proj_area_l))
     
     def get_mass_matrix(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
         #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot

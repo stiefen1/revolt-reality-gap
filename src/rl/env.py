@@ -130,6 +130,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         cx = odm["vessel"]["hull"]["cx"]["value"] 
         cy = odm["vessel"]["hull"]["cy"]["value"]
         cn = odm["vessel"]["hull"]["cn"]["value"]
+        proj_area_f = odm["vessel"]["hull"]["proj_area_f"]["value"]
+        proj_area_l = odm["vessel"]["hull"]["proj_area_l"]["value"]
         mp = odm["vessel"]["hull"]["mp"]["value"]
 
         #Actuators parameters: (Not sure how to fix this yet.)
@@ -163,11 +165,10 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         # creating instance of both vessel parameters, and also, actuator parameters based on DOMAIN RANDOMIZATION
         self.vessel_params = RevoltParameters3DOF(rg=rg, rp=rp, m=m, volume=volume, volume_iz=volume_iz, cx=cx, cy=cy, cn=cn, mp=mp,
                                                   Xu = X_u, Yv = Y_v, Yr = Y_r, Nv = N_v, Nr = N_r,
-                                                  Xudot = X_u_dot, Yvdot=Y_v_dot, Yrdot = Y_r_dot, Nvdot = N_v_dot)
+                                                  Xudot = X_u_dot, Yvdot=Y_v_dot, Yrdot = Y_r_dot, Nvdot = N_v_dot,
+                                                  proj_area_f=proj_area_f, proj_area_l=proj_area_l)
         self.actuators_params = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
-        print("Thrust coef. ", self.actuators_params.k_pos)
         self.actuators_params.k_pos = k_pos
-        print("Thrust coef. ", self.actuators_params.k_pos)
         self.actuators_params.T_n = T_n
         self.actuators_params.T_a = T_a
 

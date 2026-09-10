@@ -71,8 +71,8 @@ env: # Configuration of training environment
     lambda_power: 5.0
 
   dimentions:
-    observation_space_ordinary_dimention: 21 #These together must match exactly the number that is spesified in observation space!
-    priveledged_information_dimention: 24
+    observation_space_ordinary_dimention: 23 #These together must match exactly the number that is spesified in observation space!
+    priveledged_information_dimention: 26
 
   observation_space: # [min, max] 
     uvr: [[-10, -10, -10], [10, 10, 10]]
@@ -81,8 +81,10 @@ env: # Configuration of training environment
     speed_error: [[-3.0, -3.0], [3.0, 3.0]]
     azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
     thruster_speeds: [[0, 0], [96.225, 96.225]]
-    rel_current_uv: [[-5, -5], [5, 5]]    #Optional 
-    rel_wind_uv: [[-5, -5], [5, 5]]       #Optional 
+    rel_current_uv: [[-5, -5], [5, 5]]                                #Optional 
+    #rel_wind_uv: [[-5, -5], [5, 5]]                                  #Optional 
+    #rel_wind_V_squared_and_gamma: [[0, -3.14159], [25, 3.14159]]
+    rel_wind_V_squared_and_cos_sin_gamma: [[0, -1, -1, -1], [25, 1, 1, 1]]
     rel_u_times_v: [[-25], [25]]
     rel_u_times_r: [[-50], [50]] #u_min = -5, r_max = 10
     rel_v_times_r: [[-50], [50]]
@@ -93,7 +95,7 @@ env: # Configuration of training environment
     #         These guys are used for priveleged information
     #
     time_constants: [[1,1,1, 3,3,3], [3,3,3, 10,10,10]] #Tn and Ta respectivly
-    wind_coef: [[0.4, 0.6, 0.05], [0.6, 0.8, 0.1]] #cx, cy, cn
+    wind_coef: [[0.4, 0.6, 0.05, 0.3, 1.4], [0.6, 0.8, 0.1, 0.4, 1.6]] #cx, cy, cn, proj_area_f, proj_area_l
     mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
     #inverse_mass_matrix: [[0.0035], [0.00435]] #1/m, Iz / (Iz*m - m^2  xg^2)
     coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
@@ -157,6 +159,12 @@ env: # Configuration of training environment
         cn: 
           min: 0.05
           max: 0.1
+        proj_area_f:
+          min: 0.3
+          max: 0.4
+        proj_area_l:
+          min: 1.4
+          max: 1.6
         m:
           min: 140.0
           max: 175.0
