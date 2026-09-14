@@ -244,24 +244,24 @@ env: # Configuration of training environment
           max: -20.0
         X_u: #-91
           used: 0
-          min: -95.0
-          max: -85.0
+          min: -55.7
+          max: -45.6
         Y_v:
           used: 0
-          min: -5.0
-          max: -4.0
+          min: -661.6
+          max: -541.3
         Y_r:
           used: 0
-          min: -88.0
-          max: -78.0
+          min: -91.4
+          max: -74.7
         N_v:
           used: 0
-          min: -90
-          max: -80
+          min: -91.4
+          max: -74.7
         N_r:
           used: 0
-          min: -95.0
-          max: -85.0
+          min: -295.0
+          max: -241.4
 
         #NOT USED (YET)
         # X_uabs_u:
