@@ -120,35 +120,60 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         #                DOMAIN RANDOMIZATION
         ##################################################
         
-    
+        #Initialize default vessel params, if not randomization is applied.
+        default_vessel_params = RevoltParameters3DOF()
+        default_actuators_params = RevoltThrusterParameters()
         #Hull-Parameters
-        rg = np.array(odm["vessel"]["hull"]["rg"]["value"]) #Dette funker fjell
-        rp = np.array(odm["vessel"]["hull"]["rp"]["value"])
-        m = odm["vessel"]["hull"]["m"]["value"]
-        volume = odm["vessel"]["hull"]["volume"]["value"]
-        volume_iz = odm["vessel"]["hull"]["volume_iz"]["value"]
-        cx = odm["vessel"]["hull"]["cx"]["value"] 
-        cy = odm["vessel"]["hull"]["cy"]["value"]
-        cn = odm["vessel"]["hull"]["cn"]["value"]
-        proj_area_f = odm["vessel"]["hull"]["proj_area_f"]["value"]
-        proj_area_l = odm["vessel"]["hull"]["proj_area_l"]["value"]
-        mp = odm["vessel"]["hull"]["mp"]["value"]
+        if(odm["vessel"]["hull"]["rg"]["used"]): rg = np.array(odm["vessel"]["hull"]["rg"]["value"]) #Dette funker fjell
+        else: rg=default_vessel_params.rg
+        if(odm["vessel"]["hull"]["rp"]["used"]): rp = np.array(odm["vessel"]["hull"]["rp"]["value"])
+        else: rp = default_vessel_params.rp
+        if(odm["vessel"]["hull"]["m"]["used"]): m = odm["vessel"]["hull"]["m"]["value"]
+        else: m = default_vessel_params.m
+        if(odm["vessel"]["hull"]["volume"]["used"]): volume = odm["vessel"]["hull"]["volume"]["value"]
+        else: volume = default_vessel_params.volume
+        if(odm["vessel"]["hull"]["volume_iz"]["used"]): volume_iz = odm["vessel"]["hull"]["volume_iz"]["value"]
+        else: volume_iz = default_vessel_params.volume_iz
+        if(odm["vessel"]["hull"]["cx"]["used"]): cx = odm["vessel"]["hull"]["cx"]["value"] 
+        else: cx = default_vessel_params.cx
+        if(odm["vessel"]["hull"]["cy"]["used"]): cy = odm["vessel"]["hull"]["cy"]["value"]
+        else: cy = default_vessel_params.cy
+        if(odm["vessel"]["hull"]["cn"]["used"]): cn = odm["vessel"]["hull"]["cn"]["value"]
+        else: cn = default_vessel_params.cn
+        if(odm["vessel"]["hull"]["proj_area_f"]["used"]): proj_area_f = odm["vessel"]["hull"]["proj_area_f"]["value"]
+        else: proj_area_f = default_vessel_params.proj_area_f
+        if(odm["vessel"]["hull"]["proj_area_l"]["used"]): proj_area_l = odm["vessel"]["hull"]["proj_area_l"]["value"]
+        else: proj_area_l = default_vessel_params.proj_area_l
+        if(odm["vessel"]["hull"]["mp"]["used"]): mp = odm["vessel"]["hull"]["mp"]["value"]
+        else: mp = default_vessel_params.mp
 
-        #Actuators parameters: (Not sure how to fix this yet.)
-        T_n = odm["vessel"]["actuators"]["T_n"]["value"]
-        T_a = odm["vessel"]["actuators"]["T_a"]["value"]
-        k_pos = odm["vessel"]["actuators"]["k_pos"]["value"]
+        #Actuators parameters: 
+        if(odm["vessel"]["actuators"]["T_n"]["used"]): T_n = odm["vessel"]["actuators"]["T_n"]["value"]
+        else: T_n = default_actuators_params.T_n
+        if(odm["vessel"]["actuators"]["T_a"]["used"]): T_a = odm["vessel"]["actuators"]["T_a"]["value"]
+        else: T_a = default_actuators_params.T_a
+        if(odm["vessel"]["actuators"]["k_pos"]["used"]): k_pos = odm["vessel"]["actuators"]["k_pos"]["value"]
+        else: k_pos = default_actuators_params.k_pos
         
         #Hydrodynamic Parameters:
-        X_u_dot = odm["vessel"]["HydrodynamicParameters"]["X_u_dot"]["value"]
-        Y_v_dot = odm["vessel"]["HydrodynamicParameters"]["Y_v_dot"]["value"]
-        Y_r_dot = odm["vessel"]["HydrodynamicParameters"]["Y_r_dot"]["value"]
-        N_v_dot = odm["vessel"]["HydrodynamicParameters"]["N_v_dot"]["value"]
-        X_u = odm["vessel"]["HydrodynamicParameters"]["X_u"]["value"]
-        Y_r = odm["vessel"]["HydrodynamicParameters"]["Y_r"]["value"]
-        Y_v = odm["vessel"]["HydrodynamicParameters"]["Y_v"]["value"]
-        N_v = odm["vessel"]["HydrodynamicParameters"]["N_v"]["value"]
-        N_r = odm["vessel"]["HydrodynamicParameters"]["N_r"]["value"]
+        if(odm["vessel"]["HydrodynamicParameters"]["X_u_dot"]["used"]): Xudot = odm["vessel"]["HydrodynamicParameters"]["X_u_dot"]["value"]
+        else: Xudot= default_vessel_params.Xudot
+        if(odm["vessel"]["HydrodynamicParameters"]["Y_v_dot"]["used"]): Yvdot = odm["vessel"]["HydrodynamicParameters"]["Y_v_dot"]["value"]
+        else: Yvdot= default_vessel_params.Yvdot
+        if(odm["vessel"]["HydrodynamicParameters"]["Y_r_dot"]["used"]): Yrdot = odm["vessel"]["HydrodynamicParameters"]["Y_r_dot"]["value"]
+        else: Yrdot= default_vessel_params.Yrdot
+        if(odm["vessel"]["HydrodynamicParameters"]["N_v_dot"]["used"]): Nvdot = odm["vessel"]["HydrodynamicParameters"]["N_v_dot"]["value"]
+        else: Nvdot= default_vessel_params.Nvdot
+        if(odm["vessel"]["HydrodynamicParameters"]["X_u"]["used"]): Xu = odm["vessel"]["HydrodynamicParameters"]["X_u"]["value"]
+        else: Xu= default_vessel_params.Xu
+        if(odm["vessel"]["HydrodynamicParameters"]["Y_r"]["used"]): Yr = odm["vessel"]["HydrodynamicParameters"]["Y_r"]["value"]
+        else: Yr= default_vessel_params.Yr
+        if(odm["vessel"]["HydrodynamicParameters"]["Y_v"]["used"]): Yv = odm["vessel"]["HydrodynamicParameters"]["Y_v"]["value"]
+        else: Yv= default_vessel_params.Yv
+        if(odm["vessel"]["HydrodynamicParameters"]["N_v"]["used"]): Nv = odm["vessel"]["HydrodynamicParameters"]["N_v"]["value"]
+        else: Nv= default_vessel_params.Nv
+        if(odm["vessel"]["HydrodynamicParameters"]["N_r"]["used"]): Nr = odm["vessel"]["HydrodynamicParameters"]["N_r"]["value"]
+        else: Nr= default_vessel_params.Nr
         
         #NOT USED YET
         # X_uabs_u = odm["vessel"]["HydrodynamicParameters"]["X_uabs_u"]["value"]
@@ -164,8 +189,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         
         # creating instance of both vessel parameters, and also, actuator parameters based on DOMAIN RANDOMIZATION
         self.vessel_params = RevoltParameters3DOF(rg=rg, rp=rp, m=m, volume=volume, volume_iz=volume_iz, cx=cx, cy=cy, cn=cn, mp=mp,
-                                                  Xu = X_u, Yv = Y_v, Yr = Y_r, Nv = N_v, Nr = N_r,
-                                                  Xudot = X_u_dot, Yvdot=Y_v_dot, Yrdot = Y_r_dot, Nvdot = N_v_dot,
+                                                  Xu = Xu, Yv = Yv, Yr = Yr, Nv = Nv, Nr = Nr,
+                                                  Xudot = Xudot, Yvdot=Yvdot, Yrdot = Yrdot, Nvdot = Nvdot,
                                                   proj_area_f=proj_area_f, proj_area_l=proj_area_l)
         self.actuators_params = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
         self.actuators_params.k_pos = k_pos
@@ -193,8 +218,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                *self.actuators_params.speed_max])
         
         self.own_vessel.reset(random=True, seed=self.seed, x_min=x_init_min, x_max=x_init_max)
-        print("initialized North ", self.own_vessel.states[0])
-        print("initialized East ", self.own_vessel.states[1])
         
         self.prev_states = self.own_vessel.states.copy()
 
@@ -240,7 +263,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         )
 
         observation = self._get_obs()
-        print("observation ", observation)
         info = self._get_info()
 
         # Reset figure

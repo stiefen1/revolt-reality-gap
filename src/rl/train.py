@@ -132,30 +132,35 @@ if __name__ == "__main__":
     env_cfg = cfg.env
     features_extractor_net_size = rl_cfg["custom_features_extraction"]["net_size"]
     features_extractor_latent_space_dim = rl_cfg["custom_features_extraction"]["latent_space_dim"]
-    prv_info_dim = env_cfg["dimentions"]["priveledged_information_dimention"]
-    observation_space_ordinary_dim = env_cfg["dimentions"]["observation_space_ordinary_dimention"]
+    #prv_info_dim = env_cfg["dimentions"]["priveledged_information_dimention"]
+    #observation_space_ordinary_dim = env_cfg["dimentions"]["observation_space_ordinary_dimention"]
     
-    #Do a double check=>
+    #Count dimention in both prv info and ordinary obs space
+    prv_info_bucket = ["time_constants", "wind_coef", "mass_matrix", "coriolis_matrix_no_munk_moment", "munk_moment", "damping_matrix", "thrust_power_coef"]
     obs_space_full = env_cfg["observation_space"]
-    count_dim = 0
+    count_full_dim = 0
+    prv_info_dim = 0
     for k, v in obs_space_full.items():
-        count_dim += len(v[0])
-    if(count_dim == prv_info_dim+observation_space_ordinary_dim): 
-        print("The dimentions checks out")
-    assert count_dim == prv_info_dim+observation_space_ordinary_dim
-    
-    # Create the extractor
-    custom_extractor_kwargs = dict(
-        features_extractor_class=CustomFeatureExtraction,
-        features_extractor_kwargs = {
-            "net_size":features_extractor_net_size,
-            "prv_info_dim":prv_info_dim,
-            "latent_space_dim":features_extractor_latent_space_dim,
-            "observation_space_ordinary_dim":observation_space_ordinary_dim
-        }
-    )
-    policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
-    
+        count_full_dim += len(v[0])
+        if(k in prv_info_bucket):
+            prv_info_dim += len(v[0])
+    observation_space_ordinary_dim = count_full_dim - prv_info_dim
+
+    if(prv_info_dim != 0): # If we have prv info => create the feature extractor
+        custom_extractor_kwargs = dict(
+            features_extractor_class=CustomFeatureExtraction,
+            features_extractor_kwargs = {
+                "net_size":features_extractor_net_size,
+                "prv_info_dim":prv_info_dim,
+                "latent_space_dim":features_extractor_latent_space_dim,
+                "observation_space_ordinary_dim":observation_space_ordinary_dim
+            }
+        )
+        policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
+    else: #If not => don't
+        print("You have not configured no prv info => extractor will not be made")
+        policy_kwargs = rl_cfg["policy"]["kwargs"]
+        
     # Load from checkpoints or instantiate model
     if resume_from is not None:
         model = alg_cls.load(resume_from, env)
