@@ -12,21 +12,21 @@ config:
 
 project:
   mode: train
-  experiment_name: adaptive
+  experiment_name: adaptive_damping_extended
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/adaptive/
+  final_model_dir: models/adaptive_damping_extended/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/adaptive/
+    dir: checkpoints/adaptive_damping_extended/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/adaptive/
+    dir: tb_logs/adaptive_damping_extended/
     interval: 1
 
 rl:
@@ -79,7 +79,7 @@ hpc:
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster_adaptive.yaml
+    command: python -m src.rl.train -c configs/train_cluster_adaptive_damping_extended.yaml
 
 env: # Configuration of training environment
   dt: 0.2
