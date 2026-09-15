@@ -115,8 +115,12 @@ Backlog, Plan - Domain randomization, Plan - Evalueringsplattform, Plan - 2D-sim
 Guide - Trening og testing, Eksperimentlogg + Eksperimenter/, Nattrapport 14.09, Resultater 15.09,
 IDUN - regler og praksis, Begreper/ (Fossen notation), Papers/ (Batista 2025), Kilder/Fossen 2021 (slides).
 
-## State on 2026-09-15
+## State on 2026-09-15 (evening)
 
-Baseline E02 (5 seeds × 3e6, no DR) and E03 (DR N_r ±50 %, 3 seeds) trained on IDUN; results being collected.
-Reference local model: `models/SAC/2026_09_14_09_08_52/fixed_env_1e6.zip` (1e6 steps, trained before the
-current-direction fix). Next in the queue: λ_path sweep (E04), DR on T_n/T_a (E05), propeller effectiveness (E06).
+E02 baseline (5 seeds × 3e6, no DR): nominal RMS 0.30 ± 0.01 m, selection 0.58 ± 0.03 m, seed spread ±0.03 m —
+effects above ~0.1 m on selection are real. E03 DR on N_r ±50 % (3 seeds): halves the error at N_r ×0.5
+(1.15 → 0.51 m) and helps at ×2, but costs nominal precision (0.30 → 0.50 m) — the robustness/nominal
+trade-off of RQ2, measured. Results synced to `~/Code/idun_sync/` (`registry --root ~/Code/idun_sync`).
+Notes: Obsidian `Eksperimenter/E02`, `E03`, index `Eksperimentlogg.md`. Reference local model:
+`models/SAC/2026_09_14_09_08_52/fixed_env_1e6.zip` (1e6, pre current-direction fix). Next: E03b (N_r ±25 %),
+E04 (λ_path sweep), E05 (T_n/T_a). Two arrays that start in the same second no longer collide (run_id has the job id).

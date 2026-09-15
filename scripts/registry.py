@@ -79,7 +79,13 @@ def build_rows(root: Path) -> List[Dict[str, Any]]:
         model = meta.get("model")
         m = None
         if model:
-            m = manifests.get(str(Path(model).parent.resolve()))
+            # model paths in summaries are relative to the repo they were produced in; resolve against `root`
+            # (a mounted/synced IDUN copy) first, then as given
+            candidates = [str((root / model).parent.resolve()), str(Path(model).parent.resolve())]
+            if "models/" in model:   # absolute path from another machine (e.g. /cluster/home/.../models/...)
+                candidates.insert(0, str((root / model.split("models/", 1)[1]).parent.resolve()).replace(str(root.resolve()), str((root / "models").resolve()), 1))
+                candidates.insert(0, str((root / "models" / model.split("models/", 1)[1]).parent.resolve()))
+            m = next((manifests[c] for c in candidates if c in manifests), None)
         r = base_row(m) if m else {"run_id": meta.get("run_name"), "experiment": meta.get("run_name"),
                                     "alg": "nmpc" if "nmpc" in str(meta.get("run_name")) else None,
                                     "status": None, "model_dir": str(Path(model).parent) if model else None}
