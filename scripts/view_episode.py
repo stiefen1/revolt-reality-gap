@@ -1,0 +1,435 @@
+"""
+2D episode viewer (pygame). Replays recordings made by src/eval/recorder.py and shows what acts on the vessel.
+
+    python -m scripts.view_episode runs/eval/<run>/<suite>/episodes/<episode>.npz
+    python -m scripts.view_episode a.npz b.npz              # side by side (e.g. RL vs NMPC on the same scenario)
+    python -m scripts.view_episode a.npz --save out.gif     # headless export (works on IDUN: no display needed)
+
+Keys:  space pause · ←/→ step · ↑/↓ speed · F follow/overview · 1-6 toggle layers
+       (1 current field, 2 wind field, 3 force arrows, 4 EKF estimate, 5 measurements, 6 trail) · M jump to worst offset · R restart · S screenshot · Q quit
+
+The viewer only reads .npz files; the training code never imports pygame.
+"""
+
+import argparse, math, os, sys
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.eval.recorder import EpisodeRecorder  # noqa: E402
+
+# --------------------------------------------------------------------------------------------- palette
+BG, PANEL, GRID, INK, INK2, MUTED = (245, 247, 247), (255, 255, 255), (214, 223, 228), (18, 33, 46), (58, 78, 95), (107, 128, 149)
+SEA, SEA_SOFT, SIGNAL = (28, 91, 133), (227, 237, 243), (196, 87, 26)
+C_PATH, C_TRAIL, C_HULL, C_HULL_FILL, C_EST = (154, 165, 173), (28, 91, 133), (18, 33, 46), (214, 228, 238), (142, 68, 173)
+C_FORCE = {"thrust": (46, 122, 92), "wind": (176, 58, 46), "current": (28, 91, 133), "damping": (150, 102, 15), "coriolis": (120, 120, 120)}
+C_THR = [(46, 122, 92), (142, 68, 173), (176, 122, 22)]
+C_WATER, C_AIR = (28, 91, 133), (176, 58, 46)
+
+
+def rot(psi: float, x: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Body (x fwd, y stbd) -> (north, east) offsets."""
+    c, s = math.cos(psi), math.sin(psi)
+    return c * x - s * y, s * x + c * y
+
+
+class Episode:
+    def __init__(self, path: str):
+        d = EpisodeRecorder.load(path)
+        self.path = path
+        self.name = Path(path).stem
+        self.meta = d["meta"]
+        self.d = d
+        if "force_thrust" not in d:  # recordings made before the summed thrust was stored
+            d["force_thrust"] = d["force_thrust_0"] + d["force_thrust_1"] + d["force_thrust_2"]
+        self.n = len(d["t"])
+        s = d["states"]
+        self.north, self.east, self.psi = s[:, 0], s[:, 1], s[:, 5]
+        self.hull = np.asarray(self.meta.get("hull_body_xy", [[1.5, 0], [-1.5, 0.36], [-1.5, -0.36]]), float)
+        self.thr_xy = np.asarray(self.meta.get("thruster_body_xy", [[-1.65, -0.15], [-1.65, 0.15], [1.15, 0.0]]), float)
+        self.f_max = float(np.max(self.meta.get("thrust_f_max", [25.0])))
+        self.force_scale = max(1e-6, float(np.max([np.abs(d[f"force_{k}"][:, :2]).max() for k in ("thrust", "wind", "current", "damping", "coriolis")] + [1.0])))
+        self.wp = d["path_waypoints"]
+
+    def force(self, i: int, key: str) -> np.ndarray:
+        return self.d[f"force_{key}"][i]
+
+    @property
+    def step_s(self) -> float:
+        t = self.d["t"]
+        return float(t[1] - t[0]) if len(t) > 1 else 1.0
+
+    @property
+    def duration_s(self) -> float:
+        return float(self.d["t"][-1])
+
+    def index_at(self, T: float) -> int:
+        """Step index closest to time T (episodes may have different control periods)."""
+        return int(min(self.n - 1, max(0, round(T / self.step_s))))
+
+
+# --------------------------------------------------------------------------------------------- map panel
+class MapView:
+    def __init__(self, rect, ep: Episode, zoom_m: float = 14.0):
+        self.rect = rect
+        self.ep = ep
+        self.zoom_m = zoom_m          # half-width in metres when following
+        self.follow = True
+        self.layers = {"current": True, "wind": True, "forces": True, "est": True, "meas": False, "trail": True}
+        self.center = np.array([ep.north[0], ep.east[0]])
+        self.scale = 1.0              # px per metre
+
+    def set_view(self, i: int) -> None:
+        x, y, w, h = self.rect
+        if self.follow:
+            self.center = np.array([self.ep.north[i], self.ep.east[i]])
+            self.scale = min(w, h) / (2 * self.zoom_m)
+        else:
+            pts = np.vstack([self.ep.wp, np.column_stack([self.ep.north, self.ep.east])])
+            lo, hi = pts.min(0) - 8, pts.max(0) + 8
+            self.center = (lo + hi) / 2
+            self.scale = min(w / (hi[1] - lo[1]), h / (hi[0] - lo[0]))
+
+    def to_px(self, north, east) -> Tuple[float, float]:
+        x, y, w, h = self.rect
+        return (x + w / 2 + (np.asarray(east) - self.center[1]) * self.scale,
+                y + h / 2 - (np.asarray(north) - self.center[0]) * self.scale)
+
+    def draw(self, pg, surf, i: int, font, small) -> None:
+        ep, d = self.ep, self.ep.d
+        x, y, w, h = self.rect
+        self.set_view(i)
+        pg.draw.rect(surf, PANEL, self.rect)
+        clip = surf.get_clip(); surf.set_clip(self.rect)
+
+        # grid every 5 m
+        step = 5 if self.scale > 6 else 25
+        n0 = math.floor((self.center[0] - h / self.scale) / step) * step
+        e0 = math.floor((self.center[1] - w / self.scale) / step) * step
+        for k in range(0, int(2 * max(w, h) / self.scale / step) + 2):
+            px = self.to_px(0, e0 + k * step)[0]; py = self.to_px(n0 + k * step, 0)[1]
+            pg.draw.line(surf, GRID, (px, y), (px, y + h)); pg.draw.line(surf, GRID, (x, py), (x + w, py))
+
+        # environmental fields (uniform in the model, so a grid of arrows shows direction/strength)
+        for key, on, col in (("current", self.layers["current"], C_WATER), ("wind", self.layers["wind"], C_AIR)):
+            if not on:
+                continue
+            beta, norm = d[f"{key}_actual"][i]
+            ref = 0.3 if key == "current" else 12.0
+            length = 0.25 + 0.75 * min(1.0, norm / ref)
+            spacing = 48 if key == "current" else 96
+            off = 0 if key == "current" else 24
+            dn, de = math.cos(beta), math.sin(beta)
+            for gx in range(x + off + 12, x + w, spacing):
+                for gy in range(y + off + 12, y + h, spacing):
+                    L = 14 * length
+                    pg.draw.line(surf, col if key == "wind" else SEA_SOFT if norm < 0.005 else col,
+                                 (gx - de * L, gy + dn * L), (gx + de * L, gy - dn * L), 1)
+                    pg.draw.circle(surf, col, (int(gx + de * L), int(gy - dn * L)), 2)
+
+        # reference path, targets, trail
+        pts = list(zip(*self.to_px(ep.wp[:, 0], ep.wp[:, 1])))
+        if len(pts) > 1:
+            pg.draw.lines(surf, C_PATH, False, pts, 2)
+        if self.layers["trail"] and i > 1:
+            tr = list(zip(*self.to_px(ep.north[:i + 1], ep.east[:i + 1])))
+            pg.draw.lines(surf, C_TRAIL, False, tr, 2)
+        tg = d["targets"][i].reshape(-1, 2)
+        for tn, te in tg:
+            px, py = self.to_px(tn, te)
+            pg.draw.polygon(surf, SIGNAL, [(px, py - 6), (px + 6, py), (px, py + 6), (px - 6, py)])
+
+        # measurements (raw GPS/compass samples) and EKF estimate
+        if self.layers["meas"]:
+            m = d["measurements"][max(0, i - 30):i + 1]
+            for mn, me in m[:, :2]:
+                if not np.isnan(mn):
+                    px, py = self.to_px(mn, me); pg.draw.circle(surf, (200, 160, 200), (int(px), int(py)), 2)
+        if self.layers["est"]:
+            xh = d["x_hat"][i]
+            self._hull(pg, surf, xh[0], xh[1], xh[5], C_EST, None, width=1)
+            P = d["P_pos_yaw"][i].reshape(3, 3)[:2, :2]
+            vals, vecs = np.linalg.eigh(P)
+            if np.all(vals > 0):
+                ang = math.degrees(math.atan2(vecs[1, 1], vecs[0, 1]))
+                a, b = 2 * math.sqrt(vals[1]) * self.scale, 2 * math.sqrt(vals[0]) * self.scale
+                self._ellipse(pg, surf, self.to_px(xh[0], xh[1]), a, b, ang, C_EST)
+
+        # hull, thrusters, forces
+        n, e, psi = ep.north[i], ep.east[i], ep.psi[i]
+        self._hull(pg, surf, n, e, psi, C_HULL, C_HULL_FILL, width=2)
+        theta = np.asarray(ep.meta.get("fault_params", [1] * 6), float)
+        for k in range(3):
+            f = ep.force(i, f"thrust_{k}")
+            mag = math.hypot(f[0], f[1])
+            if mag < 1e-6:
+                continue
+            bx, by = ep.thr_xy[k]
+            alpha = d["states"][i, 12 + k]
+            L = 4.0 * mag / ep.f_max
+            n0, e0 = rot(psi, np.array([bx]), np.array([by]))
+            n1, e1 = rot(psi, np.array([bx + L * math.cos(alpha)]), np.array([by + L * math.sin(alpha)]))
+            col = C_THR[k] if theta[3 + k] >= 0.999 else tuple(int(0.5 * c + 90) for c in C_THR[k])
+            self._arrow(pg, surf, self.to_px(n + n0[0], e + e0[0]), self.to_px(n + n1[0], e + e1[0]), col, 4)
+        if self.layers["forces"]:
+            for key in ("wind", "current", "damping", "coriolis"):
+                f = ep.force(i, key)
+                if math.hypot(f[0], f[1]) < 1e-6:
+                    continue
+                L = 6.0 * np.array([f[0], f[1]]) / ep.force_scale
+                dn, de = rot(psi, np.array([L[0]]), np.array([L[1]]))
+                self._arrow(pg, surf, self.to_px(n, e), self.to_px(n + dn[0], e + de[0]), C_FORCE[key], 3)
+
+        surf.set_clip(clip)
+        pg.draw.rect(surf, GRID, self.rect, 1)
+        # legend + scale bar
+        lx, ly = x + 10, y + 10
+        for label, col in (("thrust", C_FORCE["thrust"]), ("wind", C_FORCE["wind"]), ("current", C_FORCE["current"]),
+                           ("damping", C_FORCE["damping"]), ("coriolis", C_FORCE["coriolis"]), ("EKF", C_EST)):
+            pg.draw.rect(surf, col, (lx, ly + 3, 14, 6)); surf.blit(small.render(label, True, INK2), (lx + 18, ly)); ly += 16
+        bar = 5 * self.scale
+        pg.draw.line(surf, INK, (x + w - 20 - bar, y + h - 14), (x + w - 20, y + h - 14), 2)
+        surf.blit(small.render("5 m", True, INK2), (x + w - 20 - bar, y + h - 30))
+        surf.blit(small.render(ep.name, True, MUTED), (x + 10, y + h - 20))
+
+    def _hull(self, pg, surf, n, e, psi, col, fill, width):
+        hn, he = rot(psi, self.ep.hull[:, 0], self.ep.hull[:, 1])
+        pts = list(zip(*self.to_px(n + hn, e + he)))
+        if fill:
+            pg.draw.polygon(surf, fill, pts)
+        pg.draw.polygon(surf, col, pts, width)
+
+    @staticmethod
+    def _arrow(pg, surf, p0, p1, col, width):
+        p0, p1 = (float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1]))
+        pg.draw.line(surf, col, p0, p1, width)
+        ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+        for da in (2.6, -2.6):
+            pg.draw.line(surf, col, p1, (p1[0] + 8 * math.cos(ang + da), p1[1] + 8 * math.sin(ang + da)), width)
+
+    @staticmethod
+    def _ellipse(pg, surf, center, a, b, ang_deg, col):
+        cx, cy = float(center[0]), float(center[1])
+        pts = []
+        for k in range(36):
+            t = 2 * math.pi * k / 36
+            ex, ey = a * math.cos(t), b * math.sin(t)
+            r = math.radians(-ang_deg)
+            pts.append((cx + ex * math.cos(r) - ey * math.sin(r), cy + ex * math.sin(r) + ey * math.cos(r)))
+        pg.draw.polygon(surf, col, pts, 1)
+
+
+# --------------------------------------------------------------------------------------------- side panels
+def draw_force_budget(pg, surf, rect, eps: List[Episode], T: float, font, small):
+    x, y, w, h = rect
+    pg.draw.rect(surf, PANEL, rect); pg.draw.rect(surf, GRID, rect, 1)
+    surf.blit(font.render("Force budget (body frame)", True, INK), (x + 10, y + 8))
+    keys = ("thrust", "wind", "current", "damping", "coriolis")
+    rows = ("surge [N]", "sway [N]", "yaw [N·m]")
+    row_h = (h - 40) / (3 * len(eps))
+    for ei, ep in enumerate(eps):
+        ii = ep.index_at(T)
+        vals = {k: ep.force(ii, k) for k in keys}
+        lim = max(1e-6, max(abs(vals[k][j]) for k in keys for j in range(3)))
+        for j in range(3):
+            ry = y + 36 + (ei * 3 + j) * row_h
+            mid = x + w * 0.55
+            half = w * 0.4
+            pg.draw.line(surf, GRID, (mid, ry), (mid, ry + row_h - 6))
+            pos = neg = 0.0
+            for k in keys:
+                v = vals[k][j] / lim * half
+                if v >= 0:
+                    pg.draw.rect(surf, C_FORCE[k], (mid + pos, ry + 4, max(1, v), row_h - 14)); pos += v
+                else:
+                    pg.draw.rect(surf, C_FORCE[k], (mid + neg + v, ry + 4, max(1, -v), row_h - 14)); neg += v
+            net = sum(vals[k][j] for k in keys) / lim * half
+            pg.draw.line(surf, INK, (mid + net, ry + 2), (mid + net, ry + row_h - 8), 2)
+            label = rows[j] + (f"  ({ep.meta.get('controller', ep.name)})" if len(eps) > 1 else "")
+            surf.blit(small.render(label, True, INK2), (x + 10, ry + 2))
+
+
+def draw_series(pg, surf, rect, eps: List[Episode], T: float, font, small):
+    x, y, w, h = rect
+    pg.draw.rect(surf, PANEL, rect); pg.draw.rect(surf, GRID, rect, 1)
+    panels = [
+        ("Distance to path [m]", [("info_cross_track_error", C_TRAIL)], None),
+        ("Speed vs target [m/s]", [("info_speed", C_TRAIL), ("info_target_speed", SIGNAL)], None),
+        ("Reward terms", [("reward_path", C_FORCE["thrust"]), ("reward_speed", C_FORCE["current"]), ("reward_power", C_FORCE["damping"])], None),
+        ("Position estimate error [m]", [("__est_err", C_EST)], None),
+        ("Policy actions", [("__a0", C_THR[0]), ("__a1", C_THR[1]), ("__a2", C_THR[0]), ("__a3", C_THR[1])], (-1.1, 1.1)),
+    ]
+    ph = (h - 10) / len(panels)
+    colors2 = [(28, 91, 133), (196, 87, 26)]
+    for pi, (title, series, fixed) in enumerate(panels):
+        py = y + 6 + pi * ph
+        surf.blit(small.render(title, True, INK), (x + 10, py))
+        gx0, gx1, gy0, gy1 = x + 10, x + w - 10, py + 16, py + ph - 6
+        pg.draw.rect(surf, GRID, (gx0, gy0, gx1 - gx0, gy1 - gy0), 1)
+        T_max = max(ep.duration_s for ep in eps) or 1.0
+        all_vals = []
+        curves = []
+        for ei, ep in enumerate(eps):
+            for si, (key, col) in enumerate(series):
+                v = _series(ep, key)
+                if v is None:
+                    continue
+                if len(eps) > 1:
+                    col = colors2[ei] if len(series) == 1 else tuple(int(c * (0.6 + 0.4 * ei)) for c in col)
+                curves.append((v, col, ep.d["t"]))
+                all_vals.append(v[np.isfinite(v)])
+        if not curves:
+            continue
+        lo, hi = (fixed if fixed else (0.0, max(1e-6, float(np.max(np.concatenate(all_vals)) * 1.05))))
+        if fixed is None and lo == 0.0:
+            lo = min(0.0, float(np.min(np.concatenate(all_vals))))
+        for v, col, tt in curves:
+            stride = max(1, len(v) // 600)   # keep the polyline light for long (0.2 s) recordings
+            pts = [(gx0 + (gx1 - gx0) * tt[k] / T_max, gy1 - (gy1 - gy0) * (val - lo) / (hi - lo))
+                   for k, val in list(enumerate(v))[::stride] if np.isfinite(val)]
+            if len(pts) > 1:
+                pg.draw.lines(surf, col, False, pts, 1)
+        cx = gx0 + (gx1 - gx0) * min(1.0, T / T_max)
+        pg.draw.line(surf, SIGNAL, (cx, gy0), (cx, gy1), 1)
+        surf.blit(small.render(f"{hi:.2g}", True, MUTED), (gx1 - 34, gy0 + 2))
+        surf.blit(small.render(f"{lo:.2g}", True, MUTED), (gx1 - 34, gy1 - 14))
+
+
+def _series(ep: Episode, key: str) -> Optional[np.ndarray]:
+    d = ep.d
+    if key == "__est_err":
+        return np.linalg.norm(d["states"][:, :2] - d["x_hat"][:, :2], axis=1)
+    if key.startswith("__a"):
+        k = int(key[3:])
+        return d["action"][:, k] if d["action"].shape[1] > k else None
+    return d[key] if key in d else None
+
+
+def draw_info(pg, surf, rect, eps: List[Episode], T: float, font, small, speed: float, paused: bool):
+    x, y, w, h = rect
+    pg.draw.rect(surf, PANEL, rect); pg.draw.rect(surf, GRID, rect, 1)
+    ep = eps[0]; d = ep.d; i = ep.index_at(T)
+    lines = [f"t = {T:.0f} s / {ep.duration_s:.0f} s   {'PAUSED' if paused else f'x{speed:g}'}",
+             f"{ep.meta.get('suite', '')} / {ep.meta.get('scenario', '')}   seed {ep.meta.get('episode_seed')}"]
+    for ei, e2 in enumerate(eps):
+        dd = e2.d; j = e2.index_at(T)
+        lines.append(f"[{e2.meta.get('controller', e2.name)}, {e2.step_s:g} s]  V {dd['info_speed'][j]:.2f}  V_des {dd['info_target_speed'][j]:.2f} m/s   "
+                     f"offset {dd['info_cross_track_error'][j]:.2f} m   return {np.nansum(dd['reward'][:j + 1]):.0f}")
+    wa, ca = d["wind_actual"][i], d["current_actual"][i]
+    wn, cn = ep.meta["wind_nominal"], ep.meta["current_nominal"]
+    lines.append(f"wind {wa[1]:.2f} m/s @ {math.degrees(wa[0]):.0f}°  (nominal {wn['norm']:.2f})    "
+                 f"current {ca[1]:.3f} m/s @ {math.degrees(ca[0]):.0f}°  (nominal {cn['norm']:.3f})")
+    th = ep.meta.get("fault_params", [1] * 6)
+    if any(abs(v - 1) > 1e-9 for v in th):
+        lines.append(f"faults theta = {np.round(th, 2).tolist()}")
+    # randomized parameters that differ from nominal
+    diffs = []
+    for k, v in ep.meta.get("params", {}).items():
+        val, nom = np.asarray(v["value"], float), np.asarray(v["nominal"], float)
+        if val.shape == nom.shape and np.any(np.abs(val - nom) > 1e-9 * (1 + np.abs(nom))):
+            rel = np.mean((val - nom) / np.where(np.abs(nom) > 1e-12, nom, 1)) * 100
+            diffs.append(f"{k} {rel:+.0f}%")
+    lines.append("params vs nominal: " + (", ".join(diffs[:8]) if diffs else "all nominal"))
+    for li, line in enumerate(lines):
+        surf.blit((font if li == 0 else small).render(line, True, INK if li < 2 else INK2), (x + 10, y + 8 + li * 18))
+
+
+# --------------------------------------------------------------------------------------------- app
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Replay recorded ReVolt episodes.")
+    ap.add_argument("episodes", nargs="+", help="one or two .npz recordings")
+    ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--speed", type=float, default=1.0, help="playback speed: episode seconds per real second")
+    ap.add_argument("--zoom", type=float, default=14.0, help="half-width of the follow view in metres")
+    ap.add_argument("--overview", action="store_true", help="start with the whole path in view")
+    ap.add_argument("--save", type=str, default=None, help="write a GIF instead of opening a window (headless)")
+    ap.add_argument("--every", type=int, default=2, help="with --save: one frame per N seconds of episode time")
+    ap.add_argument("--size", type=str, default="1440x860")
+    args = ap.parse_args()
+
+    if args.save:
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    import pygame as pg
+    pg.init()
+    W, H = (int(v) for v in args.size.split("x"))
+    screen = pg.display.set_mode((W, H))
+    pg.display.set_caption("ReVolt episode viewer")
+    font, small = pg.font.SysFont("menlo,dejavusansmono,monospace", 14), pg.font.SysFont("menlo,dejavusansmono,monospace", 12)
+
+    eps = [Episode(p) for p in args.episodes[:2]]
+    n_max = max(ep.n for ep in eps)
+    map_w = int(W * (0.6 if len(eps) == 1 else 0.66))
+    info_h = 118 + 18 * len(eps)
+    maps = []
+    for k, ep in enumerate(eps):
+        mw = map_w if len(eps) == 1 else map_w // 2
+        maps.append(MapView((k * mw, 0, mw, H - info_h), ep, zoom_m=args.zoom))
+        maps[-1].follow = not args.overview
+    right = (map_w, 0, W - map_w, H - info_h)
+    budget_h = 110 + 80 * len(eps)
+    budget_rect = (right[0], 0, right[2], budget_h)
+    series_rect = (right[0], budget_h, right[2], H - info_h - budget_h)
+    info_rect = (0, H - info_h, W, info_h)
+
+    T, speed, paused, running = 0.0, args.speed, False, True   # T = episode time in seconds (master clock)
+    T_max = max(ep.duration_s for ep in eps)
+    step_s = min(ep.step_s for ep in eps)
+    clock = pg.time.Clock()
+    frames = []
+    help_line = "space pause · ←/→ step · ↑/↓ speed · F follow · 1-6 layers · M worst offset · R restart · S screenshot · Q quit"
+
+    while running:
+        for ev in pg.event.get():
+            if ev.type == pg.QUIT:
+                running = False
+            elif ev.type == pg.KEYDOWN:
+                if ev.key in (pg.K_q, pg.K_ESCAPE): running = False
+                elif ev.key == pg.K_SPACE: paused = not paused
+                elif ev.key == pg.K_RIGHT: T = min(T_max, T + step_s); paused = True
+                elif ev.key == pg.K_LEFT: T = max(0.0, T - step_s); paused = True
+                elif ev.key == pg.K_UP: speed = min(64, speed * 2)
+                elif ev.key == pg.K_DOWN: speed = max(0.125, speed / 2)
+                elif ev.key == pg.K_f:
+                    for m in maps: m.follow = not m.follow
+                elif ev.key == pg.K_r: T = 0.0
+                elif ev.key == pg.K_m:  # jump to the largest cross-track error
+                    T = float(eps[0].d["t"][int(np.nanargmax(eps[0].d["info_cross_track_error"]))]); paused = True
+                elif ev.key == pg.K_s: pg.image.save(screen, f"viewer_{eps[0].name}_{i}.png")
+                elif pg.K_1 <= ev.key <= pg.K_6:
+                    key = ["current", "wind", "forces", "est", "meas", "trail"][ev.key - pg.K_1]
+                    for m in maps: m.layers[key] = not m.layers[key]
+
+        screen.fill(BG)
+        for m in maps:
+            m.draw(pg, screen, m.ep.index_at(T), font, small)
+        draw_force_budget(pg, screen, budget_rect, eps, T, font, small)
+        draw_series(pg, screen, series_rect, eps, T, font, small)
+        draw_info(pg, screen, info_rect, eps, T, font, small, speed, paused)
+        screen.blit(small.render(help_line, True, MUTED), (10, H - 18))
+        pg.display.flip()
+
+        if args.save:
+            frames.append(pg.surfarray.array3d(screen).swapaxes(0, 1).copy())
+            T += args.every * max(step_s, 1.0)      # one frame per `every` seconds of episode time
+            if T > T_max:
+                running = False
+        else:
+            dt = clock.tick(args.fps) / 1000.0
+            if not paused:
+                T += dt * speed                    # speed = episode seconds per real second
+                if T >= T_max:
+                    T = T_max; paused = True
+    pg.quit()
+
+    if args.save and frames:
+        from PIL import Image
+        imgs = [Image.fromarray(f).resize((f.shape[1] // 2, f.shape[0] // 2)) for f in frames]
+        Path(args.save).parent.mkdir(parents=True, exist_ok=True)
+        imgs[0].save(args.save, save_all=True, append_images=imgs[1:], duration=int(1000 * args.every / max(1, args.fps)), loop=0, optimize=True)
+        print(f"Saved {len(imgs)} frames -> {args.save}")
+
+
+if __name__ == "__main__":
+    main()
