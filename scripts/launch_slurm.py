@@ -132,6 +132,11 @@ def build_slurm_script(cfg: dict, sweep_dir: Path | None = None) -> str:
         f"#SBATCH --error={output_dir}/{log_suffix}.err",
     ]
 
+    # Optional: which allocation to charge and which QOS (e.g. account: share-ie-idi, qos: high for more GPUs per user)
+    if hpc.get("account"):
+        lines.append(f"#SBATCH --account={hpc['account']}")
+    if hpc.get("qos"):
+        lines.append(f"#SBATCH --qos={hpc['qos']}")
     for extra in slurm_cfg.get("extra_sbatch_args", []):
         lines.append(f"#SBATCH {extra}")
 

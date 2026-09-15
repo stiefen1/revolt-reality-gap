@@ -45,6 +45,8 @@ rl:
 
 hpc:
   partition: GPUQ
+  account: share-ie-idi     # QOS normal allows 1 GPU per user; high allows 20, so array tasks run in parallel
+  qos: high
   time: "10:00:00"
   ntasks: 1
   nodes: 1
