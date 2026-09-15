@@ -4,3 +4,7 @@ models/
 tb_logs/
 
 __pycache__/
+runs/
+sweeps/
+slurm_logs/
+slurm_files/
