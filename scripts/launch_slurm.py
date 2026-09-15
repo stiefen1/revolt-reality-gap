@@ -274,6 +274,9 @@ def main() -> None:
         "git": git_info(Path(__file__).resolve().parents[1]),
     }, indent=2))
 
+    if args.submit and not (cfg.get("experiment") or {}).get("hypothesis"):
+        print("WARNING: config has no experiment.hypothesis — add an 'experiment:' block (id, hypothesis) and the "
+              "matching E-note in Obsidian before submitting.", file=sys.stderr)
     if args.submit:
         result = subprocess.run(
             ["sbatch", str(output_path)],

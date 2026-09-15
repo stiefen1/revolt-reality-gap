@@ -64,7 +64,7 @@ def build_rows(root: Path) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
 
     def base_row(m: Dict[str, Any]) -> Dict[str, Any]:
-        r = {"run_id": m.get("run_id"), "experiment": m.get("experiment_name"), "alg": m.get("algorithm"),
+        r = {"run_id": m.get("run_id"), "exp": (m.get("experiment") or {}).get("id"), "experiment": m.get("experiment_name"), "alg": m.get("algorithm"),
              "status": m.get("status"), "sweep": Path(m["sweep_dir"]).name if m.get("sweep_dir") else None,
              "task": m.get("task_id"), "seed": m.get("seed"), "timesteps": m.get("total_timesteps"),
              "commit": (m.get("git") or {}).get("commit", "")[:8], "dirty": (m.get("git") or {}).get("dirty"),
@@ -123,12 +123,12 @@ def main() -> None:
     shown = sorted([r for r in shown if key in r], key=lambda r: r[key], reverse=desc) + [r for r in shown if key not in r]
     pcols = [c for c in cols if c.startswith("p.")]
     print(f"{len(rows)} rows -> {out}\n")
-    hdr = f"{'experiment':22s} {'suite':14s} {'status':9s} " + " ".join(f"{c[2:][:12]:>12s}" for c in pcols) + \
+    hdr = f"{'exp':4s} {'experiment':22s} {'suite':14s} {'status':9s} " + " ".join(f"{c[2:][:12]:>12s}" for c in pcols) + \
           f" {'cte_rms':>8s} {'cte_max':>8s} {'prog_m':>7s} {'lost':>5s} {'return':>8s}"
     print(hdr); print("-" * len(hdr))
     for r in shown[:args.top]:
         pv = " ".join(f"{str(r.get(c, ''))[:12]:>12s}" for c in pcols)
-        print(f"{str(r.get('experiment'))[:22]:22s} {str(r.get('suite'))[:14]:14s} {str(r.get('status'))[:9]:9s} {pv} "
+        print(f"{str(r.get('exp') or '')[:4]:4s} {str(r.get('experiment'))[:22]:22s} {str(r.get('suite'))[:14]:14s} {str(r.get('status'))[:9]:9s} {pv} "
               f"{r.get('m.cte_rms', float('nan')):8.2f} {r.get('m.cte_max', float('nan')):8.2f} "
               f"{r.get('m.progress_m', float('nan')):7.0f} {r.get('m.lost_path_rate', float('nan')):5.2f} {r.get('m.return', float('nan')):8.0f}")
 

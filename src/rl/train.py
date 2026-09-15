@@ -139,7 +139,8 @@ if __name__ == "__main__":
         task_id=int(task_id_str) if task_id_str is not None else None, combo=combo,
         seed=seed_cfg["global"], n_envs=n_envs, total_timesteps=int(float(rl_cfg["total_timesteps"])),
         device=requested_device, model_path=str(models_path) + ".zip", checkpoints_path=checkpoints_path,
-        tb_run=_make_tb_run_name(name_prefix, combo), git=git_info(root_dir), slurm=slurm_info(),
+        tb_run=_make_tb_run_name(name_prefix, combo),
+        experiment=cfg.as_dict().get("experiment", {}),   # id + hypothesis from the config -> registry git=git_info(root_dir), slurm=slurm_info(),
         started=today_and_now, status="running",
     )
 

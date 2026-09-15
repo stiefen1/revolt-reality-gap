@@ -8,6 +8,14 @@
 config:
   base: configs/base.yaml
 
+experiment:
+  id: E02
+  hypothesis: >-
+    The repo's SAC setup trained 3e6 steps on the fixed environment without DR gives lower cross-track error than
+    the 1e6 runs and a measurable seed spread on `selection`; expected RMS < 1 m on `nominal`, still losing the path
+    at N_r x0.5 and strong wind.
+  obsidian: Eksperimenter/E02 - Baseline 3e6, 5 seeds
+
 project:
   mode: train
   experiment_name: baseline_3e6
