@@ -60,7 +60,7 @@ hpc:
   array:
     enabled: true
     params:
-      seed.global: [42, 43, 44]
+      seed.global: [42, 43, 44, 45, 46]
   post_eval:
     enabled: true
     suites: [selection, nominal]
