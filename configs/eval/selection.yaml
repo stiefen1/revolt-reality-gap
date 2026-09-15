@@ -1,0 +1,19 @@
+name: selection
+description: Mixed set for model selection / hyperparameter choice. Never report numbers
+  from this set.
+base_seed: 960000
+episodes_per_scenario: 3
+scenarios:
+- name: nominal_calm
+  overrides: {env.odm.wind.speed: 0.0, env.odm.current.speed: 0.0}
+- name: nominal_mild
+  overrides: &id001 {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05}
+- name: Nr_x0.5
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.HydrodynamicParameters.N_r: -134.085}
+- name: m_x1.3
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 204.1}
+- name: eff_60
+  overrides: *id001
+  theta: [1, 1, 1, 0.6, 1, 1]
+- name: wind8_cur0.15
+  overrides: {env.odm.wind.speed: 8.0, env.odm.current.speed: 0.15}

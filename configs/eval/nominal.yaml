@@ -1,0 +1,9 @@
+name: nominal
+description: Nominal vessel, mild weather. Sanity check and reference point for every other suite.
+base_seed: 900000
+episodes_per_scenario: 5
+scenarios:
+  - name: calm
+    overrides: {env.odm.wind.speed: 0.0, env.odm.current.speed: 0.0}
+  - name: mild
+    overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05}

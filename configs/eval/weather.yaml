@@ -1,0 +1,24 @@
+name: weather
+description: Wind and current strength beyond the training ranges (wind max 5 m/s,
+  current max 0.1 m/s in training).
+base_seed: 940000
+episodes_per_scenario: 3
+scenarios:
+- name: wind0_cur0
+  overrides: {env.odm.wind.speed: 0, env.odm.current.speed: 0}
+  sweep: {param: wind_speed, value: 0, current_speed: 0}
+- name: wind3_cur0.05
+  overrides: {env.odm.wind.speed: 3, env.odm.current.speed: 0.05}
+  sweep: {param: wind_speed, value: 3, current_speed: 0.05}
+- name: wind5_cur0.1
+  overrides: {env.odm.wind.speed: 5, env.odm.current.speed: 0.1}
+  sweep: {param: wind_speed, value: 5, current_speed: 0.1}
+- name: wind8_cur0.15
+  overrides: {env.odm.wind.speed: 8, env.odm.current.speed: 0.15}
+  sweep: {param: wind_speed, value: 8, current_speed: 0.15}
+- name: wind10_cur0.2
+  overrides: {env.odm.wind.speed: 10, env.odm.current.speed: 0.2}
+  sweep: {param: wind_speed, value: 10, current_speed: 0.2}
+- name: wind12_cur0.3
+  overrides: {env.odm.wind.speed: 12, env.odm.current.speed: 0.3}
+  sweep: {param: wind_speed, value: 12, current_speed: 0.3}

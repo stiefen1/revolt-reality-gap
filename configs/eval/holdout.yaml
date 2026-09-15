@@ -1,0 +1,19 @@
+name: holdout
+description: Same structure as selection, different seeds and slightly different values.
+  Report only, once.
+base_seed: 970000
+episodes_per_scenario: 5
+scenarios:
+- name: nominal_calm_h
+  overrides: {env.odm.wind.speed: 0.0, env.odm.current.speed: 0.0}
+- name: nominal_mild_h
+  overrides: &id001 {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05}
+- name: Nr_x0.5_h
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.HydrodynamicParameters.N_r: -134.085}
+- name: m_x1.3_h
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 204.1}
+- name: eff_60_h
+  overrides: *id001
+  theta: [1, 1, 1, 0.6, 1, 1]
+- name: wind8_cur0.15_h
+  overrides: {env.odm.wind.speed: 8.0, env.odm.current.speed: 0.15}

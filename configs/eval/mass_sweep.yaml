@@ -1,0 +1,23 @@
+name: mass_sweep
+description: Hull mass from 0.7x to 1.5x nominal (157 kg), payload fixed. Mild weather.
+base_seed: 920000
+episodes_per_scenario: 3
+scenarios:
+- name: m_x0.7
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 109.9}
+  sweep: {param: m_factor, value: 0.7}
+- name: m_x0.85
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 133.45}
+  sweep: {param: m_factor, value: 0.85}
+- name: m_x1
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 157.0}
+  sweep: {param: m_factor, value: 1.0}
+- name: m_x1.15
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 180.55}
+  sweep: {param: m_factor, value: 1.15}
+- name: m_x1.3
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 204.1}
+  sweep: {param: m_factor, value: 1.3}
+- name: m_x1.5
+  overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.hull.m: 235.5}
+  sweep: {param: m_factor, value: 1.5}
