@@ -107,7 +107,9 @@ for p in path_to_weights_zip:
     w = words2[0]
     #adaptive_coriolis_mass, adaptive_coriolis_extended, adaptive_damping, adaptive_damping_extended, vanilla, vanilla_extended
     
-    if(w != word_of_interest): continue
+    if(w != word_of_interest): 
+        print(w, "is not", word_of_interest)
+        continue
     r = benchmark_model(p)
     if w in d:
         d[w].append((r, words[-2]))

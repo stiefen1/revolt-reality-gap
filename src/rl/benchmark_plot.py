@@ -25,7 +25,7 @@ for p in path_pkl:
         t = pickle.load(file)
         d = d | t
 
-
+print(d)
 
 fig, ax = plt.subplots(figsize=(10, 6))
 nbins = 10
