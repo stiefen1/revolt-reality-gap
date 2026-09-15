@@ -95,6 +95,9 @@ python -m src.rl.load_and_test.py
 An interactive window should open and display the vessel trying to track a trajectory.
 
 
+# Evaluation, sweeps and recordings
+See [docs/EVALUATION.md](docs/EVALUATION.md): fixed scenario suites (`scripts/evaluate.py`), one table over all runs (`scripts/registry.py`), per-episode recordings and a 2D viewer (`scripts/view_episode.py`), per-submission sweep folders with manifests, and `python -m pytest tests -q`.
+
 # Testing your agent - The Arena (TODO)
 Depending on the scope of the projects, we will build the code required to compare quantitatively the performance of your RL agents.
 
