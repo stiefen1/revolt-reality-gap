@@ -44,11 +44,11 @@ if task_id_str is not None and args.combinations is not None:
     #print(f"Array task {task_id_str}: applying overrides {combo}")
     cfg = EnvCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
 cfg = cfg.as_dict()
-
+experiment_name = cfg["vessel_params_randomized"]
 
 #benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
 #Hyper - params
-parent_folder = "models/Experiment_14_sept/"
+parent_folder = "models/eksperiment_14_sept/"
 word_of_interest = cfg['word_of_interest']
 
 
@@ -99,6 +99,7 @@ def benchmark_model(path_to_weights):
 
 d = {}
 counter = 1
+print(path_to_weights_zip)
 for p in path_to_weights_zip: 
     #print("Going through ", counter, " out of ", len(path_to_weights_zip))
     counter = counter + 1
@@ -119,7 +120,7 @@ for p in path_to_weights_zip:
 
 print(d)
 try:
-    geeky_file = open('models/benchmark/benchmarked_' + word_of_interest + '.pkl', 'wb')
+    geeky_file = open('models/benchmark/'+ experiment_name + "_" + word_of_interest + '.pkl', 'wb')
     pickle.dump(d, geeky_file)
     geeky_file.close()
 

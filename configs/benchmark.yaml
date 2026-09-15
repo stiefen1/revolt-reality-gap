@@ -2,6 +2,7 @@
 
 env:
   word_of_interest: 'default'
+  experiment_name: 'vessel_params_randomized'
   odm: # Operational Domain Model
     seed: 42
     vessel:
