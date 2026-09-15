@@ -1,5 +1,5 @@
 from python_vehicle_simulator.lib.kalman import IExtendedKalmanFilter
-from python_vehicle_simulator.vehicles.revolt3 import ReVolt3Dynamics, RevoltParameters3DOF
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3Dynamics, RevoltParameters3DOF, RevoltThrusterParameters
 import numpy as np
 
 from typing import Optional
@@ -38,7 +38,6 @@ class StateEstimatorEKF(IExtendedKalmanFilter):
     Model: Nonlinear 3DOFs
 
     """
-    vessel_params: RevoltParameters3DOF = RevoltParameters3DOF()
 
     def __init__(
             self,
@@ -49,10 +48,13 @@ class StateEstimatorEKF(IExtendedKalmanFilter):
             dt, # Sampling time, needed when building the system's model.
             dp_mode: bool = True,
             *args,
+            vessel_params: Optional[RevoltParameters3DOF] = None,          # model assumed by the filter (nominal by default)
+            actuators_params: Optional[RevoltThrusterParameters] = None,
             **kwargs
         ):
         super().__init__(Q, R, x0, P0, dt, *args, **kwargs)
-        self.revolt_dynamics = ReVolt3Dynamics(dt, dp_mode=dp_mode)
+        self.revolt_dynamics = ReVolt3Dynamics(dt, dp_mode=dp_mode, vessel_params=vessel_params, actuators_params=actuators_params)
+        self.vessel_params = self.revolt_dynamics.vessel_params
 
     @property
     def dp_mode(self) -> bool:

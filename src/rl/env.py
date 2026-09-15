@@ -6,7 +6,7 @@ from python_vehicle_simulator.utils.math_fn import Rzyx
 from python_vehicle_simulator.lib.thruster import ROTATION_MATRIX
 from python_vehicle_simulator.lib.path import PWLPath
 
-from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters, RevoltParameters3DOF
 
 from src.utils.normalize import normalize
 import matplotlib.pyplot as plt
@@ -16,6 +16,49 @@ from src.rl.configs import EnvCfg
 from src.rl.wrapper import RLWrapper
 
 DEFAULT_CENTER_NE = (0, 0)
+
+# Sampled operational-domain keys (odm.vessel.<group>.<key>) -> RevoltParameters3DOF / RevoltThrusterParameters fields.
+# Anything not listed in the config keeps its nominal value, so configs without these groups behave as before.
+HULL_KEYS = {k: k for k in ("m", "mp", "volume", "volume_iz", "cx", "cy", "cn", "proj_area_f", "proj_area_l", "rg", "rp")}
+HYDRODYNAMIC_KEYS = {"X_u_dot": "Xudot", "Y_v_dot": "Yvdot", "Y_r_dot": "Yrdot", "N_v_dot": "Nvdot",
+                     "X_u": "Xu", "Y_v": "Yv", "Y_r": "Yr", "N_v": "Nv", "N_r": "Nr"}
+ACTUATOR_KEYS = ("T_n", "T_a")
+
+
+def _sampled_value(node):
+    return node["value"] if isinstance(node, dict) and "value" in node else node
+
+
+def build_vessel_params(odm_vessel: Dict) -> Tuple[RevoltParameters3DOF, RevoltThrusterParameters]:
+    """
+    Build per-episode vessel and thruster parameters from a sampled operational domain model.
+
+    odm_vessel: the sampled `odm.vessel` node. Optional groups: `hull`, `HydrodynamicParameters`, `actuators`.
+    """
+    kwargs = {}
+    for group, mapping in (("hull", HULL_KEYS), ("HydrodynamicParameters", HYDRODYNAMIC_KEYS)):
+        for key, node in (odm_vessel.get(group) or {}).items():
+            if key not in mapping:
+                raise ValueError(f"odm.vessel.{group}.{key} is not supported. Supported: {sorted(mapping)}")
+            value = _sampled_value(node)
+            kwargs[mapping[key]] = np.asarray(value, float) if key in ("rg", "rp") else float(value)
+    vessel_params = RevoltParameters3DOF(**kwargs)
+
+    # Damping must stay dissipative: x^T D x > 0 for all x
+    min_eig = np.linalg.eigvalsh(0.5 * (vessel_params.D + vessel_params.D.T)).min()
+    if min_eig <= 0:
+        raise ValueError(f"Sampled damping matrix is not positive definite (min eigenvalue {min_eig:.2f}). "
+                         f"Check the ranges in odm.vessel.HydrodynamicParameters. D =\n{vessel_params.D}")
+
+    actuators_params = RevoltThrusterParameters()
+    for key, node in (odm_vessel.get("actuators") or {}).items():
+        if key not in ACTUATOR_KEYS:
+            raise ValueError(f"odm.vessel.actuators.{key} is not supported. Supported: {list(ACTUATOR_KEYS)} "
+                             f"(thrust effectiveness is randomized through theta / fault_params instead of k_pos)")
+        value = np.broadcast_to(np.asarray(_sampled_value(node), float), actuators_params.T_n.shape).copy()
+        setattr(actuators_params, key, value)
+
+    return vessel_params, actuators_params
 
 class TrajTrackingEnv(gym.Env, RLWrapper):
     dt: float                       # Provided in .yaml                       
@@ -83,9 +126,15 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         Returns:
             Tuple: (observation, info) for the initial state
         """
-        # IMPORTANT: Must call this first to seed the random number generator
+        # IMPORTANT: Must call this first to seed the random number generator.
+        # Gymnasium convention: seed only on the first reset (or when given); np_random persists across episodes.
         super().reset(seed=seed, options=options)
-        self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
+
+        # One seed per episode drives everything stochastic below (scenario, path, initial state, sensors,
+        # wind, current). An explicit seed reproduces exactly that episode; otherwise it is drawn from np_random,
+        # so consecutive episodes differ and parallel workers (seeded with seed+rank) differ.
+        self.episode_seed = int(seed) if seed is not None else int(self.np_random.integers(0, 2**31 - 1))
+        seed = self.episode_seed
 
         # Sample scenario
         self.cfg.reset(seed=seed)
@@ -94,8 +143,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         current_cfg = odm["current"]
         wind_cfg = odm["wind"]
 
-        # Reset own vessel
-        self.own_vessel = ReVolt3(self.dt)
+        # Reset own vessel with this episode's (possibly randomized) parameters
+        self.vessel_params, self.vessel_actuators_params = build_vessel_params(odm["vessel"])
+        self.own_vessel = ReVolt3(self.dt, vessel_params=self.vessel_params, actuators_params=self.vessel_actuators_params)
 
         # self.map_bounds
         x_init_min = np.array([-1+DEFAULT_CENTER_NE[0], -1+DEFAULT_CENTER_NE[1], 0, 0, 0, -np.pi, 
@@ -110,13 +160,17 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.own_vessel.reset(random=True, seed=seed, x_min=x_init_min, x_max=x_init_max)
         self.prev_states = self.own_vessel.states.copy()
 
-        R_se = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
+        # Sampled covariance is the noise the sensors actually produce; the EKF keeps its nominal R
+        R_meas = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
         self.own_vessel.navigation=NavigationRevolt(
                                         self.own_vessel.states,
                                         dt=self.dt,
                                         seed=seed,
-                                        R_se=R_se,
-                                        dp_mode=self.dp_mode
+                                        R_meas=R_meas,
+                                        dp_mode=self.dp_mode,
+                                        # The state estimator only knows the nominal model, never the randomized one
+                                        vessel_params=RevoltParameters3DOF(),
+                                        actuators_params=RevoltThrusterParameters(),
                                     )
 
         
@@ -131,7 +185,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
             attraction_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
-            amplitude_norm=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            amplitude_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
             seed=seed
         )
@@ -142,7 +196,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
             attraction_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
-            amplitude_norm=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            amplitude_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
             seed=seed
         )
@@ -208,7 +262,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             self.straight_path: PWLPath = PWLPath.sample(
                 **self.path_params,
                 initial_angle=float(self.np_random.uniform(*self.initial_angle_range)),
-                seed=seed+10_000*k if seed is not None else 10_000*k
+                seed=seed + 10_000 * k
             ) # type: ignore
             self.path = self.straight_path.smooth(smooth_radius)
             if not(self.simple_path) or self.path.is_simple():
@@ -339,13 +393,19 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
     def _get_info(self) -> Dict:
         """
-        Compute auxiliary information for debugging.
-
-        Returns:
-            Dict: Empty info dictionary (can be extended)
+        Per-step task metrics (true state, not the estimate). Used by the evaluator and the recorder;
+        Stable-Baselines3 also exposes them through the Monitor wrapper.
         """
+        states = self.own_vessel.states
         return {
-
+            "cross_track_error": float(self.dist_to_target()),
+            "speed_error": float(self.speed_error()),
+            "power": float(self.weighted_power_consumption()),
+            "progress": float(self.path.progression(states[0], states[1])),      # 0..1 along the smoothed path
+            "progress_m": float(self.path.progression(states[0], states[1]) * self.path.length),
+            "speed": float(np.linalg.norm(states[6:8])),
+            "target_speed": float(self.V_des[0]),
+            "episode_seed": self.episode_seed,
         }
 
     def init_action_space(self) -> None:
@@ -382,8 +442,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             self.vessel_plot, = self.ax.plot([], [], label='Vessel')
             self.actuators_plot: List[Line2D] = [self.ax.plot([], [], label=f'Th{i}')[0] for i in range(self.n_active_thrusters)]
             self.waypoints_plot = self.ax.scatter([], [], label='waypoints')
-            self.ax.set_xlim(-self.map_bounds + DEFAULT_CENTER_NE[1], self.map_bounds + DEFAULT_CENTER_NE[1]) # 351900.0, 6.212e6
-            self.ax.set_ylim(-self.map_bounds + DEFAULT_CENTER_NE[0], self.map_bounds + DEFAULT_CENTER_NE[0])
+            self.ax.set_aspect('equal', adjustable='box')
             self.ax.plot(self.path.waypoints[:, 1], self.path.waypoints[:, 0], c='red') # type: ignore
             self.ax.set_xlabel('East')
             self.ax.set_ylabel('North')
@@ -425,6 +484,11 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             envelope = (ROTATION_MATRIX(self.own_vessel.states[12 + i]) @ self.actuators_params.geometries[i].T) + self.actuators_params.xy[i].reshape(-1, 1)
             envelope_in_ned_frame = Rzyx(*self.own_vessel.eta.to_numpy()[3:6].tolist())[0:2, 0:2] @ envelope + self.own_vessel.eta.to_numpy()[0:2, None]
             actuator_plot.set_data(envelope_in_ned_frame[1, :], envelope_in_ned_frame[0, :])
+
+        # Keep the view centred on the vessel (map_bounds = half-width of the window in metres)
+        north, east = self.own_vessel.states[0], self.own_vessel.states[1]
+        self.ax.set_xlim(east - self.map_bounds, east + self.map_bounds)
+        self.ax.set_ylim(north - self.map_bounds, north + self.map_bounds)
 
         # Update wind and current arrows
         wind_coords = self.wind.get_arrow_coords(self.ax, 0)

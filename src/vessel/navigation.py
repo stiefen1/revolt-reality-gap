@@ -3,7 +3,7 @@ from python_vehicle_simulator.lib.obstacle import Obstacle
 from python_vehicle_simulator.lib.sensor import ISensor
 from python_vehicle_simulator.lib.weather import Wind, Current
 from python_vehicle_simulator.vehicles.vessel import IVessel
-from python_vehicle_simulator.vehicles.revolt3 import  RevoltParameters3DOF
+from python_vehicle_simulator.vehicles.revolt3 import  RevoltParameters3DOF, RevoltThrusterParameters
 
 from src.vessel.state_estimator import StateEstimatorEKF
 
@@ -36,15 +36,17 @@ class NavigationRevolt(INavigation):
             *args,
             dp_mode: bool = True,
             Q_se: Optional[np.ndarray] = Q_REVOLT,          # process noise     (state estimator)
-            R_se: Optional[np.ndarray] = R_REVOLT,          # measurement noise (state estimator)
+            R_se: Optional[np.ndarray] = R_REVOLT,          # measurement noise ASSUMED by the state estimator
+            R_meas: Optional[np.ndarray] = None,            # measurement noise ACTUALLY applied (default: R_REVOLT)
             P0_se: np.ndarray = np.eye(18),                 # state covariance  (state estimator)
             seed: Optional[int] = None,
             sensors: Dict[str, ISensor] = {},
-            vessel_params: RevoltParameters3DOF = RevoltParameters3DOF(),
+            vessel_params: Optional[RevoltParameters3DOF] = None,           # model assumed by the state estimator (nominal by default)
+            actuators_params: Optional[RevoltThrusterParameters] = None,
             **kwargs
     ):
-        self.vessel_params = vessel_params
 
+        self.R_meas = np.asarray(R_meas if R_meas is not None else R_REVOLT, float)
         self.state_estimator_params = {
             'Q': Q_se,
             'R': R_se,
@@ -56,7 +58,10 @@ class NavigationRevolt(INavigation):
             **self.state_estimator_params,
             x0=states,
             dp_mode=dp_mode,
+            vessel_params=vessel_params,
+            actuators_params=actuators_params,
         )
+        self.vessel_params = self.state_estimator.vessel_params
         # self.dp_mode = dp_mode
         
         super().__init__(states, sensors, *args, **kwargs)
@@ -67,7 +72,7 @@ class NavigationRevolt(INavigation):
         return self.state_estimator.dp_mode
 
     def measure_states(self, states: npt.NDArray) -> npt.NDArray:
-        noise = self.np_random.multivariate_normal(np.array(9*[0]), R_REVOLT)
+        noise = self.np_random.multivariate_normal(np.array(9*[0]), self.R_meas)
         noisy_states = np.array([states[0], states[1], states[5], states[6], states[7], states[11], *states[12:15]]) + noise
         return noisy_states
 
