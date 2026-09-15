@@ -31,13 +31,25 @@ parser.add_argument(
 )
 
 args = parser.parse_args()
-cfg = EnvCfg.from_yaml(pathlib.Path(args.config)).as_dict()
+cfg = EnvCfg.from_yaml(pathlib.Path(args.config))
 path_to_benchmark_cfg = "configs/benchmark.yaml"
-print(cfg)
-benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
+task_id_str = os.environ.get("SLURM_ARRAY_TASK_ID")
+combo = {}
+if task_id_str is not None and args.combinations is not None:
+    import json as _json
+    from src.utils.configs import apply_overrides
+    with open(args.combinations) as f:
+        combos = _json.load(f)
+    combo = combos[int(task_id_str)]
+    #print(f"Array task {task_id_str}: applying overrides {combo}")
+    cfg = EnvCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
+cfg = cfg.as_dict()
+
+
+#benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
 #Hyper - params
 parent_folder = "models/Experiment_14_sept/"
-word_of_interest = "adaptive_coriolis_mass"
+word_of_interest = cfg['word_of_interest']
 
 
 path_to_weights_zip = []
@@ -57,7 +69,7 @@ def benchmark_model(path_to_weights):
     path_to_cfg = path_to_weights.replace(".zip", ".yaml")
     
     env_cfg_dict = EnvCfg.from_yaml(path_to_cfg).as_dict()
-    env_merged_dict = env_cfg_dict | benchmark_dict #Overriding whatever is specified in the benchmark yaml
+    env_merged_dict = env_cfg_dict | cfg #Overriding whatever is specified in the benchmark yaml
         
     env = TrajTrackingEnv( 
             env_merged_dict,

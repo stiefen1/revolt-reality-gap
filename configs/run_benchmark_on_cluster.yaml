@@ -22,8 +22,7 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.004] #No training induced, I only want to launch one instance. 
-      rl.alg.hyperparams.word_of_interest: ['hei', 'paa', 'deg']
+      word_of_interest: ['adaptive_coriolis_mass', 'adaptive_coriolis_mass_extended', 'adaptive_damping', 'adaptive_damping_extended', 'vanilla', 'vanilla_extended']
   launcher:
     kind: python
     command: python -m src.rl.benchmark -c configs/benchmark.yaml
