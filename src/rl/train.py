@@ -23,11 +23,16 @@ def write_manifest(path, **fields) -> None:
     import json, os
     data = {}
     if os.path.exists(path):
-        with open(path) as f:
-            data = json.load(f)
+        try:
+            with open(path) as f:
+                data = json.load(f)
+        except (json.JSONDecodeError, OSError):
+            data = {}          # half-written or corrupt: start fresh rather than crash the run
     data.update(fields)
-    with open(path, "w") as f:
+    tmp = f"{path}.tmp"
+    with open(tmp, "w") as f:
         json.dump(data, f, indent=2, default=str)
+    os.replace(tmp, path)      # atomic: readers never see a partial file
 
 
 if __name__ == "__main__":
@@ -102,7 +107,12 @@ if __name__ == "__main__":
     alg_cfg = rl_cfg["alg"]
     # Unique run ID: timestamp + task ID (prevents path collisions across array workers). If two runs still start in
     # the same second (e.g. two local launches), add a short random suffix instead of sharing the folder.
-    run_id = f"{today_and_now}_task{task_id_str}" if task_id_str is not None else today_and_now
+    array_job = os.environ.get("SLURM_ARRAY_JOB_ID") or os.environ.get("SLURM_JOB_ID")
+    if task_id_str is not None:
+        # timestamp + task index alone collided when two arrays started in the same second; the job id is unique
+        run_id = f"{today_and_now}_j{array_job}_task{task_id_str}" if array_job else f"{today_and_now}_task{task_id_str}"
+    else:
+        run_id = today_and_now
     if os.path.exists(os.path.join(root_dir, io_cfg["final_model_dir"], alg_cfg["name"], run_id)):
         import secrets
         run_id += "_" + secrets.token_hex(2)

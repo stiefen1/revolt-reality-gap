@@ -289,7 +289,7 @@ def main() -> None:
         if m:
             meta = json.loads((sweep_dir / "sweep.json").read_text())
             meta["slurm_job_id"] = m.group(1)
-            (sweep_dir / "sweep.json").write_text(json.dumps(meta, indent=2))
+            tmp = sweep_dir / "sweep.json.tmp"; tmp.write_text(json.dumps(meta, indent=2)); tmp.replace(sweep_dir / "sweep.json")
 
 
 if __name__ == "__main__":
