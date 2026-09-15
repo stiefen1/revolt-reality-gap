@@ -44,7 +44,7 @@ if task_id_str is not None and args.combinations is not None:
     #print(f"Array task {task_id_str}: applying overrides {combo}")
     cfg = EnvCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
 cfg = cfg.as_dict()
-experiment_name = cfg["vessel_params_randomized"]
+experiment_name = cfg["experiment_name"]
 
 #benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
 #Hyper - params

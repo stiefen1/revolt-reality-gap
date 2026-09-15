@@ -2,7 +2,7 @@
 
 env:
   word_of_interest: 'default'
-  experiment_name: 'vessel_params_randomized'
+  experiment_name: 'vessel_params'
   odm: # Operational Domain Model
     seed: 42
     vessel:
@@ -118,24 +118,24 @@ env:
           max: -20.0
         X_u: #-91
           used: 1
-          min: -95.0
-          max: -85.0
+          min: -55.7
+          max: -45.6
         Y_v:
           used: 1
-          min: -5.0
-          max: -4.0
+          min: -661.6
+          max: -541.3
         Y_r:
           used: 1
-          min: -88.0
-          max: -78.0
+          min: -91.4
+          max: -74.7
         N_v:
           used: 1
-          min: -90
-          max: -80
+          min: -91.4
+          max: -74.7
         N_r:
           used: 1
-          min: -95.0
-          max: -85.0
+          min: -295.0
+          max: -241.4
 
 
     guidance:
