@@ -13,6 +13,18 @@ import matplotlib.pyplot as plt
 import pickle
 import os, pathlib, argparse
 
+
+
+num_episodes = 1
+len_episodes = 10
+
+
+
+
+
+
+
+
 # Initialize the parser
 parser = argparse.ArgumentParser(description="Process a YAML configuration file.")
 
@@ -82,9 +94,10 @@ def benchmark_model(path_to_weights):
     # Run episode using trained model
     obs, info = env.reset()
     reward_list = []
-    for _ in range(10): #number of episodes. 
+
+    for _ in range(num_episodes): #number of episodes. 
         acc_reward = 0
-        for _ in range(10): #length of each episode
+        for _ in range(len_episodes): #length of each episode
             action, states = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, info = env.step(action)
             acc_reward += reward

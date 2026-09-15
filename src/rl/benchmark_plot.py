@@ -8,7 +8,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pickle
 
-parent_folder = "models/benchmark/benchmark_test_3/benchmark"
+parent_folder = "models/benchmark/benchmark_test_5/benchmark/everything"
 path_pkl = []
 
 def list_files_walk(start_path='.'):
@@ -36,12 +36,14 @@ for k, v in d.items():
     for a in v:
         array = np.concatenate((array, a[0]))
         ax_.hist(a[0], label=a[1])
-        print(np.size(a[0]))
+        #print("size of array / should match amount of episodes ", np.size(a[0]))
     l_ = ax_.legend(loc='upper right')
     bins = np.linspace(np.amin(array), np.amax(array), nbins)
-    h = ax.hist(array, alpha=1, bins=bins, label=k)
+    h = ax.hist(array, alpha=0.95, bins=bins, label=k)
     ax_.set_title(k)
-    
+    print(k)
+
+
 
 ax.set_title("Benchmarked different configs")
 legend = ax.legend(loc='upper right')
