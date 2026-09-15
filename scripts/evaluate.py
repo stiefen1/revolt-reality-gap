@@ -161,7 +161,8 @@ class NMPCController:
 # Main loop ---------------------------------------------------------------------------------------
 
 def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], out_dir: Path,
-              episodes: Optional[int], max_steps: Optional[int], record: bool, meta: Dict[str, Any]) -> List[Dict[str, Any]]:
+              episodes: Optional[int], max_steps: Optional[int], record: bool, meta: Dict[str, Any],
+              start: str = "random") -> List[Dict[str, Any]]:
     import gymnasium as gym
     from src.rl.env import TrajTrackingEnv
     from src.eval.recorder import EpisodeRecorder
@@ -174,6 +175,7 @@ def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], o
 
     for si, scenario in enumerate(suite["scenarios"]):
         cfg = scenario_env_cfg(base_env_cfg, scenario)
+        cfg["odm"]["vessel"]["initial_state"] = start
         if max_steps:
             cfg["max_steps"] = int(max_steps)
         if hasattr(controller, "adapt_env_cfg"):
@@ -198,7 +200,7 @@ def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], o
             data = rec.to_dict()
             m = episode_metrics(data)
             row = {"suite": suite["name"], "scenario": scenario["name"], "episode": ep, "seed": seed,
-                   "controller": controller.name, "control_period_s": controller.control_period_s,
+                   "controller": controller.name, "control_period_s": controller.control_period_s, "start": start,
                    **{f"sweep_{k}": v for k, v in (scenario.get("sweep") or {}).items()},
                    **m, "wall_s": round(time.time() - t0, 1)}
             rows.append(row)
@@ -241,6 +243,8 @@ def main() -> None:
     p.add_argument("--horizon", type=int, default=30, help="NMPC horizon (steps of dt)")
     p.add_argument("--control-period", type=float, default=0.2, help="NMPC re-solve period in seconds (default 0.2 = native)")
     p.add_argument("--no-record", action="store_true", help="Skip saving .npz recordings")
+    p.add_argument("--start", choices=["random", "rest"], default="random",
+                   help="Initial state: random (velocity/heading as in training) or rest (at rest on the path, bow along it)")
     args = p.parse_args()
 
     from src.utils.configs import load_config
@@ -273,7 +277,8 @@ def main() -> None:
             meta["train_manifest"] = json.load(f)
 
     print(f"Controller: {controller.name}   suite: {suite['name']} ({len(suite['scenarios'])} scenarios)   out: {out_dir}")
-    rows = run_suite(controller, base_env_cfg, suite, out_dir, args.episodes, args.max_steps, not args.no_record, meta)
+    meta["start"] = args.start
+    rows = run_suite(controller, base_env_cfg, suite, out_dir, args.episodes, args.max_steps, not args.no_record, meta, start=args.start)
     write_outputs(rows, out_dir, meta)
     print(f"\nWrote {len(rows)} episodes -> {out_dir / 'results.csv'}")
 

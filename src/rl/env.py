@@ -158,6 +158,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                *self.actuators_params.speed_max])
         
         self.own_vessel.reset(random=True, seed=seed, x_min=x_init_min, x_max=x_init_max)
+        self.initial_state = self.cfg["odm"]["vessel"].get("initial_state", "random")
         self.prev_states = self.own_vessel.states.copy()
 
         # Sampled covariance is the noise the sensors actually produce; the EKF keeps its nominal R
@@ -177,6 +178,20 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.sample_new_path(smooth_radius=odm["guidance"]["smooth_radius"], seed=seed)
         self.init_target_speeds(odm["vessel"]["target_speed"]["value"])
         self.update_target_speed()
+
+        if self.initial_state == "rest":
+            # Start at rest on the path, bow along it (as in scripts/nmpc_tracking.py). Position keeps the random
+            # +-1 m offset; velocities, azimuths and propeller speeds are zero. Used by evaluation suites so that
+            # controllers designed to start on the path (NMPC) can be compared on the same episodes as the policy.
+            s = self.own_vessel.states.copy()
+            s[6:18] = 0.0
+            tg = np.asarray(self.get_target_wpts())
+            s[5] = np.arctan2(tg[1, 1] - tg[0, 1], tg[1, 0] - tg[0, 0]) if len(tg) > 1 else 0.0
+            self.own_vessel.states = s
+            self.own_vessel.navigation.reset(s, seed=seed)
+            self.prev_states = s.copy()
+        elif self.initial_state != "random":
+            raise ValueError(f"odm.vessel.initial_state must be 'random' or 'rest', got {self.initial_state!r}")
 
         # Sample wind current values
         self.wind = Wind(

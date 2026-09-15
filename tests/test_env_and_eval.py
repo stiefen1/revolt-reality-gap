@@ -226,3 +226,14 @@ def test_current_direction_does_not_flip_when_magnitude_noise_crosses_zero():
     for _ in range(2500):
         c.step(); dev.append(np.degrees(np.angle(np.exp(1j * (c.beta + 0.5))))); assert c.norm >= 0.0
     assert np.abs(dev).max() < 15.0, f"current direction wandered {np.abs(dev).max():.0f} deg from its mean"
+
+
+def test_initial_state_rest_starts_on_path_at_rest(cfg):
+    c = copy.deepcopy(cfg); c["odm"]["vessel"]["initial_state"] = "rest"
+    env = TrajTrackingEnv(c); env.reset(seed=4)
+    s = env.own_vessel.states
+    assert np.all(s[6:18] == 0.0)
+    tg = np.asarray(env.get_target_wpts()); tangent = np.arctan2(tg[1, 1] - tg[0, 1], tg[1, 0] - tg[0, 0])
+    assert abs(np.angle(np.exp(1j * (s[5] - tangent)))) < 1e-9
+    env_r = TrajTrackingEnv(cfg); env_r.reset(seed=4)
+    assert np.any(env_r.own_vessel.states[6:8] != 0.0)   # default stays random
