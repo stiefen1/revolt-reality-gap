@@ -15,8 +15,8 @@ import os, pathlib, argparse
 
 
 
-num_episodes = 1
-len_episodes = 10
+num_episodes = 100
+len_episodes = 300
 
 
 
