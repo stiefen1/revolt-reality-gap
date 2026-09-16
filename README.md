@@ -162,8 +162,10 @@ Domain Adaptation (DA):
 - [*Domain Adaptation In Reinforcement Learning Via Latent Unified State Representation*](https://arxiv.org/abs/2102.05714) (2021)
 - [*DARLA: Improving Zero-Shot Transfer in Reinforcement Learning*](https://arxiv.org/abs/1707.08475) (2018)
 
-Robust RL:
+Robust Adversarial RL:
 - [*Robust Adversarial Reinforcement Learning*](https://arxiv.org/abs/1703.02702) (2017, **Note**: It could somewhat be interpreted as domain randomization, but domain is controlled by an adversarial agent)
+- [*Adversarial deep reinforcement learning based robust depth tracking control for underactuated autonomous underwater vehicle*](https://www.sciencedirect.com/science/article/pii/S0952197623019127) (2024)
+- [*Falsification-driven reinforcement learning for maritime motion planning*](https://www.sciencedirect.com/science/article/pii/S0029801826014137)(2026, **Note**: This one explores a very similar concept to RARL; Falsification-driven RL, where the goal is to find hard scenarios for training the agent. In fact, I believe some people would argue RARL and this approach boil down to the same thing at the end of the day.)
 
 Offline RL (learn a policy from pre-recorded dataset):
 - [*Robust Offline Reinforcement Learning for Autonomous Vessel Navigation*](https://iopscience.iop.org/article/10.1088/1742-6596/3123/1/012006) (2025, **Note:** The Conservative Q-Learning (CQL) method is especially relevant)
