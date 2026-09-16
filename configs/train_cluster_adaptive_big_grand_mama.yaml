@@ -46,10 +46,10 @@ rl:
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
     kwargs:
       net_arch:
-        pi: [64, 32]
+        pi: [128, 128, 128]
         qf: [256, 256]
   custom_features_extraction:
-    net_size: [64, 32]
+    net_size: [256, 256, 128]
     latent_space_dim: 8
     
 hpc:
@@ -75,7 +75,7 @@ hpc:
     enabled: true
     params: # Launch one training for each combination of parameters
       rl.alg.hyperparams.learning_rate: [0.004, 0.006] 
-      rl.custom_features_extraction.latent_space_dim: [8, 12, 16]
+      rl.custom_features_extraction.latent_space_dim: [8]
 
   launcher:
     kind: python
