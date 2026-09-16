@@ -43,6 +43,11 @@ python -m scripts.evaluate --controller nmpc --config configs/train_local.yaml -
 Both `evaluate.py` and `watch_policy.py` load the env config saved next to the model by default, i.e. the exact
 environment it was trained in. Pass `--config` to run it in another one (e.g. after a config fix).
 
+The evaluator removes the vessel's domain-randomization ranges (`odm.vessel.{hull, HydrodynamicParameters,
+actuators, propeller_effectiveness}`) before applying a scenario, so a DR-trained model is evaluated on the
+nominal vessel unless the scenario overrides a parameter. Weather, target speed and sensor-noise ranges stay:
+they are part of the task. (Evaluations before 16.09 ran DR models on a randomized vessel in `nominal`/`selection`.)
+
 Suites live in `configs/eval/*.yaml` (see the README there). Each scenario fixes the operational
 domain — no randomization — and uses seeds far from anything used in training. Available:
 

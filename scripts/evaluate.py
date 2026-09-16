@@ -48,8 +48,20 @@ def set_fixed(cfg: Dict[str, Any], dotted: str, value: Any) -> None:
         node[leaf] = value
 
 
+VESSEL_DR_GROUPS = ("hull", "HydrodynamicParameters", "actuators", "propeller_effectiveness")
+
+
 def scenario_env_cfg(base_env_cfg: Dict[str, Any], scenario: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Env config for one scenario: the base (training) config with the vessel's domain-randomization ranges
+    removed, then the scenario's overrides applied. Without the removal a DR-trained model would be evaluated
+    on a randomized vessel even in the `nominal` suite (the training yaml next to the model keeps the ranges).
+    Weather, target speed and sensor-noise ranges stay unless overridden: they are part of the task.
+    """
     cfg = copy.deepcopy(base_env_cfg)
+    vessel = cfg.get("odm", {}).get("vessel", {})
+    for group in VESSEL_DR_GROUPS:
+        vessel.pop(group, None)
     for k, v in (scenario.get("overrides") or {}).items():
         if k.startswith("env."):
             k = k[4:]

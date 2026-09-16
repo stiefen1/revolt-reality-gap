@@ -237,3 +237,37 @@ def test_initial_state_rest_starts_on_path_at_rest(cfg):
     assert abs(np.angle(np.exp(1j * (s[5] - tangent)))) < 1e-9
     env_r = TrajTrackingEnv(cfg); env_r.reset(seed=4)
     assert np.any(env_r.own_vessel.states[6:8] != 0.0)   # default stays random
+
+
+def test_evaluator_removes_vessel_dr_ranges_but_keeps_overrides(cfg):
+    from scripts.evaluate import scenario_env_cfg
+    c = copy.deepcopy(cfg)
+    c["odm"]["vessel"]["HydrodynamicParameters"] = {"N_r": {"min": -400.0, "max": -130.0}}
+    c["odm"]["vessel"]["actuators"] = {"T_n": {"min": 0.5, "max": 3.0}}
+    c["odm"]["vessel"]["propeller_effectiveness"] = {"min": 0.5, "max": 1.0}
+    nominal = scenario_env_cfg(c, {"overrides": {"env.odm.wind.speed": 0.0}})
+    for g in ("HydrodynamicParameters", "actuators", "propeller_effectiveness"):
+        assert g not in nominal["odm"]["vessel"]
+    assert nominal["odm"]["vessel"]["target_speed"] == c["odm"]["vessel"]["target_speed"]
+    sweep = scenario_env_cfg(c, {"overrides": {"env.odm.vessel.HydrodynamicParameters.N_r": -134.0}})
+    assert sweep["odm"]["vessel"]["HydrodynamicParameters"]["N_r"] == -134.0
+    env = TrajTrackingEnv(nominal); env.reset(seed=1)
+    assert env.vessel_params.Nr == RevoltParameters3DOF().Nr
+
+
+def test_propeller_effectiveness_sampled_per_episode(cfg):
+    c = copy.deepcopy(cfg)
+    c["odm"]["vessel"]["propeller_effectiveness"] = {"min": [0.5, 0.5, 0.5], "max": [1.0, 1.0, 1.0]}
+    env = TrajTrackingEnv(c, fault_params=(1, 1, 1, 1, 1, 1))
+    thetas = []
+    for s in range(6):
+        env.reset(seed=s); thetas.append(env.fault_params.copy())
+    thetas = np.array(thetas)
+    assert np.all(thetas[:, :3] == 1.0)
+    assert np.all((thetas[:, 3:] >= 0.5) & (thetas[:, 3:] <= 1.0))
+    assert len({tuple(np.round(t, 6)) for t in thetas}) > 1          # differs between episodes
+    assert np.std(thetas[:, 3:], axis=1).max() > 0                    # thrusters drawn independently
+    env.reset(seed=3); again = env.fault_params.copy()
+    assert np.allclose(again, thetas[3])                               # reproducible from the seed
+    plain = TrajTrackingEnv(cfg, fault_params=(1, 1, 1, 0.6, 1, 1)); plain.reset(seed=0)
+    assert np.allclose(plain.fault_params, [1, 1, 1, 0.6, 1, 1])      # fixed theta untouched without the key

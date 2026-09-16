@@ -93,7 +93,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.cfg = EnvCfg(cfg=cfg)
         self.map_bounds = map_bounds
         self.initial_angle_range = initial_angle_range
-        self.fault_params = np.array(fault_params)
+        self.base_fault_params = np.array(fault_params, float)
+        self.fault_params = self.base_fault_params.copy()
         self.path_params = self.cfg["odm"]["guidance"]
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
 
@@ -145,6 +146,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         # Reset own vessel with this episode's (possibly randomized) parameters
         self.vessel_params, self.vessel_actuators_params = build_vessel_params(odm["vessel"])
+        self.fault_params = self.sample_fault_params(odm["vessel"])
         self.own_vessel = ReVolt3(self.dt, vessel_params=self.vessel_params, actuators_params=self.vessel_actuators_params)
 
         # self.map_bounds
@@ -269,6 +271,22 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
     ##### GET OBSERVATIONS FROM ENVIRONMENT #####
     ##### (methods defined in ObservationsMixin) #
     #############################################
+
+    def sample_fault_params(self, odm_vessel: Dict) -> np.ndarray:
+        """
+        Per-episode fault vector theta. `odm.vessel.propeller_effectiveness` (scalar or one value per thruster,
+        typically a {min, max} node sampled with the episode) scales theta[3:6], the propeller effectiveness the
+        simulator applies to the thrust; the fixed `fault_params` given to the constructor is the base. The EKF
+        and the NMPC never see theta, which is the point.
+        """
+        theta = np.array(self.base_fault_params, float)
+        node = odm_vessel.get("propeller_effectiveness")
+        if node is not None:
+            eff = np.broadcast_to(np.asarray(_sampled_value(node), float), (3,))
+            if np.any(eff < 0.0) or np.any(eff > 1.0):
+                raise ValueError(f"odm.vessel.propeller_effectiveness must be in [0, 1], got {eff}")
+            theta[3:6] = theta[3:6] * eff
+        return theta
 
     def sample_new_path(self, smooth_radius: float, max_iter: int = 100, seed: Optional[int] = None) -> None:
         # Sample a new path
