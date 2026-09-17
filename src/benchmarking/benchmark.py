@@ -15,7 +15,7 @@ import os, pathlib, argparse
 from collections import defaultdict
 
 
-num_episodes = 100
+num_episodes = 10
 len_episodes = 200
 
 
@@ -55,9 +55,9 @@ experiment_name = cfg["experiment_name"]
 
 #benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
 #Hyper - params
-parent_folder = "models\\eksperiment_14_sept"
+parent_folder = "models\\eksperiment_17_sept"
 #word_of_interest = cfg['word_of_interest']
-word_of_interest = ["vanilla", "adaptive_coriolis_mass", "adaptive_damping", "adaptive_big_mama"]
+word_of_interest = ["adaptive_big_grand_mama2"]
 
 path_to_weights_zip = []
 
@@ -147,7 +147,7 @@ for p in path_to_weights_zip:
 
 try:
     #geeky_file = open('benchmark/test2/'+ experiment_name + "_" + word_of_interest + '.pkl', 'wb') #cluster
-    geeky_file = open('benchmark/test2/'+ experiment_name  + '.pkl', 'wb') #local
+    geeky_file = open('benchmark/test3/'+ experiment_name  + '.pkl', 'wb') #local
     pickle.dump(d, geeky_file)
     geeky_file.close()
 

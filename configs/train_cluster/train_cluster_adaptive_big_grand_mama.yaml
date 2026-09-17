@@ -12,21 +12,21 @@ config:
 
 project:
   mode: train
-  experiment_name: adaptive_big_grand_mama
+  experiment_name: adaptive_big_grand_mama3
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/adaptive_big_grand_mama/
+  final_model_dir: models/adaptive_big_grand_mama3/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/adaptive_big_grand_mama/
+    dir: checkpoints/adaptive_big_grand_mama3/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/adaptive_big_grand_mama/
+    dir: tb_logs/adaptive_big_grand_mama3/
     interval: 1
 
 rl:
@@ -43,7 +43,7 @@ rl:
       train_freq: 1 #default => each step
       
   n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 1e6      # 3e6
+  total_timesteps: 1e3      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -77,9 +77,10 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.0002, 0.0005]
-      rl.alg.hyperparams.batch_size: [256, 512, 1024]
-      rl.alg.hyperparams.train_freq: [1, 20]
+      rl.alg.hyperparams.learning_rate: [0.0002]
+      #rl.alg.hyperparams.learning_rate: [0.0002, 0.0005]
+      #rl.alg.hyperparams.batch_size: [256, 512, 1024]
+      #rl.alg.hyperparams.train_freq: [1, 20]
 
   launcher:
     kind: python
