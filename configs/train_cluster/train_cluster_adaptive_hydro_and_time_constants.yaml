@@ -92,8 +92,8 @@ env: # Configuration of training environment
   reward_params:
     mu_path: 1.0
     mu_speed: 2.0
-    mu_power: 6.0
-    lambda_path: 0.2
+    mu_power: 0 #original 6
+    lambda_path: 0.4 #original ?
     lambda_speed: 2.0
     lambda_power: 5.0
 
