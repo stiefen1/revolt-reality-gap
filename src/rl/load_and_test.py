@@ -9,7 +9,7 @@ from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 
 #path_to_weights = "C:\\Users\\Syver\\OneDrive - NTNU\\høst 26\\prosjektoppgave\\Repo\\revolt-reality-gap\\models\\SAC\\2026_08_24_10_54_21_task3\\demo_cluster.zip"
-path_to_weights = "models\\eksperiment_17_sept\\adaptive_big_grand_mama4\\SAC\\2026_09_17_14_03_02_task0\\adaptive_big_grand_mama4.zip"
+path_to_weights = "models\\eksperiment_14_sept\\models\\adaptive_hydro_params\\SAC\\2026_09_17_14_33_30_task3\\adaptive_hydro_params.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 path_to_cfg_override = "configs/benchmark/benchmark_everything.yaml"
 #path_to_cfg = "configs/benchmark_config.yaml"
