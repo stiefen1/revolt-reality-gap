@@ -2,7 +2,7 @@ name: selection
 description: Mixed set for model selection / hyperparameter choice. Never report numbers
   from this set.
 base_seed: 960000
-episodes_per_scenario: 3
+episodes_per_scenario: 10
 scenarios:
 - name: nominal_calm
   overrides: {env.odm.wind.speed: 0.0, env.odm.current.speed: 0.0}

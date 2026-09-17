@@ -2,7 +2,7 @@ name: actuator_lag
 description: Propeller time constant T_n from 0.5 s to 4 s (nominal 1 s). Batista
   2025 found actuator lag was the field-test reality gap.
 base_seed: 950000
-episodes_per_scenario: 3
+episodes_per_scenario: 10
 scenarios:
 - name: Tn_0.5
   overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.actuators.T_n: 0.5}

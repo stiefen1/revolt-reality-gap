@@ -271,3 +271,38 @@ def test_propeller_effectiveness_sampled_per_episode(cfg):
     assert np.allclose(again, thetas[3])                               # reproducible from the seed
     plain = TrajTrackingEnv(cfg, fault_params=(1, 1, 1, 0.6, 1, 1)); plain.reset(seed=0)
     assert np.allclose(plain.fault_params, [1, 1, 1, 0.6, 1, 1])      # fixed theta untouched without the key
+
+
+def test_episode_metrics_use_settling_window_and_keep_full_values():
+    from scripts.evaluate import episode_metrics
+    n = 100
+    t = np.arange(n + 1, dtype=float)
+    cte = np.full(n + 1, 0.2); cte[1:21] = 6.0            # a 20 s transient far off the path, then 0.2 m
+    rec = {"t": t, "info_cross_track_error": cte, "info_speed_error": np.zeros(n + 1), "info_power": np.ones(n + 1),
+           "info_progress": np.linspace(0, 1, n + 1), "info_progress_m": np.linspace(0, 50, n + 1),
+           "reward": np.ones(n + 1), "states": np.zeros((n + 1, 18)), "x_hat": np.zeros((n + 1, 18))}
+    m = episode_metrics(rec, settle_s=30.0)
+    assert abs(m["cte_rms"] - 0.2) < 1e-9 and m["lost_path"] is False
+    assert m["lost_path_full"] is True and m["cte_max_full"] == 6.0 and m["recovery_cte_max"] == 6.0
+    assert m["settle_s"] == 30.0 and m["energy"] == 100.0
+    m0 = episode_metrics(rec, settle_s=0.0)
+    assert m0["lost_path"] is True and m0["cte_max"] == 6.0
+
+
+def test_suite_episodes_are_paired_across_scenarios():
+    from scripts.evaluate import episode_seed
+    assert episode_seed(900000, 3) == 900003
+    assert [episode_seed(900000, e) for e in range(10)] == list(range(900000, 900010))   # independent of scenario
+
+
+def test_holdout_differs_from_selection_in_values():
+    from scripts.evaluate import load_suite
+    def values(suite):
+        out = set()
+        for s in suite["scenarios"]:
+            out |= {(k, v) for k, v in (s.get("overrides") or {}).items() if "vessel" in k}
+            if "theta" in s: out.add(("theta", tuple(s["theta"])))
+        return out
+    sel, hold = load_suite("selection"), load_suite("holdout")
+    assert not (values(sel) & values(hold)), "holdout must not reuse selection's parameter values"
+    assert any("combo" in s["name"] for s in hold["scenarios"])

@@ -74,7 +74,6 @@ hpc:
   post_eval:
     enabled: true
     suites: [selection, nominal, damping_sweep]
-    episodes: 3
   launcher:
     kind: python
     command: python -m src.rl.train -c configs/train_cluster_dr_Nr25.yaml

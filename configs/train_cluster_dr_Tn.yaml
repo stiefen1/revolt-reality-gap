@@ -71,7 +71,6 @@ hpc:
   post_eval:
     enabled: true
     suites: [selection, nominal, actuator_lag]
-    episodes: 3
   launcher:
     kind: python
     command: python -m src.rl.train -c configs/train_cluster_dr_Tn.yaml

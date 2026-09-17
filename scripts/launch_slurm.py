@@ -186,14 +186,15 @@ def build_slurm_script(cfg: dict, sweep_dir: Path | None = None) -> str:
     post = hpc.get("post_eval", {})
     if post.get("enabled") and sweep_dir:
         suites = post.get("suites", ["selection"])
-        episodes = post.get("episodes", 3)
+        episodes = post.get("episodes")
+        ep_flag = f" --episodes {episodes}" if episodes else ""
         lines += [
             "# Evaluate the model this task just trained (found through its manifest)",
             f'MODEL=$(python -m scripts.find_model --sweep-dir "$SWEEP_DIR" --task "${{SLURM_ARRAY_TASK_ID:-}}")',
             'if [ -n "$MODEL" ]; then',
         ]
         for suite in suites:
-            lines.append(f'  python -m scripts.evaluate --model "$MODEL" --suite {suite} --episodes {episodes}')
+            lines.append(f'  python -m scripts.evaluate --model "$MODEL" --suite {suite}{ep_flag}')
         lines += ["else", '  echo "post_eval: no completed model found for this task" >&2', "fi", ""]
 
     return "\n".join(lines)

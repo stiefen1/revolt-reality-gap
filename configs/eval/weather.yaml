@@ -2,7 +2,7 @@ name: weather
 description: Wind and current strength beyond the training ranges (wind max 5 m/s,
   current max 0.1 m/s in training).
 base_seed: 940000
-episodes_per_scenario: 3
+episodes_per_scenario: 10
 scenarios:
 - name: wind0_cur0
   overrides: {env.odm.wind.speed: 0, env.odm.current.speed: 0}

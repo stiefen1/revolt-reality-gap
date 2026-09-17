@@ -2,7 +2,7 @@ name: propeller_fault
 description: Port aft propeller effectiveness from 100% down to 30% (theta[3]). Mild
   weather. 0.5 is the scenario where the NMPC lost the path in nmpc_tracking.py.
 base_seed: 930000
-episodes_per_scenario: 3
+episodes_per_scenario: 10
 scenarios:
 - name: eff_100
   overrides: &id001 {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05}

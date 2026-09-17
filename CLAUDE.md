@@ -69,7 +69,10 @@ python -m pytest tests -q
 ```
 
 Suites (`configs/eval/`): nominal, damping_sweep, mass_sweep, propeller_fault, weather, actuator_lag,
-**selection** (use to choose), **holdout** (report once at the end, never select on it). Seeds ≥ 900000.
+**selection** (use to choose), **holdout** (other values + a combined fault; report once at the end, never select on
+it). Seeds ≥ 900000, paired across scenarios (`base_seed + episode`). **Protocol since 17.09:** start at rest
+(`--start rest` default), tracking metrics after a 30 s settling window (`--settle`), 10 episodes per scenario,
+std with ddof = 1. `recovery_cte_max` and `*_full` keep the transient. Earlier numbers are not comparable.
 Metrics: cte_rms/max/p95, speed_err_rms, energy, progress_m, lost_path (>5 m), est_err_rms_m, return.
 `evaluate.py` and `watch_policy.py` load the yaml saved next to the model by default — that freezes the
 *training* config (e.g. old weather amplitudes); pass `--config` to evaluate in the current environment.
@@ -118,17 +121,22 @@ Backlog, Plan - Domain randomization, Plan - Evalueringsplattform, Plan - 2D-sim
 Guide - Trening og testing, Eksperimentlogg + Eksperimenter/, Nattrapport 14.09, Resultater 15.09,
 IDUN - regler og praksis, Begreper/ (Fossen notation), Papers/ (Batista 2025), Kilder/Fossen 2021 (slides).
 
-## State on 2026-09-16 (morning)
+## State on 2026-09-16 (evening)
 
 E02 baseline (5 seeds × 3e6, no DR): nominal RMS 0.30 ± 0.01 m, selection 0.58 ± 0.03 m, seed spread ±0.03 m —
 effects above ~0.1 m on selection are real. **N_r range sweep done** (E03b ±25 %, E03 ±50 %, E03c 0.4–1.2×,
 E03d ±75 %; 3 seeds each): robustness is gained only inside the training range (±25 % does nothing at N_r ×0.5;
-only ±75 % survives ×0.25), and the nominal cost follows the lower bound (+0.04 / +0.20 / +0.21 / +0.66 m).
+only ±75 % survives ×0.25), and the nominal cost follows the lower bound (+0.06 / +0.10 / +0.24 / +0.35 m,
+nominal vessel in evaluation after the 16.09 evaluator fix). ±50 % also beats the baseline on `selection` (0.52 vs 0.58).
 **Working point for N_r: ±50 %** (`configs/train_cluster_dr_Nr50.yaml`). N_r is finished — do not refine
 further. Inertia is not a problem: E02 on `mass_sweep` (0.7–1.5× mass, Iz follows) is flat at 0.26–0.43 m, 0 % lost,
 so inertia DR is low priority (added mass alone untested; note `N_v_dot` in the model is really N_r_dot). Figure: Obsidian `Vedlegg/E03_Nr_range_sweep.png`; sweep conclusion at the end of `Eksperimenter/E03`.
 Results synced to `~/Code/idun_sync/` (`registry --root ~/Code/idun_sync`). A 3e6 run takes ~2 h 20 min on
 IDUN plus ~1 h post-eval; nine tasks ran in parallel on `share-ie-idi`/`high`.
-Next: same four-point design for T_n/T_a (E05), propeller effectiveness (E06), weather (E07), each alone
-against E02; then all chosen ranges together (E10). E04 (λ_path) on baseline and DR. Ask Stephen/DNV how
+One-parameter DR done 16.09 (3 seeds each, figure `Vedlegg/E05-E07_one_parameter_DR.png`): E05 T_n 0.5–3 s is
+identical to E02 everywhere (baseline insensitive to actuator lag; DR on an insensitive parameter is free and
+useless). E06 propeller effectiveness 0.5–1.0: eff_50 0.71 → 0.39 m, eff_30 no lost paths, but nominal 0.43 m and
+speed error doubled. E07 wind ≤ 10 m/s / current ≤ 0.3: RMS halved at 8–12 m/s for 0.04 m nominal, still 33–44 %
+lost at 10–12 m/s (likely physical limit). `lost_path` counts the initial transient (Backlog).
+Next: E10 combined DR (N_r ±50 %, eff, weather), E06b eff 0.6–1.0, E04 (λ_path) on baseline and DR. Ask Stephen/DNV how
 uncertain N_r really is (Backlog). Reference local model: `models/SAC/2026_09_14_09_08_52/fixed_env_1e6.zip`.

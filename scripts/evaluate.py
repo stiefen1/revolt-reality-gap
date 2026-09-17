@@ -69,27 +69,49 @@ def scenario_env_cfg(base_env_cfg: Dict[str, Any], scenario: Dict[str, Any]) -> 
     return cfg
 
 
-def episode_metrics(rec_dict: Dict[str, np.ndarray]) -> Dict[str, float]:
-    cte = rec_dict["info_cross_track_error"][1:]
-    se = rec_dict["info_speed_error"][1:]
+def episode_seed(base_seed: int, ep: int) -> int:
+    """Episode `ep` uses the same seed in every scenario of a suite (paired design): the same path, weather
+    draw and initial state are compared across sweep values, so a scenario difference is not an episode draw."""
+    return int(base_seed) + int(ep)
+
+
+def episode_metrics(rec_dict: Dict[str, np.ndarray], settle_s: float = 30.0) -> Dict[str, float]:
+    """
+    Per-episode metrics. Tracking metrics (cte_*, speed_err_rms, lost_path, time_to_lose_s, est_err_rms_m) are
+    computed after a settling window of `settle_s` seconds so the initial transient (random start up to 1 m/s
+    off the path) does not dominate them; `recovery_cte_max` is the largest cross-track error inside the window
+    and `*_full` keep the whole-episode values. Energy and progress are over the whole episode.
+    """
+    t = rec_dict["t"]
+    cte_all = rec_dict["info_cross_track_error"][1:]
+    se_all = rec_dict["info_speed_error"][1:]
     power = rec_dict["info_power"][1:]
     prog = rec_dict["info_progress"]
-    est_err = np.linalg.norm(rec_dict["states"][:, :2] - rec_dict["x_hat"][:, :2], axis=1)
+    est_all = np.linalg.norm(rec_dict["states"][:, :2] - rec_dict["x_hat"][:, :2], axis=1)[1:]
+    t1 = t[1:]
+    after = t1 >= settle_s
+    if not after.any():
+        after = np.ones_like(t1, bool)
+    cte, se, est = cte_all[after], se_all[after], est_all[after]
     lost = np.where(cte > LOST_PATH_THRESHOLD_M)[0]
-    t = rec_dict["t"]
+    lost_full = np.where(cte_all > LOST_PATH_THRESHOLD_M)[0]
     step_s = float(t[1] - t[0]) if len(t) > 1 else 1.0
     return {
         "duration_s": float(t[-1]),
-        "steps": int(len(cte)),
+        "steps": int(len(cte_all)),
+        "settle_s": float(settle_s),
         "return": float(np.nansum(rec_dict["reward"])),
         "cte_mean": float(cte.mean()), "cte_rms": float(np.sqrt(np.mean(cte ** 2))),
         "cte_p95": float(np.percentile(cte, 95)), "cte_max": float(cte.max()),
+        "cte_rms_full": float(np.sqrt(np.mean(cte_all ** 2))), "cte_max_full": float(cte_all.max()),
+        "recovery_cte_max": float(cte_all[~after].max()) if (~after).any() else float("nan"),
         "speed_err_rms": float(np.sqrt(np.mean(se ** 2))),
         "energy": float(power.sum() * step_s),   # per-step power integrated over time (comparable across control periods)
         "progress_final": float(prog[-1]), "progress_m": float(rec_dict["info_progress_m"][-1]),
         "lost_path": bool(len(lost) > 0),
-        "time_to_lose_s": float(t[lost[0] + 1]) if len(lost) else float("nan"),
-        "est_err_rms_m": float(np.sqrt(np.mean(est_err ** 2))),
+        "lost_path_full": bool(len(lost_full) > 0),
+        "time_to_lose_s": float(t1[after][lost[0]]) if len(lost) else float("nan"),
+        "est_err_rms_m": float(np.sqrt(np.mean(est ** 2))),
     }
 
 
@@ -174,7 +196,7 @@ class NMPCController:
 
 def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], out_dir: Path,
               episodes: Optional[int], max_steps: Optional[int], record: bool, meta: Dict[str, Any],
-              start: str = "random") -> List[Dict[str, Any]]:
+              start: str = "rest", settle_s: float = 30.0) -> List[Dict[str, Any]]:
     import gymnasium as gym
     from src.rl.env import TrajTrackingEnv
     from src.eval.recorder import EpisodeRecorder
@@ -195,7 +217,7 @@ def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], o
         theta = tuple(scenario.get("theta", (1.0,) * 6))
         env = gym.wrappers.FlattenObservation(TrajTrackingEnv(cfg, fault_params=theta))
         for ep in range(n_eps):
-            seed = base_seed + 1000 * si + ep
+            seed = episode_seed(base_seed, ep)
             t0 = time.time()
             obs, info = env.reset(seed=seed)
             controller.reset(env)
@@ -210,7 +232,7 @@ def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], o
                 if terminated or truncated:
                     break
             data = rec.to_dict()
-            m = episode_metrics(data)
+            m = episode_metrics(data, settle_s=settle_s)
             row = {"suite": suite["name"], "scenario": scenario["name"], "episode": ep, "seed": seed,
                    "controller": controller.name, "control_period_s": controller.control_period_s, "start": start,
                    **{f"sweep_{k}": v for k, v in (scenario.get("sweep") or {}).items()},
@@ -228,7 +250,7 @@ def write_outputs(rows: List[Dict[str, Any]], out_dir: Path, meta: Dict[str, Any
     with open(out_dir / "results.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader(); w.writerows(rows)
-    metric_keys = [k for k, v in rows[0].items() if isinstance(v, (int, float)) and k not in ("episode", "seed", "control_period_s")
+    metric_keys = [k for k, v in rows[0].items() if isinstance(v, (int, float)) and k not in ("episode", "seed", "control_period_s", "settle_s")
                    and not k.startswith("sweep_")]
     summary: Dict[str, Any] = {"meta": meta, "scenarios": {}}
     for scen in dict.fromkeys(r["scenario"] for r in rows):
@@ -236,8 +258,10 @@ def write_outputs(rows: List[Dict[str, Any]], out_dir: Path, meta: Dict[str, Any
         summary["scenarios"][scen] = {
             "n": len(rs),
             "sweep": {k[6:]: rs[0][k] for k in rs[0] if k.startswith("sweep_")},
-            **{k: {"mean": float(np.mean([r[k] for r in rs])), "std": float(np.std([r[k] for r in rs]))} for k in metric_keys},
+            **{k: {"mean": float(np.nanmean([r[k] for r in rs])),
+                   "std": float(np.nanstd([r[k] for r in rs], ddof=1)) if len(rs) > 1 else 0.0} for k in metric_keys},
             "lost_path_rate": float(np.mean([r["lost_path"] for r in rs])),
+            "lost_path_rate_full": float(np.mean([r["lost_path_full"] for r in rs])),
         }
     with open(out_dir / "summary.json", "w") as f:
         json.dump(summary, f, indent=2)
@@ -255,8 +279,10 @@ def main() -> None:
     p.add_argument("--horizon", type=int, default=30, help="NMPC horizon (steps of dt)")
     p.add_argument("--control-period", type=float, default=0.2, help="NMPC re-solve period in seconds (default 0.2 = native)")
     p.add_argument("--no-record", action="store_true", help="Skip saving .npz recordings")
-    p.add_argument("--start", choices=["random", "rest"], default="random",
-                   help="Initial state: random (velocity/heading as in training) or rest (at rest on the path, bow along it)")
+    p.add_argument("--start", choices=["random", "rest"], default="rest",
+                   help="Initial state: rest (default: at rest on the path, bow along it) or random (velocity/heading as in training)")
+    p.add_argument("--settle", type=float, default=30.0,
+                   help="Settling window [s]: tracking metrics are computed after it (default 30; 0 = whole episode)")
     args = p.parse_args()
 
     from src.utils.configs import load_config
@@ -290,7 +316,9 @@ def main() -> None:
 
     print(f"Controller: {controller.name}   suite: {suite['name']} ({len(suite['scenarios'])} scenarios)   out: {out_dir}")
     meta["start"] = args.start
-    rows = run_suite(controller, base_env_cfg, suite, out_dir, args.episodes, args.max_steps, not args.no_record, meta, start=args.start)
+    meta["settle_s"] = args.settle
+    rows = run_suite(controller, base_env_cfg, suite, out_dir, args.episodes, args.max_steps, not args.no_record, meta,
+                     start=args.start, settle_s=args.settle)
     write_outputs(rows, out_dir, meta)
     print(f"\nWrote {len(rows)} episodes -> {out_dir / 'results.csv'}")
 

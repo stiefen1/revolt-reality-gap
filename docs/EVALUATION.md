@@ -60,7 +60,15 @@ domain — no randomization — and uses seeds far from anything used in trainin
 | `weather` | wind and current beyond the training ranges |
 | `actuator_lag` | propeller time constant T_n 0.5–4 s |
 | `selection` | mixed set used to **choose** between runs |
-| `holdout` | mixed set with other seeds, **reported once** at the end |
+| `holdout` | other parameter values plus one combined fault, **reported once** at the end |
+
+**Protocol (since 17.09).** Episodes start at rest on the path (`--start rest`, default); `--start random` reproduces
+the training start (heading and velocity up to ±1 m/s). Tracking metrics are computed after a settling window
+(`--settle`, default 30 s) so the initial transient does not dominate them; `recovery_cte_max` is the largest
+cross-track error inside the window and `cte_rms_full`, `cte_max_full`, `lost_path_full` keep whole-episode values.
+Seeds are paired: `seed = base_seed + episode` for every scenario in a suite, so sweep values are compared on the
+same path, weather draw and start. Ten episodes per scenario; `summary.json` std is over episodes with ddof = 1.
+Numbers produced before 17.09 (random start, unpaired seeds, 3 episodes, no settling window) are not comparable.
 
 Per-episode metrics in `results.csv`: `cte_mean/rms/p95/max` (cross-track error), `speed_err_rms`,
 `energy`, `progress_m`, `lost_path` (cross-track > 5 m at any time), `time_to_lose_s`,

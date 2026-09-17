@@ -1,7 +1,7 @@
 name: damping_sweep
 description: Yaw damping N_r scaled from 0.25x to 2x nominal (-268.17). Mild weather.
 base_seed: 910000
-episodes_per_scenario: 3
+episodes_per_scenario: 10
 scenarios:
 - name: Nr_x0.25
   overrides: {env.odm.wind.speed: 3.0, env.odm.current.speed: 0.05, env.odm.vessel.HydrodynamicParameters.N_r: -67.043}
