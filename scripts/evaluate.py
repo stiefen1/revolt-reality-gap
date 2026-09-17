@@ -12,7 +12,7 @@ Usage:
     python -m scripts.evaluate --controller nmpc --config configs/train_local.yaml --suite propeller_fault
 """
 
-import argparse, copy, csv, json, os, time
+import argparse, warnings, copy, csv, json, os, time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -253,6 +253,8 @@ def write_outputs(rows: List[Dict[str, Any]], out_dir: Path, meta: Dict[str, Any
     metric_keys = [k for k, v in rows[0].items() if isinstance(v, (int, float)) and k not in ("episode", "seed", "control_period_s", "settle_s")
                    and not k.startswith("sweep_")]
     summary: Dict[str, Any] = {"meta": meta, "scenarios": {}}
+    warnings.filterwarnings("ignore", message="Mean of empty slice")          # time_to_lose_s is NaN when never lost
+    warnings.filterwarnings("ignore", message="Degrees of freedom <= 0")
     for scen in dict.fromkeys(r["scenario"] for r in rows):
         rs = [r for r in rows if r["scenario"] == scen]
         summary["scenarios"][scen] = {
