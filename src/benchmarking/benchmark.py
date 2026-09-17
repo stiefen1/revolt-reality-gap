@@ -12,16 +12,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pickle
 import os, pathlib, argparse
-
+from collections import defaultdict
 
 
 num_episodes = 100
-len_episodes = 300
-
-
-
-
-
+len_episodes = 200
 
 
 
@@ -44,7 +39,7 @@ parser.add_argument(
 
 args = parser.parse_args()
 cfg = EnvCfg.from_yaml(pathlib.Path(args.config))
-path_to_benchmark_cfg = "configs/benchmark.yaml"
+path_to_benchmark_cfg = "configs/benchmark/benchmark_everything.yaml"
 task_id_str = os.environ.get("SLURM_ARRAY_TASK_ID")
 combo = {}
 if task_id_str is not None and args.combinations is not None:
@@ -60,9 +55,9 @@ experiment_name = cfg["experiment_name"]
 
 #benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
 #Hyper - params
-parent_folder = "models/eksperiment_14_sept/"
-word_of_interest = cfg['word_of_interest']
-
+parent_folder = "models\\eksperiment_14_sept"
+#word_of_interest = cfg['word_of_interest']
+word_of_interest = ["vanilla", "adaptive_coriolis_mass", "adaptive_damping", "adaptive_big_mama"]
 
 path_to_weights_zip = []
 
@@ -95,45 +90,64 @@ def benchmark_model(path_to_weights):
     obs, info = env.reset()
     reward_list = []
 
+    d1 = {}
+    d2 = {}
+    d3 = {}
+    d4 = {}
+    d = {}
+    episode = 0
     for _ in range(num_episodes): #number of episodes. 
-        acc_reward = 0
+        episodic_rewards = []
+        episodic_rel_target = []
+        episodic_rel_yaw = []
+        episodic_speed_error = []
         for _ in range(len_episodes): #length of each episode
             action, states = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, info = env.step(action)
-            acc_reward += reward
+            episodic_rewards.append(reward)
+            episodic_rel_target.append(obs[3:5])
+            episodic_rel_yaw.append(obs[5:7])
+            episodic_speed_error.append(obs[7:9])
             #env.render() 
             if terminated or truncated:
                 obs, info = env.reset()
-        reward_list.append(acc_reward)
-        acc_reward = 0
+        d1["episode_" + str(episode)] = np.array(episodic_rewards)
+        d2["episode_" + str(episode)] = np.array(episodic_rel_target)
+        d3["episode_" + str(episode)] = np.array(episodic_rel_yaw)
+        d4["episode_" + str(episode)] = np.array(episodic_speed_error)
+        d["rewards"] = d1
+        d["rel_target"] = d2
+        d["rel_yaw"] = d3
+        d["speed_error"] = d4
         env.reset()
-    return np.array(reward_list)
+        episode += 1
+    return d
 
 
-d = {}
-counter = 1
-print(path_to_weights_zip)
-for p in path_to_weights_zip: 
+d = defaultdict(dict)
+print(word_of_interest)
+for p in path_to_weights_zip:
+    
     #print("Going through ", counter, " out of ", len(path_to_weights_zip))
-    counter = counter + 1
-    words = p.split('/')
+    words = p.split('\\') #local
+    #words = p.split('/') #Cluster
     words2 = words[-1].split('.')
     w = words2[0]
-    #adaptive_coriolis_mass, adaptive_coriolis_extended, adaptive_damping, adaptive_damping_extended, vanilla, vanilla_extended
-    
-    if(w != word_of_interest): 
-        print(w, "is not", word_of_interest)
-        continue
-    r = benchmark_model(p)
-    if w in d:
-        d[w].append((r, words[-2]))
-    else:
-        d[w] = [(r, words[-2])]
-    
 
-print(d)
+    if(w not in word_of_interest): continue
+    #if(w != word_of_interest): continue cluster
+    
+    r = benchmark_model(p)
+    d[w][words[-2]] = r
+
+
+
+
+
+
 try:
-    geeky_file = open('models/benchmark/'+ experiment_name + "_" + word_of_interest + '.pkl', 'wb')
+    #geeky_file = open('benchmark/test2/'+ experiment_name + "_" + word_of_interest + '.pkl', 'wb') #cluster
+    geeky_file = open('benchmark/test2/'+ experiment_name  + '.pkl', 'wb') #local
     pickle.dump(d, geeky_file)
     geeky_file.close()
 

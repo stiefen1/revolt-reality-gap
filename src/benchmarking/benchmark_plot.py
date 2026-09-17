@@ -8,13 +8,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pickle
 
-parent_folder = "models/benchmark/benchmark_test_6/benchmark"
+parent_folder = "models/benchmark/benchmark_test_6/benchmark/vessel_params"
 path_pkl = []
 
 def list_files_walk(start_path='.'):
     for root, dirs, files in os.walk(start_path):
         for file in files:
             s = os.path.join(root, file)
+            if(s[-12:-4]=="extended"):continue #skip the extended ones
             if(s[-4:] == ".pkl"):
                 path_pkl.append(s)
 list_files_walk(parent_folder)
@@ -45,10 +46,14 @@ for k, v in d.items():
     bins = np.linspace(np.amin(array), np.amax(array), nbins)
     h = ax.hist(array, histtype='step', alpha=0.8, bins=bins, label=k, fill=True)
     ax_.set_title(k)
+    fig_.savefig("figures/benchmarked_vesselparams/Different hyperparams for " + k + ".svg")
+    
+    
 
 
 
 ax.set_title("Benchmarked different configs")
 legend = ax.legend(loc='upper right')
+fig.savefig("figures/benchmarked_vesselparams/comparing_models_wo_extended.svg")
 plt.show()
 

@@ -38,18 +38,21 @@ rl:
       tau: 0.005
       gamma: 0.99
       gradient_steps: 1
+      learning_starts: 100 #default
+      batch_size: 256 #default
+      train_freq: 1 #default => each step
       
   n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 3e6      # 3e6
+  total_timesteps: 1e6      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
     kwargs:
       net_arch:
-        pi: [128, 128, 128]
+        pi: [64, 32]
         qf: [256, 256]
   custom_features_extraction:
-    net_size: [256, 256, 128]
+    net_size: [128, 64]
     latent_space_dim: 8
     
 hpc:
@@ -74,8 +77,9 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.002, 0.003, 0.004, 0.006] 
-      rl.custom_features_extraction.latent_space_dim: [8]
+      rl.alg.hyperparams.learning_rate: [0.0002, 0.0005]
+      rl.alg.hyperparams.batch_size: [256, 512, 1024]
+      rl.alg.hyperparams.train_freq: [1, 20]
 
   launcher:
     kind: python

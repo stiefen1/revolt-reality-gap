@@ -2,5 +2,6 @@ checkpoints/
 models/
 .vscode/
 tb_logs/
-
+benchmark/
+figures/
 __pycache__/
