@@ -32,6 +32,11 @@ never changes the parameters of tasks still queued.
 
 TensorBoard run names keep the full parameter path (`wind.speed.max=5`, not `max=5`).
 
+`env.history_length: k` (default 1) gives the policy the last k observations instead of only the current one
+(`src/rl/history.py`). Training, the evaluator and `watch_policy` all build the environment through
+`make_flat_env`; the evaluator reads k from the trained model's input size, so a model is always fed the stack
+it was trained on, whatever config is passed.
+
 ## 2. Evaluate on a suite
 
 ```bash

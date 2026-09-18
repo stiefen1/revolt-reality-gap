@@ -316,3 +316,34 @@ def test_recovery_time_requires_staying_inside():
     assert recovery_time(t1, cte) == 21.0
     assert np.isnan(recovery_time(t1, np.full(60, 3.0)))
     assert recovery_time(t1, np.full(60, 0.2)) == 1.0
+
+
+# ----------------------------------------------------------------------------- observation history
+def test_history_observation_stacks_last_k_and_fills_at_reset(cfg):
+    from src.rl.history import make_flat_env
+    plain = make_flat_env(cfg); n = plain.observation_space.shape[0]
+    c = copy.deepcopy(cfg); c["history_length"] = 4
+    env = make_flat_env(c)
+    assert env.observation_space.shape == (4 * n,)
+    o0, _ = env.reset(seed=5); p0, _ = plain.reset(seed=5)
+    assert np.allclose(o0, np.tile(p0, 4))                       # history filled with the first observation
+    a = np.array([0.1, -0.1, 0.5, 0.4])
+    o1, *_ = env.step(a); p1, *_ = plain.step(a)
+    assert np.allclose(o1[-n:], p1) and np.allclose(o1[:n], p0)  # newest last, oldest first, same dynamics as the plain env
+    o2, *_ = env.step(a); p2, *_ = plain.step(a)
+    assert np.allclose(o2[-n:], p2) and np.allclose(o2[-2 * n:-n], p1)
+    assert make_flat_env(c, history_length=1).observation_space.shape == (n,)   # explicit override wins
+
+
+def test_evaluator_feeds_a_history_model_the_stack_it_was_trained_on(cfg, tmp_path):
+    from stable_baselines3 import SAC
+    from src.rl.history import make_flat_env
+    from scripts.evaluate import PolicyController, run_suite
+    c = copy.deepcopy(cfg); c["history_length"] = 3
+    env = make_flat_env(c)
+    model = SAC("MlpPolicy", env, policy_kwargs={"net_arch": [8]}, buffer_size=100, learning_starts=10, device="cpu")
+    path = str(tmp_path / "hist_model.zip"); model.save(path)
+    suite = {"name": "t", "base_seed": 990000, "scenarios": [{"name": "calm", "overrides": {"env.odm.wind.speed": 0.0}}]}
+    plain_cfg = copy.deepcopy(cfg)                               # the evaluator must not rely on the config for k
+    rows = run_suite(PolicyController(path), plain_cfg, suite, tmp_path / "out", episodes=1, max_steps=5, record=False, meta={})
+    assert len(rows) == 1 and rows[0]["steps"] == 5

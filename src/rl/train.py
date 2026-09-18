@@ -155,15 +155,16 @@ if __name__ == "__main__":
     print(f"Training device: {device}")
 
     vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
+    from src.rl.history import make_flat_env
     env = make_vec_env(
-        TrajTrackingEnv,
+        make_flat_env,                     # flattened env, with the last k observations stacked if env.history_length > 1
         n_envs=n_envs,
         seed=seed_cfg["global"],
         vec_env_cls=vec_env_cls,
         env_kwargs={"cfg": cfg.env},
-        wrapper_class=gym.wrappers.FlattenObservation,
     )
-    print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__})")
+    print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__}), observation size {env.observation_space.shape[0]} "
+          f"(history_length {cfg.env.get('history_length', 1)})")
 
     # save NN weights at a given frequency
     checkpoint_callback = CheckpointCallback(

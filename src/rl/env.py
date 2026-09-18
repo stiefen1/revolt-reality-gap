@@ -103,7 +103,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.current_angle_range = self.cfg["odm"]["current"]["angle"]
 
         # Target speed range
-        self.V_range = tuple(self.cfg["odm"]["vessel"]["target_speed"].values())
+        ts = self.cfg["odm"]["vessel"]["target_speed"]
+        self.V_range = (ts["min"], ts["max"])      # by key, not by the order the yaml happens to list them
 
         self._step = 0 # Current step (for plot purpose)
         self.render_mode = render_mode

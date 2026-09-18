@@ -146,6 +146,7 @@ class PolicyController:
         except Exception:
             self.model = PPO.load(model_path, device="cpu")
         self.control_period_s = None  # set from env
+        self.obs_dim = int(np.prod(self.model.observation_space.shape))   # tells the evaluator how much history to stack
 
     def reset(self, env) -> None:
         e = env.unwrapped
@@ -217,7 +218,7 @@ def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], o
               episodes: Optional[int], max_steps: Optional[int], record: bool, meta: Dict[str, Any],
               start: str = "rest", settle_s: float = 30.0) -> List[Dict[str, Any]]:
     import gymnasium as gym
-    from src.rl.env import TrajTrackingEnv
+    from src.rl.history import make_flat_env
     from src.eval.recorder import EpisodeRecorder
 
     rows: List[Dict[str, Any]] = []
@@ -234,7 +235,13 @@ def run_suite(controller, base_env_cfg: Dict[str, Any], suite: Dict[str, Any], o
         if hasattr(controller, "adapt_env_cfg"):
             cfg = controller.adapt_env_cfg(cfg)
         theta = tuple(scenario.get("theta", (1.0,) * 6))
-        env = gym.wrappers.FlattenObservation(TrajTrackingEnv(cfg, fault_params=theta))
+        env = make_flat_env(cfg, history_length=1, fault_params=theta)
+        if getattr(controller, "obs_dim", None):      # a policy trained on stacked observations gets the same stack here
+            k = controller.obs_dim // env.observation_space.shape[0]
+            if k * env.observation_space.shape[0] != controller.obs_dim:
+                raise ValueError(f"model expects {controller.obs_dim} observations, env gives {env.observation_space.shape[0]}")
+            if k > 1:
+                env.close(); env = make_flat_env(cfg, history_length=k, fault_params=theta)
         for ep in range(n_eps):
             seed = episode_seed(base_seed, ep)
             t0 = time.time()

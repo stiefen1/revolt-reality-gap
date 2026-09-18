@@ -67,12 +67,15 @@ def main() -> None:
     model_path = find_model(args.model)
     cfg_path = args.config or find_cfg(model_path)
     cfg = EnvCfg.from_yaml(cfg_path).as_dict()
-    env = gym.wrappers.FlattenObservation(TrajTrackingEnv(cfg))
-    e = env.unwrapped
     try:
         model = SAC.load(model_path)
     except Exception:
         model = PPO.load(model_path)
+    from src.rl.history import make_flat_env, history_length_of_model
+    base = make_flat_env(cfg, history_length=1)
+    k = history_length_of_model(model, base.observation_space.shape[0]); base.close()
+    env = make_flat_env(cfg, history_length=k)       # same observation stack the model was trained on
+    e = env.unwrapped
     print(f"Model:  {model_path}\nConfig: {cfg_path}")
 
     params = e.actuators_params
