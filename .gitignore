@@ -8,3 +8,6 @@ runs/
 sweeps/
 slurm_logs/
 slurm_files/
+
+# Reference papers (copyrighted PDFs; notes live in Obsidian under Papers/)
+papers/
