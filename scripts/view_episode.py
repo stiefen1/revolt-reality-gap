@@ -65,7 +65,7 @@ class Episode:
         if self.meta.get("controller") == "nmpc":
             return "NMPC"
         man = self.meta.get("train_manifest") or {}
-        eid = (man.get("experiment") or {}).get("id")
+        eid = (man.get("experiment") or {}).get("id") or man.get("experiment_name")   # older manifests have no id
         return f"RL {eid}" if eid else "RL"
 
     @property
