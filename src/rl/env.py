@@ -367,7 +367,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         se = self.speed_error()
         p = self.weighted_power_consumption()
 
-        return self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) * (
+        # TODO FIX THIS!
+        return (self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) +
+                0.1 * np.exp(-d*0.05) )* (
                 1 + self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"]) * (
                 1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
                 )
