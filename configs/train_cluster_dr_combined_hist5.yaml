@@ -1,0 +1,115 @@
+# E10 — combined domain randomization with memory: N_r +-50 %, propeller effectiveness 0.6-1.0 per propeller,
+# wind 0-10 m/s and current 0-0.3 m/s, all at once, and the last 5 observations as input (E11 showed memory is what
+# lets the policy tolerate width). Do the costs of the single-parameter runs (E03 +0.04, E06 +0.12, E07 +0.05 m) add up?
+
+config:
+  base: configs/base.yaml
+
+experiment:
+  id: E10
+  hypothesis: >-
+    One policy with N_r +-50 %, propeller effectiveness 0.6-1.0 and wind <= 10 m/s / current <= 0.3 m/s randomized
+    together, with the last 5 observations. Hypothesis: it keeps each single-parameter gain (N_r x0.5 <= 0.55 m,
+    eff_50 <= 0.45 m, wind 10 m/s <= 0.75 m with no lost paths) and the nominal cost is smaller than the sum of the
+    single costs (nominal RMS <= 0.40 m, i.e. below 0.25 + 0.04 + 0.12 + 0.05 = 0.46 m).
+  obsidian: Eksperimenter/E10 - Samlet DR med minne
+
+project:
+  mode: train
+  experiment_name: dr_combined_hist5_3e6
+
+device: cuda
+
+io:
+  final_model_dir: models/
+  checkpoints:
+    save_freq: 25_000          # per env-call: with n_envs 8 -> every 200k steps (15 checkpoints)
+    dir: checkpoints/
+  logging:
+    enabled: true
+    dir: tb_logs/dr_combined_hist5
+    interval: 4
+
+rl:
+  alg:
+    name: SAC
+    hyperparams:
+      learning_rate: 0.0003    # same as train_local; the lr sweep in train_cluster.yaml is a launcher demo, not a tuning
+      batch_size: 256
+      tau: 0.005
+      gamma: 0.99
+      gradient_steps: 2        # 8 envs collect 8 transitions per call; 2 updates keeps update-to-data at 0.25
+  n_envs: 8
+  total_timesteps: 3e6
+  resume_from: null
+  policy:
+    type: MlpPolicy
+    kwargs:
+      net_arch:
+        pi: [64, 32]
+        qf: [256, 256]
+
+hpc:
+  partition: GPUQ
+  account: share-ie-idi     # QOS normal allows 1 GPU per user; high allows 20, so array tasks run in parallel
+  qos: high
+  time: "12:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 1
+  mem: 32G
+  slurm_script:
+    enabled: true
+    job_name: dr_combined_hist5_3e6
+  environment:
+    modules: [Miniconda3/24.7.1-0]
+    conda_env: revolt-reality-gap
+  array:
+    enabled: true
+    params:
+      seed.global: [42, 43, 44]
+  post_eval:
+    enabled: true
+    suites: [selection, nominal, damping_sweep, propeller_fault, weather]
+  launcher:
+    kind: python
+    command: python -m src.rl.train -c configs/train_cluster_dr_combined_hist5.yaml
+
+env:
+  history_length: 5      # the policy sees the last 5 observations (5 s); 1 = memoryless, as in every earlier experiment
+  dt: 0.2
+  n_wpts: 2
+  action_repeat: 5
+  wpts_space_multiplicator: 3
+  max_steps: 500
+  simple_path: true
+  reward_params: {mu_path: 1.0, mu_speed: 2.0, mu_power: 6.0, lambda_path: 0.2, lambda_speed: 2.0, lambda_power: 5.0}
+  observation_space:
+    uvr: [[-10, -10, -10], [10, 10, 10]]
+    rel_target: [[0.0, 0.0], [10.0, 10.0]]
+    rel_yaw: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    speed_error: [[-3.0, -3.0], [3.0, 3.0]]
+    azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    thruster_speeds: [[0, 0], [96.225, 96.225]]
+    rel_current_uv: [[-5, -5], [5, 5]]
+  odm:
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed: {min: 0.1, max: 1.0}
+      propeller_effectiveness: {min: [0.6, 0.6, 0.6], max: [1.0, 1.0, 1.0]}   # theta[3:6], independent per thruster and episode
+      HydrodynamicParameters:
+        N_r: {min: -402.26, max: -134.09}   # 1.5x .. 0.5x nominal (-268.17); the EKF/NMPC keep the nominal value
+    guidance: {d_tot: 500, max_turn_deg: 80.0, seg_len_range: [10, 15], smooth_radius: 10, start: [0, 0]}
+    navigation:
+      states:
+        noise_covariance:
+          min: [1e-3, 1e-3, 0.00035, 5e-3, 5e-3, 5e-3, 0.00314159, 0.00314159, 0.00314159]
+          max: [1e-2, 1e-2, 0.0035, 5e-2, 5e-2, 5e-2, 0.0314159, 0.0314159, 0.0314159]
+    wind:
+      angle: {min: -3.14159, max: 3.14159, ornstein_uhlenbeck: {attraction: 0.03, amplitude: 0.05}}
+      speed: {min: 0.0, max: 10.0, ornstein_uhlenbeck: {attraction: 0.03, amplitude: 0.1}}   # E02: max 5.0
+    current:
+      angle: {min: -3.14159, max: 3.14159, ornstein_uhlenbeck: {attraction: 0.03, amplitude: 0.01}}
+      speed: {min: 0.0, max: 0.3, ornstein_uhlenbeck: {attraction: 0.01, amplitude: 0.01}}   # E02: max 0.1   # 0.01: with 0.1 the OU noise is 2x the mean current
