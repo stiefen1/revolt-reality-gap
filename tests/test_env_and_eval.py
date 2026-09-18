@@ -347,3 +347,28 @@ def test_evaluator_feeds_a_history_model_the_stack_it_was_trained_on(cfg, tmp_pa
     plain_cfg = copy.deepcopy(cfg)                               # the evaluator must not rely on the config for k
     rows = run_suite(PolicyController(path), plain_cfg, suite, tmp_path / "out", episodes=1, max_steps=5, record=False, meta={})
     assert len(rows) == 1 and rows[0]["steps"] == 5
+
+
+# ----------------------------------------------------------------------------- viewer run browser (no pygame needed)
+def test_scan_runs_lists_recordings_and_skips_stale_ones(tmp_path):
+    import json
+    from scripts.view_episode import scan_runs, Browser
+    def make(run, exp_name, exp_id, seed, files, rows):
+        d = tmp_path / run / "damping_sweep"; (d / "episodes").mkdir(parents=True)
+        for f in files: (d / "episodes" / f).write_bytes(b"")
+        with open(d / "results.csv", "w") as f:
+            f.write("suite,scenario,episode,seed,cte_rms,lost_path,start\n")
+            for r in rows: f.write(",".join(str(v) for v in r) + "\n")
+        man = {"experiment_name": exp_name, "seed": seed, **({"experiment": {"id": exp_id}} if exp_id else {})}
+        json.dump({"meta": {"train_manifest": man}, "scenarios": {}}, open(d / "summary.json", "w"))
+    make("runA_baseline_3e6", "baseline_3e6", None, 42, ["Nr_x0.5_ep0_seed910000.npz", "Nr_x0.5_ep0_seed911000.npz"],
+         [("damping_sweep", "Nr_x0.5", 0, 910000, 1.07, False, "rest")])
+    make("runB_dr", "dr_Nr75_hist5_3e6", "E11b", 42, ["Nr_x0.5_ep0_seed910000.npz"], [("damping_sweep", "Nr_x0.5", 0, 910000, 0.28, False, "rest")])
+    runs = scan_runs([tmp_path])
+    assert [r["exp"] for r in runs] == ["E02", "E11b"]                     # old manifests get their id from the name
+    eps_a = runs[0]["suites"]["damping_sweep"]["Nr_x0.5"]
+    assert len(eps_a) == 1 and eps_a[0]["seed"] == 910000 and abs(eps_a[0]["cte_rms"] - 1.07) < 1e-9   # stale seed skipped
+    b = Browser(runs); b.col = 3; b.start_compare()
+    partners = b.partners()
+    assert len(partners) == 1 and partners[0]["run"]["exp"] == "E11b"      # same suite, scenario and seed
+    assert [p.split("/")[-4] for p in b.enter()] == ["runA_baseline_3e6", "runB_dr"]

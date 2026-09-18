@@ -1,6 +1,8 @@
 """
 2D episode viewer (pygame). Replays recordings made by src/eval/recorder.py and shows what acts on the vessel.
 
+    python -m scripts.view_episode                          # browse every run with recordings and pick with the arrow keys
+    python -m scripts.view_episode --list                   # print what the browser would show
     python -m scripts.view_episode runs/eval/<run>/<suite>/episodes/<episode>.npz
     python -m scripts.view_episode a.npz b.npz              # side by side (e.g. RL vs NMPC on the same scenario)
     python -m scripts.view_episode a.npz --save out.gif     # headless export (works on IDUN: no display needed)
@@ -378,30 +380,294 @@ def draw_info(pg, surf, rect, eps: List[Episode], T: float, font, small, speed: 
 
 
 # --------------------------------------------------------------------------------------------- app
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Replay recorded ReVolt episodes.")
-    ap.add_argument("episodes", nargs="+", help="one or two .npz recordings")
-    ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--speed", type=float, default=1.0, help="playback speed: episode seconds per real second")
-    ap.add_argument("--zoom", type=float, default=14.0, help="half-width of the follow view in metres")
-    ap.add_argument("--overview", action="store_true", help="start with the whole path in view")
-    ap.add_argument("--save", type=str, default=None, help="write a GIF instead of opening a window (headless)")
-    ap.add_argument("--every", type=int, default=2, help="with --save: one frame per N seconds of episode time")
-    ap.add_argument("--size", type=str, default="1440x860")
-    args = ap.parse_args()
+# --------------------------------------------------------------------------------------------- run browser
+DEFAULT_ROOTS = ("runs/eval", "~/Code/idun_sync/runs/eval")
+# experiment ids for runs trained before the `experiment:` block existed in the configs
+NAME_TO_ID = {"baseline_3e6": "E02", "dr_Nr50_3e6": "E03", "dr_Nr25_3e6": "E03b", "dr_Nr40_120_3e6": "E03c", "dr_Nr75_3e6": "E03d"}
+# one-line reminder of what each experiment randomized (shown next to the run; extend when a new experiment is added)
+EXP_DESC = {"E02": "baseline, no DR", "E03": "N_r ±50 %", "E03b": "N_r ±25 %", "E03c": "N_r 0.4–1.2×", "E03d": "N_r ±75 %",
+            "E05": "T_n 0.5–3 s", "E06": "propeller eff. 0.5–1.0", "E07": "wind ≤ 10, current ≤ 0.3",
+            "E10": "N_r + propeller + weather, memory", "E11": "N_r ±50 % + memory", "E11b": "N_r ±75 % + memory",
+            "E11c": "baseline + memory, no DR"}
 
-    if args.save:
-        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-    import pygame as pg
-    pg.init()
-    W, H = (int(v) for v in args.size.split("x"))
-    screen = pg.display.set_mode((W, H))
-    pg.display.set_caption("ReVolt episode viewer")
-    font, small = pg.font.SysFont("menlo,dejavusansmono,monospace", 14), pg.font.SysFont("menlo,dejavusansmono,monospace", 12)
-    big = pg.font.SysFont("menlo,dejavusansmono,monospace", 16, bold=True)
 
-    eps = [Episode(p) for p in args.episodes[:2]]
-    n_max = max(ep.n for ep in eps)
+def _natural(s: str):
+    import re
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", s or "")]
+
+
+def scan_runs(roots=DEFAULT_ROOTS) -> List[Dict]:
+    """
+    Every run folder that has recordings, ready for the browser. No pygame needed.
+
+    Returns a list of {label, exp, name, seed, controller, root, dir, suites}, where
+    suites[suite][scenario] = [{ep, seed, path, cte_rms, lost, start}, ...] sorted by episode. Recordings that are
+    not in the folder's results.csv (left over from an older evaluation protocol) are skipped.
+    """
+    import csv, json, re
+    pat = re.compile(r"^(?P<scen>.+)_ep(?P<ep>\d+)_seed(?P<seed>\d+)$")
+    runs: List[Dict] = []
+    for root in roots:
+        rp = Path(os.path.expanduser(str(root)))
+        if not rp.is_dir():
+            continue
+        tag = "idun" if "idun_sync" in str(rp) else "local"
+        for run_dir in sorted(d for d in rp.iterdir() if d.is_dir()):
+            suites: Dict[str, Dict[str, List[Dict]]] = {}
+            meta: Dict = {}
+            for ep_dir in sorted(run_dir.glob("*/episodes")):
+                files = sorted(ep_dir.glob("*.npz"))
+                if not files:
+                    continue
+                suite_dir = ep_dir.parent
+                rows = {}
+                if (suite_dir / "results.csv").exists():
+                    with open(suite_dir / "results.csv") as f:
+                        for r in csv.DictReader(f):
+                            rows[(r["scenario"], int(r["episode"]), int(r["seed"]))] = r
+                if not meta and (suite_dir / "summary.json").exists():
+                    try:
+                        meta = json.load(open(suite_dir / "summary.json")).get("meta", {})
+                    except Exception:
+                        meta = {}
+                for fp in files:
+                    m = pat.match(fp.stem)
+                    if not m:
+                        continue
+                    key = (m["scen"], int(m["ep"]), int(m["seed"]))
+                    if rows and key not in rows:
+                        continue                                    # stale recording from an earlier protocol
+                    r = rows.get(key, {})
+                    suites.setdefault(suite_dir.name, {}).setdefault(m["scen"], []).append({
+                        "ep": key[1], "seed": key[2], "path": str(fp),
+                        "cte_rms": float(r["cte_rms"]) if r.get("cte_rms") else float("nan"),
+                        "lost": str(r.get("lost_path", "")).lower() == "true", "start": r.get("start", "")})
+            if not suites:
+                continue
+            for scen in suites.values():
+                for eps_ in scen.values():
+                    eps_.sort(key=lambda e: e["ep"])
+            man = meta.get("train_manifest") or {}
+            name = man.get("experiment_name") or run_dir.name
+            exp = (man.get("experiment") or {}).get("id") or NAME_TO_ID.get(name, "")
+            is_nmpc = run_dir.name.startswith("nmpc")
+            controller = "NMPC" if is_nmpc else "RL"
+            seed = man.get("seed")
+            shown = name if exp else run_dir.name                  # runs without an experiment id: the folder name tells them apart
+            label = f"{controller:4s} {exp:5s} {shown}" + (f"  seed {seed}" if seed is not None else "")
+            runs.append({"label": label, "desc": EXP_DESC.get(exp, ""), "exp": exp, "name": name, "seed": seed, "controller": controller, "root": tag,
+                         "dir": str(run_dir), "suites": suites})
+    runs.sort(key=lambda r: (r["controller"] != "RL", _natural(r["exp"]) if r["exp"] else [chr(127)], _natural(r["name"]), r["seed"] or 0, r["root"]))
+    return runs
+
+
+class Browser:
+    """Four columns (run, suite, scenario, episode). Enter plays; C picks a second run to compare on the same episode."""
+    COLS = ("Run", "Suite", "Scenario", "Episode")
+
+    def __init__(self, runs: List[Dict]):
+        self.runs = runs
+        self.col = 0
+        self.sel = [0, 0, 0, 0]
+        self.scroll = [0, 0, 0, 0]
+        self.compare: Optional[Dict] = None        # the episode chosen as LEFT while picking the RIGHT run
+        self.cmp_sel = 0
+        self.message = ""
+        self.hit: List[Tuple[Tuple[int, int, int, int], int, int]] = []   # (rect, column, index) for mouse clicks
+
+    # ---- data for the current selection
+    def items(self, col: int) -> List:
+        if not self.runs: return []
+        run = self.runs[min(self.sel[0], len(self.runs) - 1)]
+        if col == 0: return self.runs
+        suites = list(run["suites"])
+        if col == 1: return suites
+        suite = suites[min(self.sel[1], len(suites) - 1)]
+        scens = list(run["suites"][suite])
+        if col == 2: return scens
+        return run["suites"][suite][scens[min(self.sel[2], len(scens) - 1)]]
+
+    def current(self) -> Optional[Dict]:
+        eps_ = self.items(3)
+        if not eps_: return None
+        run = self.runs[self.sel[0]]; suite = self.items(1)[self.sel[1]]; scen = self.items(2)[self.sel[2]]
+        e = eps_[min(self.sel[3], len(eps_) - 1)]
+        return {"run": run, "suite": suite, "scenario": scen, **e}
+
+    def partners(self) -> List[Dict]:
+        """Other runs that recorded the same suite / scenario / seed as the episode chosen for comparison."""
+        c = self.compare; out = []
+        for r in self.runs:
+            if r is c["run"]: continue
+            for e in r["suites"].get(c["suite"], {}).get(c["scenario"], []):
+                if e["seed"] == c["seed"]:
+                    out.append({"run": r, **e})
+        return out
+
+    def clamp(self) -> None:
+        for c in range(4):
+            n = len(self.items(c))
+            self.sel[c] = max(0, min(self.sel[c], n - 1))
+
+    def move(self, d: int) -> None:
+        if self.compare is not None:
+            self.cmp_sel = max(0, min(self.cmp_sel + d, len(self.partners()) - 1)); return
+        self.sel[self.col] += d
+        for c in range(self.col + 1, 4):
+            self.sel[c] = 0; self.scroll[c] = 0
+        self.clamp()
+
+    def enter(self) -> Optional[List[str]]:
+        if self.compare is not None:
+            ps = self.partners()
+            if not ps: return None
+            paths = [self.compare["path"], ps[self.cmp_sel]["path"]]; self.compare = None
+            return paths
+        if self.col < 3:
+            self.col += 1; return None
+        cur = self.current()
+        return [cur["path"]] if cur else None
+
+    def start_compare(self) -> None:
+        cur = self.current()
+        if not cur: return
+        self.compare = cur; self.cmp_sel = 0
+        if not self.partners():
+            self.message = "No other run has a recording of this exact episode (same suite, scenario and seed)."
+            self.compare = None
+        else:
+            self.message = ""
+
+    # ---- drawing
+    def draw(self, pg, surf, font, small, big) -> None:
+        W, H = surf.get_size()
+        surf.fill(BG); self.hit = []
+        surf.blit(big.render("ReVolt episode viewer — choose a recording", True, INK), (16, 12))
+        n_rec = sum(len(e) for r in self.runs for s in r["suites"].values() for e in s.values())
+        surf.blit(small.render(f"{len(self.runs)} runs, {n_rec} recordings   ·   RL = policy, NMPC = model-predictive baseline   ·   "
+                               f"RMS = cross-track error after 30 s [m]", True, MUTED), (16, 36))
+        top, bottom = 64, H - 96
+        widths = [0.46, 0.15, 0.19, 0.20]
+        x = 12
+        row_h = 20
+        for c in range(4):
+            w = int((W - 24) * widths[c]); rect = (x, top, w - 8, bottom - top)
+            active = (c == self.col and self.compare is None)
+            pg.draw.rect(surf, PANEL, rect); pg.draw.rect(surf, SEA if active else GRID, rect, 2 if active else 1)
+            surf.blit(font.render(self.COLS[c], True, SEA if active else INK2), (x + 8, top + 6))
+            items = self.items(c); visible = max(1, (bottom - top - 34) // row_h)
+            if self.sel[c] < self.scroll[c]: self.scroll[c] = self.sel[c]
+            if self.sel[c] >= self.scroll[c] + visible: self.scroll[c] = self.sel[c] - visible + 1
+            for k in range(self.scroll[c], min(len(items), self.scroll[c] + visible)):
+                it = items[k]; ry = top + 30 + (k - self.scroll[c]) * row_h
+                r = (x + 4, ry, w - 16, row_h - 2)
+                if k == self.sel[c]:
+                    pg.draw.rect(surf, SEA if active else SEA_SOFT, r, border_radius=3)
+                col = (255, 255, 255) if (k == self.sel[c] and active) else INK
+                if c == 0:
+                    txt = f"{it['label']}"; tail = (it["desc"] + "   " if it["desc"] else "") + f"[{it['root']}]"
+                elif c == 3:
+                    txt = f"ep {it['ep']}   seed {it['seed']}"
+                    tail = ("LOST  " if it["lost"] else "") + (f"RMS {it['cte_rms']:.2f}" if it["cte_rms"] == it["cte_rms"] else "")
+                else:
+                    txt, tail = str(it), ""
+                    if c == 1:
+                        n = sum(len(v) for v in self.runs[self.sel[0]]["suites"][it].values()); tail = f"{n}"
+                ts = small.render(tail, True, (255, 220, 200) if (k == self.sel[c] and active) else (SIGNAL if "LOST" in tail else MUTED)) if tail else None
+                surf.blit(small.render(txt, True, col), (x + 10, ry + 3), area=(0, 0, w - 40 - (ts.get_width() if ts else 0), row_h))
+                if ts:
+                    surf.blit(ts, (x + w - 22 - ts.get_width(), ry + 3))
+                self.hit.append((r, c, k))
+            if len(items) > visible:
+                surf.blit(small.render(f"{self.scroll[c] + 1}–{min(len(items), self.scroll[c] + visible)} of {len(items)}", True, MUTED), (x + w - 110, top + 8))
+            x += w
+        # footer: what is selected, and what the keys do
+        cur = self.current(); fy = bottom + 10
+        if cur:
+            surf.blit(font.render(f"Selected:  {cur['run']['label'].strip()}  ·  {cur['suite']} / {cur['scenario']}  ·  episode {cur['ep']} (seed {cur['seed']})"
+                                  + (f"  ·  start {cur['start']}" if cur["start"] else ""), True, INK), (16, fy))
+        if self.message:
+            surf.blit(small.render(self.message, True, SIGNAL), (16, fy + 22))
+        surf.blit(small.render("↑/↓ move · ←/→ column · Enter open / play · C compare with another run on the same episode · mouse click and wheel · Q quit",
+                               True, MUTED), (16, H - 24))
+        if self.compare is not None:
+            self._draw_compare(pg, surf, font, small, big)
+
+    def _draw_compare(self, pg, surf, font, small, big) -> None:
+        W, H = surf.get_size(); ps = self.partners()
+        w, h = int(W * 0.62), min(H - 120, 110 + 20 * len(ps))
+        x, y = (W - w) // 2, (H - h) // 2
+        shade = pg.Surface((W, H), pg.SRCALPHA); shade.fill((18, 33, 46, 110)); surf.blit(shade, (0, 0))
+        pg.draw.rect(surf, PANEL, (x, y, w, h), border_radius=8); pg.draw.rect(surf, SEA, (x, y, w, h), 2, border_radius=8)
+        c = self.compare
+        surf.blit(big.render("Compare on the same episode", True, INK), (x + 16, y + 12))
+        surf.blit(small.render(f"LEFT:   {c['run']['label'].strip()}   ·   {c['suite']} / {c['scenario']} · episode {c['ep']} (seed {c['seed']})   RMS {c['cte_rms']:.2f}",
+                               True, SIDE_COLORS[0]), (x + 16, y + 40))
+        surf.blit(small.render("RIGHT:  choose a run below, Enter to play, Esc to cancel", True, SIDE_COLORS[1]), (x + 16, y + 58))
+        visible = max(1, (h - 96) // 20); start = max(0, min(self.cmp_sel - visible + 1, len(ps) - visible)) if self.cmp_sel >= visible else 0
+        for k in range(start, min(len(ps), start + visible)):
+            ry = y + 84 + (k - start) * 20; r = (x + 10, ry, w - 20, 18)
+            if k == self.cmp_sel: pg.draw.rect(surf, SIDE_COLORS[1], r, border_radius=3)
+            col = (255, 255, 255) if k == self.cmp_sel else INK
+            surf.blit(small.render(f"{ps[k]['run']['label']:44s} {ps[k]['run']['desc']}", True, col), (x + 16, ry + 2))
+            tail = small.render(("LOST  " if ps[k]["lost"] else "") + f"RMS {ps[k]['cte_rms']:.2f}", True, col)
+            surf.blit(tail, (x + w - 26 - tail.get_width(), ry + 2))
+            self.hit.append((r, -1, k))
+
+    def click(self, pos) -> Optional[List[str]]:
+        for (rx, ry, rw, rh), c, k in reversed(self.hit):
+            if rx <= pos[0] <= rx + rw and ry <= pos[1] <= ry + rh:
+                if c == -1:
+                    if self.compare is not None:
+                        if self.cmp_sel == k: return self.enter()
+                        self.cmp_sel = k
+                    return None
+                if self.compare is None:
+                    again = (self.col == c and self.sel[c] == k)
+                    self.col = c; self.sel[c] = k
+                    for cc in range(c + 1, 4): self.sel[cc] = 0; self.scroll[cc] = 0
+                    self.clamp()
+                    if again and c == 3: return self.enter()      # second click on the same episode plays it
+                return None
+        return None
+
+
+def browse(pg, screen, fonts, browser: Browser) -> Optional[List[str]]:
+    """Run the picker until the user chooses recordings (returns their paths) or quits (returns None)."""
+    font, small, big = fonts
+    clock = pg.time.Clock()
+    while True:
+        for ev in pg.event.get():
+            if ev.type == pg.QUIT: return None
+            if ev.type == pg.KEYDOWN:
+                if ev.key == pg.K_q: return None
+                if ev.key == pg.K_ESCAPE:
+                    if browser.compare is not None: browser.compare = None
+                    else: return None
+                elif ev.key == pg.K_UP: browser.move(-1)
+                elif ev.key == pg.K_DOWN: browser.move(1)
+                elif ev.key == pg.K_PAGEUP: browser.move(-15)
+                elif ev.key == pg.K_PAGEDOWN: browser.move(15)
+                elif ev.key == pg.K_LEFT and browser.compare is None: browser.col = max(0, browser.col - 1)
+                elif ev.key == pg.K_RIGHT and browser.compare is None: browser.col = min(3, browser.col + 1)
+                elif ev.key == pg.K_c and browser.compare is None: browser.start_compare()
+                elif ev.key in (pg.K_RETURN, pg.K_KP_ENTER):
+                    paths = browser.enter()
+                    if paths: return paths
+            elif ev.type == pg.MOUSEBUTTONDOWN and ev.button == 1:
+                paths = browser.click(ev.pos)
+                if paths: return paths
+            elif ev.type == pg.MOUSEWHEEL:
+                browser.move(-ev.y)
+        browser.draw(pg, screen, font, small, big)
+        pg.display.flip(); clock.tick(30)
+
+
+def play(pg, screen, fonts, paths: List[str], args, from_browser: bool = False) -> str:
+    """Replay one or two recordings. Returns "quit", or "browse" when the user asks to go back to the run list."""
+    font, small, big = fonts
+    W, H = screen.get_size()
+    eps = [Episode(p) for p in paths[:2]]
     map_w = int(W * (0.6 if len(eps) == 1 else 0.66))
     info_h = 118 + 18 * len(eps)
     maps = []
@@ -421,14 +687,18 @@ def main() -> None:
     step_s = min(ep.step_s for ep in eps)
     clock = pg.time.Clock()
     frames = []
-    help_line = "space pause · ←/→ step · ↑/↓ speed · F follow · 1-6 layers · M worst offset · R restart · S screenshot · Q quit"
+    outcome = "quit"
+    help_line = ("space pause · ←/→ step · ↑/↓ speed · F follow · 1-6 layers · M worst offset · R restart · S screenshot · "
+                 + ("B back to the run list · " if from_browser else "") + "Q quit")
 
     while running:
         for ev in pg.event.get():
             if ev.type == pg.QUIT:
                 running = False
             elif ev.type == pg.KEYDOWN:
-                if ev.key in (pg.K_q, pg.K_ESCAPE): running = False
+                if ev.key == pg.K_q: running = False
+                elif ev.key in (pg.K_b, pg.K_ESCAPE, pg.K_BACKSPACE):
+                    running = False; outcome = "browse" if from_browser else "quit"
                 elif ev.key == pg.K_SPACE: paused = not paused
                 elif ev.key == pg.K_RIGHT: T = min(T_max, T + step_s); paused = True
                 elif ev.key == pg.K_LEFT: T = max(0.0, T - step_s); paused = True
@@ -439,7 +709,7 @@ def main() -> None:
                 elif ev.key == pg.K_r: T = 0.0
                 elif ev.key == pg.K_m:  # jump to the largest cross-track error
                     T = float(eps[0].d["t"][int(np.nanargmax(eps[0].d["info_cross_track_error"]))]); paused = True
-                elif ev.key == pg.K_s: pg.image.save(screen, f"viewer_{eps[0].name}_{i}.png")
+                elif ev.key == pg.K_s: pg.image.save(screen, f"viewer_{eps[0].name}_{int(T)}.png")
                 elif pg.K_1 <= ev.key <= pg.K_6:
                     key = ["current", "wind", "forces", "est", "meas", "trail"][ev.key - pg.K_1]
                     for m in maps: m.layers[key] = not m.layers[key]
@@ -464,7 +734,6 @@ def main() -> None:
                 T += dt * speed                    # speed = episode seconds per real second
                 if T >= T_max:
                     T = T_max; paused = True
-    pg.quit()
 
     if args.save and frames:
         from PIL import Image
@@ -472,6 +741,56 @@ def main() -> None:
         Path(args.save).parent.mkdir(parents=True, exist_ok=True)
         imgs[0].save(args.save, save_all=True, append_images=imgs[1:], duration=int(1000 * args.every / max(1, args.fps)), loop=0, optimize=True)
         print(f"Saved {len(imgs)} frames -> {args.save}")
+    return outcome
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Replay recorded ReVolt episodes. Without arguments: browse all runs and pick one.")
+    ap.add_argument("episodes", nargs="*", help="one or two .npz recordings (omit to open the run browser)")
+    ap.add_argument("--root", action="append", default=None,
+                    help=f"folder with evaluation runs to browse (repeatable; default: {', '.join(DEFAULT_ROOTS)})")
+    ap.add_argument("--list", action="store_true", help="print the runs the browser would show and exit (no window)")
+    ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--speed", type=float, default=1.0, help="playback speed: episode seconds per real second")
+    ap.add_argument("--zoom", type=float, default=14.0, help="half-width of the follow view in metres")
+    ap.add_argument("--overview", action="store_true", help="start with the whole path in view")
+    ap.add_argument("--save", type=str, default=None, help="write a GIF instead of opening a window (headless)")
+    ap.add_argument("--every", type=int, default=2, help="with --save: one frame per N seconds of episode time")
+    ap.add_argument("--size", type=str, default="1440x860")
+    args = ap.parse_args()
+
+    runs = None
+    if not args.episodes:
+        if args.save:
+            ap.error("--save needs the recording(s) as arguments")
+        runs = scan_runs(args.root or DEFAULT_ROOTS)
+        if args.list or not runs:
+            for r in runs:
+                n = sum(len(e) for s in r["suites"].values() for e in s.values())
+                print(f"{r['label']:60s} [{r['root']:5s}] {n:4d} recordings   suites: {', '.join(r['suites'])}")
+            if not runs:
+                print("No recordings found under:", ", ".join(args.root or DEFAULT_ROOTS))
+            return
+
+    if args.save:
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    import pygame as pg
+    pg.init()
+    W, H = (int(v) for v in args.size.split("x"))
+    screen = pg.display.set_mode((W, H))
+    pg.display.set_caption("ReVolt episode viewer")
+    mono = "menlo,dejavusansmono,monospace"
+    fonts = (pg.font.SysFont(mono, 14), pg.font.SysFont(mono, 12), pg.font.SysFont(mono, 16, bold=True))
+
+    if runs is None:
+        play(pg, screen, fonts, args.episodes, args)
+    else:
+        browser = Browser(runs)
+        while True:
+            paths = browse(pg, screen, fonts, browser)
+            if not paths or play(pg, screen, fonts, paths, args, from_browser=True) == "quit":
+                break
+    pg.quit()
 
 
 if __name__ == "__main__":

@@ -109,10 +109,16 @@ before calling anything better.
 vector, target waypoints, reward terms and metrics. About 300 kB per 500-step episode.
 
 ```bash
+python -m scripts.view_episode                                   # run browser: pick run / suite / scenario / episode, C = compare
 python -m scripts.view_episode runs/eval/<run>/<suite>/episodes/<episode>.npz
 python -m scripts.view_episode nmpc.npz policy.npz              # side by side, same scenario
 python -m scripts.view_episode episode.npz --save out.gif       # headless (also on IDUN)
 ```
+
+Without arguments the viewer opens a browser over every run that has recordings (`runs/eval` and `~/Code/idun_sync/runs/eval`;
+add more with `--root`, print the list with `--list`). Arrow keys or mouse choose run, suite, scenario and episode (each episode
+shows its RMS and whether the path was lost); Enter plays it; `C` lists every other run that recorded the *same* episode
+(same suite, scenario and seed) with its RMS, and plays the two side by side. `B` in the player returns to the browser.
 
 Left: follow-cam map with reference path, trail, target waypoints, hull, EKF ghost hull with 2σ
 ellipse, thrust arrow per thruster (faded when the fault vector reduces it), force arrows at the
