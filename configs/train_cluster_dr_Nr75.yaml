@@ -15,7 +15,7 @@ experiment:
     Randomizing N_r in [0.25, 1.75] x nominal is the first range that covers N_r x0.25: the policy stops losing the
     path there (lost_path < 100 %), at a nominal cost larger than E03's (nominal RMS > 0.50 m) - the wide end of the
     robustness/nominal trade-off curve.
-  obsidian: Eksperimenter/E03d - DR yaw-demping Nr pm 75 pct
+  obsidian: Eksperimenter/E03d - DR yaw-demping N_r ±75 %
 
 project:
   mode: train

@@ -9,7 +9,7 @@ experiment:
   hypothesis: >-
     Training with wind up to 10 m/s and current up to 0.3 m/s removes the lost paths of E02 at wind 8–12 m/s on
     `weather` and keeps RMS below 1 m up to 10 m/s, at a nominal cost <= 0.10 m (nominal RMS <= 0.40 m).
-  obsidian: Eksperimenter/E07 - DR vaer utvidet
+  obsidian: Eksperimenter/E07 - DR vær utvidet
 
 project:
   mode: train

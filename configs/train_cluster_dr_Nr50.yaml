@@ -12,7 +12,7 @@ experiment:
   hypothesis: >-
     Randomizing N_r in [0.5, 1.5] x nominal during training flattens the `damping_sweep` curve (lower RMS, fewer lost
     paths at N_r x0.5 and x0.25) without raising RMS on `nominal` beyond the E02 seed spread.
-  obsidian: Eksperimenter/E03 - DR yaw-demping Nr pm 50 pct
+  obsidian: Eksperimenter/E03 - DR yaw-demping N_r ±50 %
 
 project:
   mode: train

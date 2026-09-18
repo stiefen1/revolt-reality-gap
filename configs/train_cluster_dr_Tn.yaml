@@ -11,7 +11,7 @@ experiment:
     The E02 baseline is already flat on `actuator_lag` (RMS 0.37-0.56 m from T_n 0.5 to 4 s, no lost paths), so
     randomizing T_n in [0.5, 3] s cannot buy robustness: it is a control for RQ2 - DR on an insensitive parameter
     changes nothing on `actuator_lag` and costs <= 0.05 m nominally (nominal RMS <= 0.35 m).
-  obsidian: Eksperimenter/E05 - DR aktuatortidskonstant Tn
+  obsidian: Eksperimenter/E05 - DR aktuatortidskonstant T_n
 
 project:
   mode: train

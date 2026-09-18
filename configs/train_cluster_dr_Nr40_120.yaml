@@ -15,7 +15,7 @@ experiment:
     Sensitivity to N_r is asymmetric (low damping breaks the baseline, high damping only degrades it). An asymmetric
     range [0.4, 1.2] x nominal gives at least E03's robustness at N_r x0.5 and x0.25 for a nominal cost no larger
     than E03's (nominal RMS <= 0.50 m).
-  obsidian: Eksperimenter/E03c - DR yaw-demping Nr 0.4-1.2x
+  obsidian: Eksperimenter/E03c - DR yaw-demping N_r 0.4–1.2×
 
 project:
   mode: train

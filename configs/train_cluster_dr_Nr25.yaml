@@ -14,7 +14,7 @@ experiment:
   hypothesis: >-
     Randomizing N_r in [0.75, 1.25] x nominal keeps most of the E03 gain at N_r x0.5 (RMS well below the E02 1.15 m)
     while costing less than half of E03's nominal penalty (nominal RMS <= 0.40 m vs E02 0.30 and E03 0.50).
-  obsidian: Eksperimenter/E03b - DR yaw-demping Nr pm 25 pct
+  obsidian: Eksperimenter/E03b - DR yaw-demping N_r ±25 %
 
 project:
   mode: train
