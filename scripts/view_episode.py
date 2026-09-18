@@ -35,6 +35,9 @@ def rot(psi: float, x: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarra
     return c * x - s * y, s * x + c * y
 
 
+SIDE_COLORS = [(28, 91, 133), (196, 87, 26)]   # left / right episode: map header and time-series curves
+
+
 class Episode:
     def __init__(self, path: str):
         d = EpisodeRecorder.load(path)
@@ -57,6 +60,30 @@ class Episode:
         return self.d[f"force_{key}"][i]
 
     @property
+    def short(self) -> str:
+        """Who is driving, in a few characters: 'NMPC' or 'RL E03' (experiment id when the manifest has one)."""
+        if self.meta.get("controller") == "nmpc":
+            return "NMPC"
+        man = self.meta.get("train_manifest") or {}
+        eid = (man.get("experiment") or {}).get("id")
+        return f"RL {eid}" if eid else "RL"
+
+    @property
+    def label(self) -> str:
+        """Header for the map: controller, experiment and seed, e.g. 'RL · E03 · dr_Nr50_3e6 · seed 42'."""
+        if self.meta.get("controller") == "nmpc":
+            cp = self.meta.get("control_period_s")
+            return "NMPC" + (f" · re-solved every {cp:g} s" if cp else "")
+        man = self.meta.get("train_manifest") or {}
+        parts = ["RL"]
+        eid = (man.get("experiment") or {}).get("id")
+        if eid: parts.append(str(eid))
+        name = man.get("experiment_name") or self.meta.get("run_name")
+        if name: parts.append(str(name))
+        if man.get("seed") is not None: parts.append(f"seed {man['seed']}")
+        return " · ".join(parts)
+
+    @property
     def step_s(self) -> float:
         t = self.d["t"]
         return float(t[1] - t[0]) if len(t) > 1 else 1.0
@@ -72,7 +99,8 @@ class Episode:
 
 # --------------------------------------------------------------------------------------------- map panel
 class MapView:
-    def __init__(self, rect, ep: Episode, zoom_m: float = 14.0):
+    def __init__(self, rect, ep: Episode, zoom_m: float = 14.0, side: int = 0, n_sides: int = 1):
+        self.side, self.n_sides = side, n_sides
         self.rect = rect
         self.ep = ep
         self.zoom_m = zoom_m          # half-width in metres when following
@@ -185,7 +213,7 @@ class MapView:
         surf.set_clip(clip)
         pg.draw.rect(surf, GRID, self.rect, 1)
         # legend + scale bar
-        lx, ly = x + 10, y + 10
+        lx, ly = x + 10, y + 44      # below the header banner
         for label, col in (("thrust", C_FORCE["thrust"]), ("wind", C_FORCE["wind"]), ("current", C_FORCE["current"]),
                            ("damping", C_FORCE["damping"]), ("coriolis", C_FORCE["coriolis"]), ("EKF", C_EST)):
             pg.draw.rect(surf, col, (lx, ly + 3, 14, 6)); surf.blit(small.render(label, True, INK2), (lx + 18, ly)); ly += 16
@@ -193,6 +221,14 @@ class MapView:
         pg.draw.line(surf, INK, (x + w - 20 - bar, y + h - 14), (x + w - 20, y + h - 14), 2)
         surf.blit(small.render("5 m", True, INK2), (x + w - 20 - bar, y + h - 30))
         surf.blit(small.render(ep.name, True, MUTED), (x + 10, y + h - 20))
+        # header: who is driving on this side, in the colour its curves have in the time series
+        col = SIDE_COLORS[self.side % 2] if self.n_sides > 1 else INK
+        side_txt = ("LEFT  " if self.side == 0 else "RIGHT  ") if self.n_sides > 1 else ""
+        head = self.big.render(side_txt + ep.label, True, (255, 255, 255))
+        bw = min(w - 20, head.get_width() + 20)
+        bx = x + (w - bw) // 2
+        pg.draw.rect(surf, col, (bx, y + 8, bw, head.get_height() + 10), border_radius=6)
+        surf.blit(head, (bx + 10, y + 13), area=(0, 0, bw - 20, head.get_height()))
 
     def _hull(self, pg, surf, n, e, psi, col, fill, width):
         hn, he = rot(psi, self.ep.hull[:, 0], self.ep.hull[:, 1])
@@ -247,7 +283,7 @@ def draw_force_budget(pg, surf, rect, eps: List[Episode], T: float, font, small)
                     pg.draw.rect(surf, C_FORCE[k], (mid + neg + v, ry + 4, max(1, -v), row_h - 14)); neg += v
             net = sum(vals[k][j] for k in keys) / lim * half
             pg.draw.line(surf, INK, (mid + net, ry + 2), (mid + net, ry + row_h - 8), 2)
-            label = rows[j] + (f"  ({ep.meta.get('controller', ep.name)})" if len(eps) > 1 else "")
+            label = rows[j] + (f"  ({ep.short})" if len(eps) > 1 else "")
             surf.blit(small.render(label, True, INK2), (x + 10, ry + 2))
 
 
@@ -261,8 +297,13 @@ def draw_series(pg, surf, rect, eps: List[Episode], T: float, font, small):
         ("Position estimate error [m]", [("__est_err", C_EST)], None),
         ("Policy actions", [("__a0", C_THR[0]), ("__a1", C_THR[1]), ("__a2", C_THR[0]), ("__a3", C_THR[1])], (-1.1, 1.1)),
     ]
+    if len(eps) > 1:   # legend: which colour is which side
+        lx = x + w - 10
+        for ei in (1, 0):
+            txt = small.render(("left: " if ei == 0 else "right: ") + eps[ei].short, True, SIDE_COLORS[ei])
+            lx -= txt.get_width() + 14; surf.blit(txt, (lx, y + 6))
     ph = (h - 10) / len(panels)
-    colors2 = [(28, 91, 133), (196, 87, 26)]
+    colors2 = SIDE_COLORS
     for pi, (title, series, fixed) in enumerate(panels):
         py = y + 6 + pi * ph
         surf.blit(small.render(title, True, INK), (x + 10, py))
@@ -315,7 +356,7 @@ def draw_info(pg, surf, rect, eps: List[Episode], T: float, font, small, speed: 
              f"{ep.meta.get('suite', '')} / {ep.meta.get('scenario', '')}   seed {ep.meta.get('episode_seed')}"]
     for ei, e2 in enumerate(eps):
         dd = e2.d; j = e2.index_at(T)
-        lines.append(f"[{e2.meta.get('controller', e2.name)}, {e2.step_s:g} s]  V {dd['info_speed'][j]:.2f}  V_des {dd['info_target_speed'][j]:.2f} m/s   "
+        lines.append(f"[{('LEFT ' if ei == 0 else 'RIGHT ') if len(eps) > 1 else ''}{e2.short}, {e2.step_s:g} s]  V {dd['info_speed'][j]:.2f}  V_des {dd['info_target_speed'][j]:.2f} m/s   "
                      f"offset {dd['info_cross_track_error'][j]:.2f} m   return {np.nansum(dd['reward'][:j + 1]):.0f}")
     wa, ca = d["wind_actual"][i], d["current_actual"][i]
     wn, cn = ep.meta["wind_nominal"], ep.meta["current_nominal"]
@@ -357,6 +398,7 @@ def main() -> None:
     screen = pg.display.set_mode((W, H))
     pg.display.set_caption("ReVolt episode viewer")
     font, small = pg.font.SysFont("menlo,dejavusansmono,monospace", 14), pg.font.SysFont("menlo,dejavusansmono,monospace", 12)
+    big = pg.font.SysFont("menlo,dejavusansmono,monospace", 16, bold=True)
 
     eps = [Episode(p) for p in args.episodes[:2]]
     n_max = max(ep.n for ep in eps)
@@ -365,7 +407,8 @@ def main() -> None:
     maps = []
     for k, ep in enumerate(eps):
         mw = map_w if len(eps) == 1 else map_w // 2
-        maps.append(MapView((k * mw, 0, mw, H - info_h), ep, zoom_m=args.zoom))
+        maps.append(MapView((k * mw, 0, mw, H - info_h), ep, zoom_m=args.zoom, side=k, n_sides=len(eps)))
+        maps[-1].big = big
         maps[-1].follow = not args.overview
     right = (map_w, 0, W - map_w, H - info_h)
     budget_h = 110 + 80 * len(eps)
