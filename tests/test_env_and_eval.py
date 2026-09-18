@@ -306,3 +306,13 @@ def test_holdout_differs_from_selection_in_values():
     sel, hold = load_suite("selection"), load_suite("holdout")
     assert not (values(sel) & values(hold)), "holdout must not reuse selection's parameter values"
     assert any("combo" in s["name"] for s in hold["scenarios"])
+
+
+def test_recovery_time_requires_staying_inside():
+    from scripts.evaluate import recovery_time
+    t1 = np.arange(1, 61, dtype=float)
+    cte = np.full(60, 3.0); cte[5:8] = 0.5            # brief dip below 1 m at t = 6..8 s: does not count
+    cte[20:] = 0.4                                     # inside from t = 21 s and stays
+    assert recovery_time(t1, cte) == 21.0
+    assert np.isnan(recovery_time(t1, np.full(60, 3.0)))
+    assert recovery_time(t1, np.full(60, 0.2)) == 1.0

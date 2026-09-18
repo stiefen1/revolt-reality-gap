@@ -65,7 +65,8 @@ domain — no randomization — and uses seeds far from anything used in trainin
 **Protocol (since 17.09).** Episodes start at rest on the path (`--start rest`, default); `--start random` reproduces
 the training start (heading and velocity up to ±1 m/s). Tracking metrics are computed after a settling window
 (`--settle`, default 30 s) so the initial transient does not dominate them; `recovery_cte_max` is the largest
-cross-track error inside the window and `cte_rms_full`, `cte_max_full`, `lost_path_full` keep whole-episode values.
+cross-track error inside the window, `recovery_time_s` the time until the vessel is within 1 m of the path and
+stays there for 10 s (run with `--start random` to measure recovery as its own property), and `cte_rms_full`, `cte_max_full`, `lost_path_full` keep whole-episode values.
 Seeds are paired: `seed = base_seed + episode` for every scenario in a suite, so sweep values are compared on the
 same path, weather draw and start. Ten episodes per scenario; `summary.json` std is over episodes with ddof = 1.
 Numbers produced before 17.09 (random start, unpaired seeds, 3 episodes, no settling window) are not comparable.

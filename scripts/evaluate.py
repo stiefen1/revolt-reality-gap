@@ -21,6 +21,8 @@ import numpy as np
 # Registry helpers (pure Python, no torch) -------------------------------------------------------
 
 LOST_PATH_THRESHOLD_M = 5.0
+RECOVERY_THRESHOLD_M = 1.0   # recovered = within this distance of the path ...
+RECOVERY_HOLD_S = 10.0       # ... and staying there for at least this long
 
 
 def load_suite(name_or_path: str) -> Dict[str, Any]:
@@ -75,12 +77,28 @@ def episode_seed(base_seed: int, ep: int) -> int:
     return int(base_seed) + int(ep)
 
 
+def recovery_time(t1: np.ndarray, cte: np.ndarray, threshold: float = RECOVERY_THRESHOLD_M,
+                  hold_s: float = RECOVERY_HOLD_S) -> float:
+    """First time the cross-track error is within `threshold` and stays there for `hold_s` seconds; NaN if never.
+    Measures how fast a controller gets back on the path from a bad start (use with --start random)."""
+    inside = cte <= threshold
+    step_s = float(t1[1] - t1[0]) if len(t1) > 1 else 1.0
+    need = max(1, int(round(hold_s / step_s)))
+    run = 0
+    for k, ok in enumerate(inside):
+        run = run + 1 if ok else 0
+        if run >= need:
+            return float(t1[k - need + 1])
+    return float("nan")
+
+
 def episode_metrics(rec_dict: Dict[str, np.ndarray], settle_s: float = 30.0) -> Dict[str, float]:
     """
     Per-episode metrics. Tracking metrics (cte_*, speed_err_rms, lost_path, time_to_lose_s, est_err_rms_m) are
     computed after a settling window of `settle_s` seconds so the initial transient (random start up to 1 m/s
-    off the path) does not dominate them; `recovery_cte_max` is the largest cross-track error inside the window
-    and `*_full` keep the whole-episode values. Energy and progress are over the whole episode.
+    off the path) does not dominate them; `recovery_cte_max` is the largest cross-track error inside the window,
+    `recovery_time_s` the time until the vessel is within 1 m of the path and stays there for 10 s, and `*_full`
+    keep the whole-episode values. Energy and progress are over the whole episode.
     """
     t = rec_dict["t"]
     cte_all = rec_dict["info_cross_track_error"][1:]
@@ -105,6 +123,7 @@ def episode_metrics(rec_dict: Dict[str, np.ndarray], settle_s: float = 30.0) -> 
         "cte_p95": float(np.percentile(cte, 95)), "cte_max": float(cte.max()),
         "cte_rms_full": float(np.sqrt(np.mean(cte_all ** 2))), "cte_max_full": float(cte_all.max()),
         "recovery_cte_max": float(cte_all[~after].max()) if (~after).any() else float("nan"),
+        "recovery_time_s": recovery_time(t1, cte_all),
         "speed_err_rms": float(np.sqrt(np.mean(se ** 2))),
         "energy": float(power.sum() * step_s),   # per-step power integrated over time (comparable across control periods)
         "progress_final": float(prog[-1]), "progress_m": float(rec_dict["info_progress_m"][-1]),
