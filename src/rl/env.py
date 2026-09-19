@@ -96,6 +96,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         # Reset own vessel
         self.own_vessel = ReVolt3(self.dt)
+        
+        # Reset external force from adversary
+        self.external_force = None
 
         # self.map_bounds
         x_init_min = np.array([-1+DEFAULT_CENTER_NE[0], -1+DEFAULT_CENTER_NE[1], 0, 0, 0, -np.pi, 
@@ -173,7 +176,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         # Step vessels
         for _ in range(self.action_repeat):
-            self.own_vessel.step(self.current, self.wind, [], [], control_commands=self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters), theta=self.fault_params)
+            self.own_vessel.step(self.current, self.wind, [], [], control_commands=self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters), theta=self.fault_params, external_force=self.external_force)
             self.wind.step()
             self.current.step()
         

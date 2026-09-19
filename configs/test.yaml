@@ -14,10 +14,10 @@ project:
   mode: test
   experiment_name: demo
 
-device: cuda            # cuda | cpu
+device: cpu            # cuda | cpu
 
 hpc:
-  partition: GPUQ           # GPUQ | CPUQ
+  partition: CPUQ           # GPUQ | CPUQ
   time: "12:00:00" 
   ntasks: 1
   nodes: 1
