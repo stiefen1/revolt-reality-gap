@@ -1,7 +1,7 @@
 [submodule "submodules/stable-baselines3-mpc"]
 	path = submodules/stable-baselines3-mpc
 	url = git@github.com:stiefen1/stable-baselines3-mpc.git
-	branch = revolt-reality-gap
+	branch = kristosn
 [submodule "submodules/PythonVehicleSimulator"]
 	path = submodules/PythonVehicleSimulator
 	url = git@github.com:stiefen1/PythonVehicleSimulator.git
