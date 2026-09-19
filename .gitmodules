@@ -5,4 +5,4 @@
 [submodule "submodules/PythonVehicleSimulator"]
 	path = submodules/PythonVehicleSimulator
 	url = git@github.com:stiefen1/PythonVehicleSimulator.git
-	branch = revolt-reality-gap
+	branch = kristosn
