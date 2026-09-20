@@ -387,8 +387,45 @@ NAME_TO_ID = {"baseline_3e6": "E02", "dr_Nr50_3e6": "E03", "dr_Nr25_3e6": "E03b"
 # one-line reminder of what each experiment randomized (shown next to the run; extend when a new experiment is added)
 EXP_DESC = {"E02": "baseline, no DR", "E03": "N_r ±50 %", "E03b": "N_r ±25 %", "E03c": "N_r 0.4–1.2×", "E03d": "N_r ±75 %",
             "E05": "T_n 0.5–3 s", "E06": "propeller eff. 0.5–1.0", "E07": "wind ≤ 10, current ≤ 0.3",
-            "E10": "N_r + propeller + weather, memory", "E11": "N_r ±50 % + memory", "E11b": "N_r ±75 % + memory",
-            "E11c": "baseline + memory, no DR"}
+            "E10": "N_r + propeller + weather, 5 s memory", "E10b": "N_r + propeller + weather, NO memory",
+            "E10c": "N_r + propeller + weather, 10 s memory", "E10d": "N_r + propeller + weather, 5 s, big net",
+            "E11": "N_r ±50 % + 5 s memory", "E11b": "N_r ±75 % + 5 s memory", "E11c": "baseline + memory, no DR",
+            "E12a": "N_r + weather, 10 s memory", "E12b": "N_r + propeller, 10 s memory", "E12c": "N_r only, 10 s memory"}
+
+# what each test set measures, in one line (shown under the columns)
+SUITE_DESC = {
+    "nominal": "The vessel the policy was built for, calm and mild weather. Shows what robustness COSTS (lower = better, baseline 0.25 m).",
+    "nominal_random": "Same as nominal, but the vessel is dropped with random speed and heading: how fast does it get back on the path?",
+    "damping_sweep": "Yaw damping N_r is wrong by a factor 0.25x ... 2x while the policy is not told. The main robustness test.",
+    "propeller_fault": "The port propeller gives only 100 % ... 30 % of its thrust.",
+    "weather": "Wind from 0 to 12 m/s with rising current; training of the baseline stopped at 5 m/s.",
+    "mass_sweep": "Hull mass (and yaw inertia) 0.7x ... 1.5x nominal.",
+    "actuator_lag": "Propellers respond slower or faster: time constant 0.5 ... 4 s (nominal 1 s).",
+    "selection": "A mix of six situations (2 nominal, low damping, heavy hull, weak propeller, strong wind). Used to CHOOSE between policies.",
+    "holdout": "Like selection but with other values and a combined fault. Reported once at the very end, never used to choose.",
+}
+
+
+def scenario_desc(name: str) -> str:
+    """Plain-language meaning of a scenario name such as Nr_x0.5, eff_60 or wind8_cur0.15."""
+    import re
+    n = name[:-2] if name.endswith("_h") else name
+    m = re.match(r"^Nr_x([\d.]+)$", n)
+    if m:
+        f = float(m[1]); how = "as the policy believes" if f == 1 else ("the vessel turns more easily and stops turning later" if f < 1 else "the vessel is sluggish in yaw")
+        return f"Yaw damping is {f:g} x nominal: {how}."
+    m = re.match(r"^eff_(\d+)$", n)
+    if m: return f"Port propeller gives {m[1]} % of its thrust, starboard 100 %."
+    m = re.match(r"^wind([\d.]+)_cur([\d.]+)$", n)
+    if m: return f"Wind {float(m[1]):g} m/s and current {float(m[2]):g} m/s, nominal vessel."
+    m = re.match(r"^m_x([\d.]+)$", n)
+    if m: return f"Hull mass {float(m[1]):g} x nominal (yaw inertia follows)."
+    m = re.match(r"^Tn_([\d.]+)$", n)
+    if m: return f"Propeller time constant {float(m[1]):g} s (nominal 1 s)."
+    if n in ("calm", "nominal_calm"): return "Nominal vessel, no wind and no current."
+    if n in ("mild", "nominal_mild"): return "Nominal vessel, wind 3 m/s and current 0.05 m/s."
+    if n.startswith("combo"): return "Several faults at once: low yaw damping, weak propeller and wind."
+    return ""
 
 
 def _natural(s: str):
@@ -546,8 +583,8 @@ class Browser:
         n_rec = sum(len(e) for r in self.runs for s in r["suites"].values() for e in s.values())
         surf.blit(small.render(f"{len(self.runs)} runs, {n_rec} recordings   ·   RL = policy, NMPC = model-predictive baseline   ·   "
                                f"RMS = cross-track error after 30 s [m]", True, MUTED), (16, 36))
-        top, bottom = 64, H - 96
-        widths = [0.46, 0.15, 0.19, 0.20]
+        top, bottom = 64, H - 108
+        widths = [0.47, 0.14, 0.16, 0.23]
         x = 12
         row_h = 20
         for c in range(4):
@@ -584,10 +621,13 @@ class Browser:
         # footer: what is selected, and what the keys do
         cur = self.current(); fy = bottom + 10
         if cur:
-            surf.blit(font.render(f"Selected:  {cur['run']['label'].strip()}  ·  {cur['suite']} / {cur['scenario']}  ·  episode {cur['ep']} (seed {cur['seed']})"
-                                  + (f"  ·  start {cur['start']}" if cur["start"] else ""), True, INK), (16, fy))
+            what = cur["run"]["desc"] or cur["run"]["name"]
+            surf.blit(font.render(f"Selected:  {cur['run']['exp'] or cur['run']['controller']} ({what}), seed {cur['run']['seed']}  ·  "
+                                  f"{cur['suite']} / {cur['scenario']}  ·  episode {cur['ep']}", True, INK), (16, fy))
+            surf.blit(small.render(f"Suite {cur['suite']}:  {SUITE_DESC.get(cur['suite'], '')}", True, INK2), (16, fy + 21))
+            surf.blit(small.render(f"Scenario {cur['scenario']}:  {scenario_desc(cur['scenario'])}", True, INK2), (16, fy + 38))
         if self.message:
-            surf.blit(small.render(self.message, True, SIGNAL), (16, fy + 22))
+            surf.blit(small.render(self.message, True, SIGNAL), (16, fy + 55))
         surf.blit(small.render("↑/↓ move · ←/→ column · Enter open / play · C compare with another run on the same episode · mouse click and wheel · Q quit",
                                True, MUTED), (16, H - 24))
         if self.compare is not None:
@@ -777,6 +817,12 @@ def main() -> None:
     import pygame as pg
     pg.init()
     W, H = (int(v) for v in args.size.split("x"))
+    if not args.save:                                   # never open a window larger than the screen (it would be cut off)
+        try:
+            dw, dh = pg.display.get_desktop_sizes()[0]
+            W, H = min(W, dw - 20), min(H, dh - 90)
+        except Exception:
+            pass
     screen = pg.display.set_mode((W, H))
     pg.display.set_caption("ReVolt episode viewer")
     mono = "menlo,dejavusansmono,monospace"
