@@ -28,6 +28,9 @@ io:
     enabled: true
     dir: tb_logs/adaptive_hydro_params_and_time_consts/
     interval: 1
+    
+  logger:
+    dir: hydro_and_time_consts/
 
 rl:
   alg:
@@ -40,7 +43,7 @@ rl:
       gradient_steps: 1
       
   n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 1e5      # 3e6
+  total_timesteps: 5e5      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -74,8 +77,8 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.005, 0.002, 0.004] 
-      rl.custom_features_extraction.latent_space_dim: [8, 16]
+      rl.alg.hyperparams.learning_rate: [0.0005, 0.0008, 0.002] 
+      rl.custom_features_extraction.latent_space_dim: [8, 10, 12]
 
   launcher:
     kind: python

@@ -25,6 +25,7 @@ if __name__ == "__main__":
     from stable_baselines3.common.callbacks import CheckpointCallback
     from stable_baselines3.common.env_util import make_vec_env
     from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
+    from stable_baselines3.common.logger import configure
     from datetime import datetime
     import os, pathlib, argparse
 
@@ -122,6 +123,9 @@ if __name__ == "__main__":
     tensorboard_path = os.path.join(root_dir, io_cfg["logging"]["dir"]) # You can check the learning curve by opening a new terminal and typing tensorboard --logdir=tensorboard_logs
     resume_from = rl_cfg.get("resume_from", None)
     
+    logger_path = os.path.join(root_dir, "logger/" + io_cfg["logger"]["dir"] + _make_tb_run_name(name_prefix, combo))
+    new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
+    
     # ALG_CLS is either a sac class, or ppo class. 
     alg_cls = ALGS[alg_cfg["name"]] 
 
@@ -179,6 +183,7 @@ if __name__ == "__main__":
             **alg_cfg.get("hyperparams", {})
         )
 
+    model.set_logger(new_logger)
     model.learn(
         total_timesteps=int(float(rl_cfg["total_timesteps"])),
         tb_log_name=_make_tb_run_name(name_prefix, combo),

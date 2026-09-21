@@ -292,6 +292,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             self.wind.step()
             self.current.step()
         
+        #print("ctr cmd:, ", self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters))
         # Reward result of action
         reward = self.reward()
 
@@ -367,13 +368,14 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         se = self.speed_error()
         p = self.weighted_power_consumption()
 
+        reward_path = self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) + 0.1 * np.exp(-d*0.05)
+        reward_speed = self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"])
+        #print("Path: ", reward_path, "\t  speed: ", reward_speed)
         # TODO FIX THIS!
-        return (self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) +
-                0.1 * np.exp(-d*0.05) )* (
-                1 + self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"]) * (
-                1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
-                )
-            )
+        return reward_path + reward_speed
+                #1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
+                
+            
     
     def speed_error(self) -> float:
         return np.abs(np.linalg.norm(self.own_vessel.states[6:8]).astype(float) - self.V_des[0])
