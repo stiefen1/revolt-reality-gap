@@ -26,7 +26,7 @@ for p in path_csv:
 
 fig, ax = plt.subplots(figsize=(10, 6))
 
-i = 1
+i = 0
 for p in path_csv:
     #d[p].plot.scatter(x=0, y="rollout/ep_rew_mean")
     #print(d[p]["rollout/ep_rew_mean"].to_numpy())

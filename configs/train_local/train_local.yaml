@@ -83,11 +83,11 @@ env: # Configuration of training environment
     rel_current_uv: [[-5, -5], [5, 5]]                                #Optional 
     #rel_wind_uv: [[-5, -5], [5, 5]]                                  #Optional 
     #rel_wind_V_squared_and_gamma: [[0, -3.14159], [25, 3.14159]]
-    rel_wind_V_squared_and_cos_sin_gamma: [[0, -1, -1, -1], [25, 1, 1, 1]]
-    rel_u_times_v: [[-25], [25]]
-    rel_u_times_r: [[-50], [50]] #u_min = -5, r_max = 10
-    rel_v_times_r: [[-50], [50]]
-    rel_r_times_r: [[0], [100]] # 0 <= r^2 <= 100, since r_max is 10
+    #rel_wind_V_squared_and_cos_sin_gamma: [[0, -1, -1, -1], [25, 1, 1, 1]]
+    #rel_u_times_v: [[-25], [25]]
+    #rel_u_times_r: [[-50], [50]] #u_min = -5, r_max = 10
+    #rel_v_times_r: [[-50], [50]]
+    #rel_r_times_r: [[0], [100]] # 0 <= r^2 <= 100, since r_max is 10
 
     ###################################################################
     #
