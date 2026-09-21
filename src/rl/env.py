@@ -298,8 +298,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         # Get observation
         observation = self._get_obs()
-        print("in step, sorted keys", sorted(observation.keys()))
-        print("in step, observation", observation)
         # might be useful for collision avoidance but unused here
         terminated = False
 

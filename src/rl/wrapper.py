@@ -20,7 +20,6 @@ class RLWrapper:
         for t in targets:
             delta = t[0:2] - states[0:2]
             rel_yaws.append(ssa(states[5] + np.atan2(-delta[1], delta[0])))
-        print("wrapper, rel yaws, ", rel_yaws)
         return np.array(rel_yaws)
 
     ##################################################################

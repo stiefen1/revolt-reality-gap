@@ -142,14 +142,16 @@ if __name__ == "__main__":
     #Count dimention in both prv info and ordinary obs space
     prv_info_bucket = ["time_constants", "wind_coef", "mass_matrix", "coriolis_matrix_no_munk_moment", "munk_moment", "damping_matrix", "thrust_power_coef"]
     obs_space_full = env_cfg["observation_space"]
+    observation_space_names_and_dim = {}
     count_full_dim = 0
     prv_info_dim = 0
     for k, v in obs_space_full.items():
+        observation_space_names_and_dim[k] = len(v[0])
         count_full_dim += len(v[0])
         if(k in prv_info_bucket):
             prv_info_dim += len(v[0])
     observation_space_ordinary_dim = count_full_dim - prv_info_dim
-
+    print("obs names, and dims ", observation_space_names_and_dim)
     if(prv_info_dim != 0): # If we have prv info => create the feature extractor
         custom_extractor_kwargs = dict(
             features_extractor_class=CustomFeatureExtraction,
@@ -157,7 +159,9 @@ if __name__ == "__main__":
                 "net_size":features_extractor_net_size,
                 "prv_info_dim":prv_info_dim,
                 "latent_space_dim":features_extractor_latent_space_dim,
-                "observation_space_ordinary_dim":observation_space_ordinary_dim
+                "observation_space_ordinary_dim":observation_space_ordinary_dim,
+                "observation_space_names_and_dim":observation_space_names_and_dim,
+                "prv_info_bucket":prv_info_bucket
             }
         )
         policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs

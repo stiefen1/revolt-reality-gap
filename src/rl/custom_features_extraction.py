@@ -22,11 +22,17 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             prv_info_dim: int = 12,
             latent_space_dim: int = 8,
             observation_space_ordinary_dim: int = 17, #This is the uvr wind etc.
-            net_size: Dict[str, Any] = [64, 32, 32]
+            net_size: Dict[str, Any] = [64, 32, 32],
+            observation_space_names_and_dim: Dict[str, Any] = [1, 1, 1],
+            prv_info_bucket: list = [],
         ):
         super().__init__(observation_space, latent_space_dim + observation_space_ordinary_dim)
         self.observation_space_ordinary_dim = observation_space_ordinary_dim
         
+        
+        #The flatten observation space is sorted. That is why we have to do it like this.
+        self.observation_space_names_and_dim = {k: v for k, v in sorted(observation_space_names_and_dim.items(), key=lambda item: item[0])}
+        self.prv_info_bucket = prv_info_bucket
         ###################################################
         #
         #           Stack layers based on input    
@@ -64,11 +70,20 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         To the policy and actor net.
         
         """
+        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
+        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
         
+        i = 0
+        for k, v in self.observation_space_names_and_dim.items():
+            if k not in self.prv_info_bucket:
+                normal_obs = th.cat((normal_obs, observations[:, i:i+v]), dim=1)
+            else:
+                prv_obs = th.cat((prv_obs, observations[:, i:i+v]), dim=1)
+            i = i+v
         
-        privledged_info_encoded = self.ann(observations[:, self.observation_space_ordinary_dim:])   #This should use the last data of the observations
-        ordinary_observation = observations[:, :self.observation_space_ordinary_dim]
-        return th.cat([ordinary_observation, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
+
+        privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
+        return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         
     
     
