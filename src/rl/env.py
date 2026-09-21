@@ -298,7 +298,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         # Get observation
         observation = self._get_obs()
-
+        print("in step, sorted keys", sorted(observation.keys()))
+        print("in step, observation", observation)
         # might be useful for collision avoidance but unused here
         terminated = False
 
@@ -368,6 +369,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         se = self.speed_error()
         p = self.weighted_power_consumption()
 
+        #print("reward, ssa", ssa(self.own_vessel.eta.neyaw[2]))
+        
         reward_path = self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) + 0.1 * np.exp(-d*0.05)
         reward_speed = self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"])
         #print("Path: ", reward_path, "\t  speed: ", reward_speed)
@@ -430,7 +433,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         out = {}
         
-        #This is the "Normal observation" rel pos. u, v, r, rel_target, etc. 
+        #This is the "Normal observation" rel pos. u, v, r, rel_target, etc.
+        
         for obs_name in self.cfg.observation_space.keys():
             obs_range = getattr(self, obs_name + "_range")
             out = out | {
@@ -483,8 +487,13 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         Returns:
             Dict: Empty info dictionary (can be extended)
         """
+        #Whatever is used to compute the reward function=>
+        d = self.dist_to_target()
+        se = self.speed_error()
+        p = self.weighted_power_consumption()
+        
         return {
-
+            "AE" : {"d": d, "se":se, "p":p} # Absolute error, distance and speed
         }
 
     def init_action_space(self) -> None:

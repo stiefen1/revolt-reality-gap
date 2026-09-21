@@ -5,3 +5,4 @@ tb_logs/
 benchmark/
 figures/
 __pycache__/
+logger/

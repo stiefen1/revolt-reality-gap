@@ -16,7 +16,7 @@ from collections import defaultdict
 
 
 num_episodes = 10
-len_episodes = 200
+len_episodes = 10
 
 
 
@@ -90,35 +90,36 @@ def benchmark_model(path_to_weights):
     obs, info = env.reset()
     reward_list = []
 
-    d1 = {}
-    d2 = {}
-    d3 = {}
+    d1 = {} #Reward
+    d2 = {} #Distance error
+    d3 = {} #Speed error
     d4 = {}
     d = {}
     episode = 0
     for _ in range(num_episodes): #number of episodes. 
         episodic_rewards = []
-        episodic_rel_target = []
-        episodic_rel_yaw = []
+        episodic_dist_error = []
         episodic_speed_error = []
+        episodic_power = []
         for _ in range(len_episodes): #length of each episode
             action, states = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, info = env.step(action)
+            print(info)
             episodic_rewards.append(reward)
-            episodic_rel_target.append(obs[3:5])
-            episodic_rel_yaw.append(obs[5:7])
-            episodic_speed_error.append(obs[7:9])
+            episodic_dist_error.append(info["AE"]["d"])
+            episodic_speed_error.append(info["AE"]["se"])
+            episodic_power.append(info["AE"]["p"])
             #env.render() 
             if terminated or truncated:
                 obs, info = env.reset()
         d1["episode_" + str(episode)] = np.array(episodic_rewards)
-        d2["episode_" + str(episode)] = np.array(episodic_rel_target)
-        d3["episode_" + str(episode)] = np.array(episodic_rel_yaw)
-        d4["episode_" + str(episode)] = np.array(episodic_speed_error)
+        d2["episode_" + str(episode)] = np.array(episodic_dist_error)
+        d3["episode_" + str(episode)] = np.array(episodic_speed_error)
+        d4["episode_" + str(episode)] = np.array(episodic_power)
         d["rewards"] = d1
-        d["rel_target"] = d2
-        d["rel_yaw"] = d3
-        d["speed_error"] = d4
+        d["dist_error"] = d2
+        d["speed_error"] = d3
+        d["power"] = d4
         env.reset()
         episode += 1
     return d
@@ -139,6 +140,7 @@ for p in path_to_weights_zip:
     
     r = benchmark_model(p)
     d[w][words[-2]] = r
+    
 
 
 

@@ -123,7 +123,7 @@ env: # Configuration of training environment
     mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
     coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
     munk_moment: [[37], [50]]
-    #damping_matrix: [[-95, -5, -90, -88, -95], [-85, -4, -80, -78, -85]]
+    #damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
     #thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
 
 

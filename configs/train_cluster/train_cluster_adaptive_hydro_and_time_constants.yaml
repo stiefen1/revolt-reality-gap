@@ -28,7 +28,7 @@ io:
     enabled: true
     dir: tb_logs/adaptive_hydro_params_and_time_consts/
     interval: 1
-    
+
   logger:
     dir: hydro_and_time_consts/
 
@@ -93,10 +93,10 @@ env: # Configuration of training environment
   simple_path: true
 
   reward_params:
-    mu_path: 0.9
+    mu_path: 3
     mu_speed: 2.0
     mu_power: 0 #original 6
-    lambda_path: 1 #original ?
+    lambda_path: 0.9 #original ?
     lambda_speed: 2.0
     lambda_power: 5.0
 
@@ -126,7 +126,7 @@ env: # Configuration of training environment
     mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
     coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
     munk_moment: [[37], [50]]
-    damping_matrix: [[-95, -5, -90, -88, -95], [-85, -4, -80, -78, -85]]
+    damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
     #thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
 
 
