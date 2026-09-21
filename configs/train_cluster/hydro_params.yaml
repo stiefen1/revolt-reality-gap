@@ -12,25 +12,24 @@ config:
 
 project:
   mode: train
-  experiment_name: adaptive_hydro_params_and_time_consts
+  experiment_name: adaptive_hydro_params
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/adaptive_hydro_params_and_time_consts/
+  final_model_dir: models/adaptive_hydro_params/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/adaptive_hydro_params_and_time_consts/
+    dir: checkpoints/adaptive_hydro_params/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/adaptive_hydro_params_and_time_consts/
+    dir: tb_logs/adaptive_hydro_params/
     interval: 1
-
   logger:
-    dir: hydro_and_time_consts/
+    dir: hydro_params/
 
 rl:
   alg:
@@ -43,7 +42,7 @@ rl:
       gradient_steps: 1
       
   n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 5e5      # 3e6
+  total_timesteps: 1e5      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -77,12 +76,12 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.0005, 0.0008, 0.002] 
-      rl.custom_features_extraction.latent_space_dim: [8, 10, 12]
+      rl.alg.hyperparams.learning_rate: [0.004, 0.008, 0.016] 
+      rl.custom_features_extraction.latent_space_dim: [2, 4, 8, 16]
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster/train_cluster_adaptive_hydro_and_time_constants.yaml
+    command: python -m src.rl.train -c configs/train_cluster/hydro_params.yaml
 
 env: # Configuration of training environment
   dt: 0.2
@@ -93,10 +92,10 @@ env: # Configuration of training environment
   simple_path: true
 
   reward_params:
-    mu_path: 3
+    mu_path: 1.0
     mu_speed: 2.0
-    mu_power: 0 #original 6
-    lambda_path: 0.9 #original ?
+    mu_power: 6.0
+    lambda_path: 0.2
     lambda_speed: 2.0
     lambda_power: 5.0
 
@@ -121,7 +120,7 @@ env: # Configuration of training environment
     #
     #         These guys are used for priveleged information
     #
-    time_constants: [[1,1,1, 3,3,3], [3,3,3, 10,10,10]] #Tn and Ta respectivly
+    #time_constants: [[1,1,1, 3,3,3], [3,3,3, 10,10,10]] #Tn and Ta respectivly
     #wind_coef: [[0.4, 0.6, 0.05, 0.3, 1.4], [0.6, 0.8, 0.1, 0.4, 1.6]] #cx, cy, cn, proj_area_f, proj_area_l
     mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
     coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
@@ -141,7 +140,7 @@ env: # Configuration of training environment
         max: 1.0
       actuators:
         T_n: #Respectivly 3x time constants.
-          used: 1
+          used: 0
           min: 
             - 1.0
             - 1.0
@@ -152,7 +151,7 @@ env: # Configuration of training environment
             - 3.0
 
         T_a:
-          used: 1
+          used: 0
           min: 
             - 3.0
             - 3.0

@@ -12,24 +12,24 @@ config:
 
 project:
   mode: train
-  experiment_name: adaptive_big_mama
+  experiment_name: adaptive_damping
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/adaptive_big_mama/
+  final_model_dir: models/adaptive_damping/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/adaptive_big_mama/
+    dir: checkpoints/adaptive_damping/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/adaptive_big_mama/
+    dir: tb_logs/adaptive_damping/
     interval: 1
   logger:
-    dir: big_mama/
+    dir: damping/
 
 rl:
   alg:
@@ -77,11 +77,11 @@ hpc:
     enabled: true
     params: # Launch one training for each combination of parameters
       rl.alg.hyperparams.learning_rate: [0.004, 0.008, 0.016] 
-      rl.custom_features_extraction.latent_space_dim: [4, 8, 16]
+      rl.custom_features_extraction.latent_space_dim: [2, 4, 8, 16]
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster_adaptive_big_mama.yaml
+    command: python -m src.rl.train -c configs/train_cluster/damping.yaml
 
 env: # Configuration of training environment
   dt: 0.2
@@ -120,13 +120,14 @@ env: # Configuration of training environment
     #
     #         These guys are used for priveleged information
     #
-    time_constants: [[1,1,1, 3,3,3], [3,3,3, 10,10,10]] #Tn and Ta respectivly
-    wind_coef: [[0.4, 0.6, 0.05, 0.3, 1.4], [0.6, 0.8, 0.1, 0.4, 1.6]] #cx, cy, cn, proj_area_f, proj_area_l
-    mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
-    coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
-    munk_moment: [[37], [50]]
+    #time_constants: [[1,1,1, 3,3,3], [3,3,3, 10,10,10]] #Tn and Ta respectivly
+    #wind_coef: [[0.4, 0.6, 0.05, 0.3, 1.4], [0.6, 0.8, 0.1, 0.4, 1.6]] #cx, cy, cn, proj_area_f, proj_area_l
+    #mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
+    #coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
+    #munk_moment: [[37], [50]]
     damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
-    thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
+    #thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
+
 
 
 
@@ -140,7 +141,7 @@ env: # Configuration of training environment
         max: 1.0
       actuators:
         T_n: #Respectivly 3x time constants.
-          used: 1
+          used: 0
           min: 
             - 1.0
             - 1.0
@@ -151,7 +152,7 @@ env: # Configuration of training environment
             - 3.0
 
         T_a:
-          used: 1
+          used: 0
           min: 
             - 3.0
             - 3.0
@@ -161,7 +162,7 @@ env: # Configuration of training environment
             - 10.0
             - 10.0
         k_pos:
-          used: 1
+          used: 0
           min: 
             - 0.001
             - 0.001
@@ -172,23 +173,23 @@ env: # Configuration of training environment
             - 0.002
       hull:
         volume:
-          used: 1
+          used: 0
           min: 0.25
           max: 0.28
         volume_iz:
-          used: 1
+          used: 0
           min: 0.3
           max: 0.32
         cx:
-          used: 1
+          used: 0
           min: 0.4
           max: 0.6
         cy:
-          used: 1
+          used: 0
           min: 0.6
           max: 0.8
         cn:
-          used: 1
+          used: 0 
           min: 0.05
           max: 0.1
         proj_area_f:
@@ -200,15 +201,15 @@ env: # Configuration of training environment
           min: 1.4
           max: 1.6
         m:
-          used: 1
+          used: 0
           min: 140.0
           max: 175.0
         mp:
-          used: 1
+          used: 0
           min: 90.0
           max: 110.0
         rg:
-          used: 1
+          used: 0
           min: 
             - 0.0
             - 0.0
@@ -218,7 +219,7 @@ env: # Configuration of training environment
             - 0.1
             - 0.1
         rp:
-          used: 1
+          used: 0
           min:
             - 0.0
             - 0.0
@@ -229,39 +230,39 @@ env: # Configuration of training environment
             - 0.1
       HydrodynamicParameters: #Se parameters.txt
         X_u_dot: #-6.94991
-          used: 1
+          used: 0
           min: -8.0
           max: -5.0
         Y_v_dot: #-49.5
-          used: 1
+          used: 0
           min: -55.0
           max: -45.0
         Y_r_dot: #-7
-          used: 1
+          used: 0
           min: -8.0
           max: -6.0
         N_v_dot:
-          used: 1
+          used: 0
           min: -28.0
           max: -20.0
         X_u: #-91
-          used: 0
+          used: 1
           min: -55.7
           max: -45.6
         Y_v:
-          used: 0
+          used: 1
           min: -661.6
           max: -541.3
         Y_r:
-          used: 0
+          used: 1
           min: -91.4
           max: -74.7
         N_v:
-          used: 0
+          used: 1
           min: -91.4
           max: -74.7
         N_r:
-          used: 0
+          used: 1
           min: -295.0
           max: -241.4
 
