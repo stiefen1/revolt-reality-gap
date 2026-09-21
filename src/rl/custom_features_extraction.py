@@ -84,9 +84,13 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             i = i+v
         
         #sending to cuda or cpu
+        print(self.device)
         normal_obs = normal_obs.to(self.device)
+        print(normal_obs.get_device(), "0 is cuda, and -1 is cpu")
         prv_obs = prv_obs.to(self.device)
+        print(prv_obs.get_device(), "0 is cuda, and -1 is cpu")
         privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
+        print(privledged_info_encoded.get_device(), "0 is cuda, and -1 is cpu")
         return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         
     
