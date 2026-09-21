@@ -25,6 +25,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             net_size: Dict[str, Any] = [64, 32, 32],
             observation_space_names_and_dim: Dict[str, Any] = [1, 1, 1],
             prv_info_bucket: list = [],
+            device: Any = "cpu"
         ):
         super().__init__(observation_space, latent_space_dim + observation_space_ordinary_dim)
         self.observation_space_ordinary_dim = observation_space_ordinary_dim
@@ -55,6 +56,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         layers.append(nn.Linear(n_out, latent_space_dim)) #truncate it down to the latent space
         layers.append(nn.Tanh())
         self.ann = nn.Sequential(*layers)
+        self.device = device
         
 
 
@@ -81,7 +83,9 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
                 prv_obs = th.cat((prv_obs, observations[:, i:i+v]), dim=1)
             i = i+v
         
-
+        #sending to cuda or cpu
+        normal_obs.to(self.device)
+        prv_obs.to(self.device)
         privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
         return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         

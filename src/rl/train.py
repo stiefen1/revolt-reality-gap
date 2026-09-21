@@ -161,7 +161,8 @@ if __name__ == "__main__":
                 "latent_space_dim":features_extractor_latent_space_dim,
                 "observation_space_ordinary_dim":observation_space_ordinary_dim,
                 "observation_space_names_and_dim":observation_space_names_and_dim,
-                "prv_info_bucket":prv_info_bucket
+                "prv_info_bucket":prv_info_bucket,
+                "device":device
             }
         )
         policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
