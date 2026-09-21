@@ -28,7 +28,8 @@ io:
     enabled: true
     dir: tb_logs/vanilla/
     interval: 1
-
+  logger:
+    dir: vanilla/
 rl:
   alg:
     name: SAC                  # SAC | PPO

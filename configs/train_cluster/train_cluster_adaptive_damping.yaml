@@ -28,6 +28,8 @@ io:
     enabled: true
     dir: tb_logs/adaptive_damping/
     interval: 1
+  logger:
+    dir: damping/
 
 rl:
   alg:

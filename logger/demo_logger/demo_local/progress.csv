@@ -1,3 +1,0 @@
-train/n_updates,train/ent_coef,train/critic_loss,time/time_elapsed,rollout/ep_rew_mean,rollout/ep_len_mean,train/ent_coef_loss,train/learning_rate,time/total_timesteps,train/actor_loss,time/fps,time/episodes
-399,0.8871039152145386,0.06514306366443634,7,833.708148,500.0,-0.8031330704689026,0.0003,500,-11.323966026306152,64,1
-899,0.763465940952301,0.057944364845752716,16,561.125446,500.0,-1.8128576278686523,0.0003,1000,-15.914519309997559,59,2

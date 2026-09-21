@@ -28,6 +28,8 @@ io:
     enabled: true
     dir: tb_logs/vanilla_extended/
     interval: 1
+  logger:
+    dir: vanilla_extended/
 
 rl:
   alg:

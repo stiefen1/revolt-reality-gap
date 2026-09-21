@@ -28,6 +28,8 @@ io:
     enabled: true
     dir: tb_logs/adaptive_hydro_params/
     interval: 1
+  logger:
+    dir: hydro_params/
 
 rl:
   alg:

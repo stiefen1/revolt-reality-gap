@@ -28,6 +28,8 @@ io:
     enabled: true
     dir: tb_logs/adaptive_coriolis_mass/
     interval: 1
+  logger:
+    dir: coriolis_mass/
 
 rl:
   alg:

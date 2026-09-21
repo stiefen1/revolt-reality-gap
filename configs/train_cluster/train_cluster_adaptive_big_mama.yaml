@@ -28,6 +28,8 @@ io:
     enabled: true
     dir: tb_logs/adaptive_big_mama/
     interval: 1
+  logger:
+    dir: big_mama/
 
 rl:
   alg:
