@@ -84,8 +84,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             i = i+v
         
         #sending to cuda or cpu
-        normal_obs.to(self.device)
-        prv_obs.to(self.device)
+        normal_obs = normal_obs.to(self.device)
+        prv_obs = prv_obs.to(self.device)
         privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
         return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         
