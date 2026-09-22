@@ -448,16 +448,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                 ).astype(np.float32)
             }
 
-        #ADD the priveledged information to the observation / out 
-        # prv_info_normalized = []
-        # for prv_info in self.priveledged_information_list: #Go through all parameters and scale them
-        #     prv_info_normalized.append(normalize(
-        #         self.priveledged_information_not_normalized[prv_info],
-        #         self.priveledged_information_min_max[prv_info]["min"],
-        #         self.priveledged_information_min_max[prv_info]["max"]).astype(np.float32))
-        # prv_info_normalized = np.array(prv_info_normalized) #Convert to NUMPY
-        #out = out | {"priveledged_information" : prv_info_normalized} #Add the normalized priveledged information to the observation
-        
         return out
 
     def init_observation_space(self) -> None:

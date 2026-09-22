@@ -107,7 +107,10 @@ class RLWrapper:
 
     
     def get_time_constants(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
-        return np.hstack((vessel.actuator_params.T_n, vessel.actuator_params.T_a))
+        if(vessel.dp_mode):
+            return np.hstack((vessel.actuator_params.T_n, vessel.actuator_params.T_a))
+        else:
+            return np.hstack((vessel.actuator_params.T_n[0:2], vessel.actuator_params.T_a[0:2]))
     
     def get_wind_coef(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
         return np.hstack((vessel.vessel_params.cx, vessel.vessel_params.cy, vessel.vessel_params.cn, vessel.vessel_params.proj_area_f, vessel.vessel_params.proj_area_l))
