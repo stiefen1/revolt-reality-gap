@@ -65,7 +65,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             # )
             self.device = "cpu"
         else:
-            device = self.device
+            self.device = device
         
 
 
