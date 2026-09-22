@@ -12,21 +12,21 @@ config:
 
 project:
   mode: train
-  experiment_name: adaptive_hydro_params
+  experiment_name: hydro_params
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/adaptive_hydro_params/
+  final_model_dir: models/hydro_params/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/adaptive_hydro_params/
+    dir: checkpoints/hydro_params/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/adaptive_hydro_params/
+    dir: tb_logs/hydro_params/
     interval: 1
   logger:
     dir: hydro_params/

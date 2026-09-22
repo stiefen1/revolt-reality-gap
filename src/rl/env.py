@@ -198,12 +198,12 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.actuators_params.T_a = T_a
 
         # These are the parameters, used in state estimation => DEFAULT USED
-        self.vessel_params_navigation = RevoltParameters3DOF() 
+        self.vessel_params_navigation = RevoltParameters3DOF()
         self.actuators_params_navigation = RevoltThrusterParameters() 
 
         
         # Vessel and actuator parameters, are passed on. Further more, they are passed on to ReVolt3Dynamics. Which is used in the def step. 
-        self.own_vessel = ReVolt3(self.dt, vessel_params=self.vessel_params, actuators_params=self.actuators_params)
+        self.own_vessel = ReVolt3(self.dt, dp_mode=self.dp_mode, vessel_params=self.vessel_params, actuators_params=self.actuators_params)
         #self.own_vessel = ReVolt3(self.dt) #Use this if you want default values, and not domain randomization
         
         

@@ -10,7 +10,7 @@ from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 
 #path_to_weights = "C:\\Users\\Syver\\OneDrive - NTNU\\høst 26\\prosjektoppgave\\Repo\\revolt-reality-gap\\models\\SAC\\2026_08_24_10_54_21_task3\\demo_cluster.zip"
-path_to_weights = "models/eksperiment_21_sept/hydro_and_time_consts/2026_09_21_17_43_07_task6/adaptive_hydro_params_and_time_consts.zip"
+path_to_weights = "models/eksperiment_22_sept/hydro_params_and_time_consts/SAC/2026_09_22_09_43_41_task3/hydro_and_time_consts.zip"
 #path_to_weights = "models/eksperiment_14_sept/models/vanilla/SAC/2026_09_14_11_06_08_task0/vanilla.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 path_to_cfg_override = "configs/benchmark/benchmark_everything.yaml"
@@ -35,7 +35,7 @@ obs, info = env.reset()
 for _ in range(1000):
     action, states = model.predict(obs, deterministic=True)
     obs, reward, terminated, truncated, info = env.step(action)
-    print("distance ", info["AE"]["d"], " , SE: ", info["AE"]["se"])
+    #print("distance ", info["AE"]["d"], " , SE: ", info["AE"]["se"])
     env.render()
     if terminated or truncated:
         obs, info = env.reset()

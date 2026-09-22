@@ -183,7 +183,7 @@ if __name__ == "__main__":
             tensorboard_log=tensorboard_path,
             
             #TODO NOW THIS IS A STRING, B.C it is called from yaml, i need to fix this!
-            policy_kwargs=policy_kwargs, #<- this is where the network architecture is set. Should also add the Feature Extraction Class here!
+            policy_kwargs=policy_kwargs, 
             device=device,
             **alg_cfg.get("hyperparams", {})
         )

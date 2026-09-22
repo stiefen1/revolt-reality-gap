@@ -12,21 +12,21 @@ config:
 
 project:
   mode: train
-  experiment_name: adaptive_coriolis_mass
+  experiment_name: coriolis_mass
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/adaptive_coriolis_mass/
+  final_model_dir: models/coriolis_mass/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/adaptive_coriolis_mass/
+    dir: checkpoints/coriolis_mass/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/adaptive_coriolis_mass/
+    dir: tb_logs/coriolis_mass/
     interval: 1
   logger:
     dir: coriolis_mass/
