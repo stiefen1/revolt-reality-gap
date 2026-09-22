@@ -56,7 +56,16 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         layers.append(nn.Linear(n_out, latent_space_dim)) #truncate it down to the latent space
         layers.append(nn.Tanh())
         self.ann = nn.Sequential(*layers)
-        self.device = device
+        
+        
+        if device == "cuda" and not th.cuda.is_available():
+            # raise RuntimeError(
+            #     "CUDA requested but not available. "
+            #     "Check that the PyTorch version matches the cluster's CUDA driver (see nvidia-smi)."
+            # )
+            self.device = "cpu"
+        else:
+            device = self.device
         
 
 
@@ -72,6 +81,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         To the policy and actor net.
         
         """
+
         normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
         prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
         normal_obs = normal_obs.to(self.device)

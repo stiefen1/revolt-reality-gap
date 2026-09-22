@@ -369,12 +369,17 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         #print("reward, ssa", ssa(self.own_vessel.eta.neyaw[2]))
         
-        reward_path = self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) + 0.1 * np.exp(-d*0.05)
-        reward_speed = self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"])
-        #print("Path: ", reward_path, "\t  speed: ", reward_speed)
-        # TODO FIX THIS!
-        return reward_path + reward_speed
-                #1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
+        # reward_path = self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) + 0.1 * np.exp(-d*0.05)
+        # reward_speed = self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"])
+        # #print("Path: ", reward_path, "\t  speed: ", reward_speed)
+        # # TODO FIX THIS!
+        # return reward_path + reward_speed
+        #         #1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
+        return self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) * (
+            1 + self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"]) * (
+            1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
+            )
+        )
                 
             
     

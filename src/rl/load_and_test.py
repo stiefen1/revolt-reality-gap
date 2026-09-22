@@ -3,13 +3,14 @@ Load trained weights for SAC and test
 """
 
 import gymnasium as gym, os
+import torch as th
 from stable_baselines3.sac import SAC
 from pathlib import Path
 from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 
 #path_to_weights = "C:\\Users\\Syver\\OneDrive - NTNU\\høst 26\\prosjektoppgave\\Repo\\revolt-reality-gap\\models\\SAC\\2026_08_24_10_54_21_task3\\demo_cluster.zip"
-path_to_weights = "models/eksperiment_21_sept/adaptive_hydro_params_and_time_consts2/SAC/2026_09_21_14_56_43_task6/adaptive_hydro_params_and_time_consts.zip"
+path_to_weights = "models/eksperiment_21_sept/hydro_and_time_consts/2026_09_21_17_43_07_task6/adaptive_hydro_params_and_time_consts.zip"
 #path_to_weights = "models/eksperiment_14_sept/models/vanilla/SAC/2026_09_14_11_06_08_task0/vanilla.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 path_to_cfg_override = "configs/benchmark/benchmark_everything.yaml"
@@ -26,7 +27,7 @@ env = TrajTrackingEnv(
 env = gym.wrappers.FlattenObservation(env)
 
 # Load trained PPO model
-model = SAC.load(os.path.join(Path.cwd(), path_to_weights))
+model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cpu'))
 
 import numpy as np
 # Run episode using trained model
@@ -34,8 +35,8 @@ obs, info = env.reset()
 for _ in range(1000):
     action, states = model.predict(obs, deterministic=True)
     obs, reward, terminated, truncated, info = env.step(action)
+    print("distance ", info["AE"]["d"], " , SE: ", info["AE"]["se"])
     env.render()
-    print("flatten obs: ", obs)
     if terminated or truncated:
         obs, info = env.reset()
 

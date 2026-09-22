@@ -12,21 +12,21 @@ config:
 
 project:
   mode: train
-  experiment_name: adaptive_hydro_params_and_time_consts
+  experiment_name: hydro_and_time_consts
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/adaptive_hydro_params_and_time_consts/
+  final_model_dir: models/hydro_params_and_time_consts/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/adaptive_hydro_params_and_time_consts/
+    dir: checkpoints/hydro_and_time_consts/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/adaptive_hydro_params_and_time_consts/
+    dir: tb_logs/hydro_and_time_consts/
     interval: 1
 
   logger:
@@ -53,7 +53,7 @@ rl:
         qf: [256, 256]
   custom_features_extraction:
     net_size: [32, 32]
-    latent_space_dim: 8
+    latent_space_dim: 10
     
 hpc:
   partition: GPUQ           # GPUQ | CPUQ
@@ -77,8 +77,8 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.0005, 0.0008, 0.002] 
-      rl.custom_features_extraction.latent_space_dim: [8, 10, 12]
+      rl.alg.hyperparams.learning_rate: [0.0009, 0.002]
+      rl.custom_features_extraction.net_size: [[32, 32], [64, 32], [64, 64]]
 
   launcher:
     kind: python
@@ -93,9 +93,9 @@ env: # Configuration of training environment
   simple_path: true
 
   reward_params:
-    mu_path: 3
+    mu_path: 1.0
     mu_speed: 2.0
-    mu_power: 0 #original 6
+    mu_power: 6 #original 6
     lambda_path: 0.9 #original ?
     lambda_speed: 2.0
     lambda_power: 5.0
