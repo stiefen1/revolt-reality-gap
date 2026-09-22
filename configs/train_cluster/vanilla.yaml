@@ -64,7 +64,7 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/
+    output_dir: slurm_files/vanilla/
     job_name: demo_array
 
   environment:

@@ -54,7 +54,7 @@ if __name__ == "__main__":
 
     root_dir = pathlib.Path(__file__).parent.parent.parent # rl-afd directory
     today_and_now = datetime.now().strftime("%Y_%m_%d_%H_%M_%S")
-
+    
     cfg = TrainCfg.from_yaml(pathlib.Path(args.config))
 
     # Apply per-task overrides when running inside a SLURM array
