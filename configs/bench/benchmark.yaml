@@ -2,7 +2,7 @@
 
 env:
   word_of_interest: ['models/coriolis_mass/SAC/2026_09_22_14_59_53_task8/coriolis_mass.zip']
-  experiment_name: 'testing'
+  experiment_name: 'hydro_params_only'
   odm: # Operational Domain Model
     seed: 42
     vessel:

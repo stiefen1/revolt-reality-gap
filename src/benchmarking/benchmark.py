@@ -15,8 +15,8 @@ import os, pathlib, argparse
 from collections import defaultdict
 
 
-num_episodes = 10
-len_episodes = 10
+num_episodes = 100
+len_episodes = 500
 
 
 
@@ -105,7 +105,6 @@ def benchmark_model(path_to_weights):
         for _ in range(len_episodes): #length of each episode
             action, states = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, info = env.step(action)
-            print(info)
             episodic_rewards.append(reward)
             episodic_dist_error.append(info["AE"]["d"])
             episodic_speed_error.append(info["AE"]["se"])
