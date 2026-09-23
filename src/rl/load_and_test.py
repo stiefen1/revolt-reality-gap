@@ -13,7 +13,7 @@ from src.rl.configs import EnvCfg
 path_to_weights = "models/hydro_params_and_time_consts/SAC/2026_09_22_15_20_53_task1/hydro_and_time_consts.zip"
 #path_to_weights = "models/eksperiment_14_sept/models/vanilla/SAC/2026_09_14_11_06_08_task0/vanilla.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
-path_to_cfg_override = "configs/benchmark/benchmark_everything.yaml"
+path_to_cfg_override = "configs/bench/benchmark_everything.yaml"
 #path_to_cfg = "configs/benchmark_config.yaml"
 # path_to_weights = "checkpoints/SAC/2026_08_03_16_07_28/demo_40000_steps.zip"
 # path_to_cfg = "checkpoints/SAC/2026_08_03_16_07_28/demo.yaml"

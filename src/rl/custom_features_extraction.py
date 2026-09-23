@@ -81,7 +81,6 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         To the policy and actor net.
         
         """
-
         normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
         prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
         normal_obs = normal_obs.to(self.device)
