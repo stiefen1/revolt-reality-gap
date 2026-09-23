@@ -111,10 +111,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         default_actuators_params = RevoltThrusterParameters()
         #Hull-Parameters
         if(odm["vessel"]["hull"]["rg"]["used"]): rg = np.array(odm["vessel"]["hull"]["rg"]["value"]) #Dette funker fjell
-        else: rg=default_vessel_params.rg
-        
-        print("Reset, ", rg)
-        
+        else: rg=default_vessel_params.rg        
         if(odm["vessel"]["hull"]["rp"]["used"]): rp = np.array(odm["vessel"]["hull"]["rp"]["value"])
         else: rp = default_vessel_params.rp
         if(odm["vessel"]["hull"]["m"]["used"]): m = odm["vessel"]["hull"]["m"]["value"]

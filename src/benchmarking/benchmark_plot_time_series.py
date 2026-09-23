@@ -4,8 +4,9 @@ import matplotlib.pyplot as plt
 import pickle
 import seaborn as sns
 
-parent_folder = "benchmark/test3/"
-path_pkl = []
+parent_folder = "benchmark/23_sept/"
+path_pkl = ["benchmark/hydro_params/hydro_params_only_coriolis_mass.pkl"]
+# path_pkl = ["benchmark/23_sept/everything.pkl"]
 
 def list_files_walk(start_path='.'):
     for root, dirs, files in os.walk(start_path):
@@ -13,7 +14,7 @@ def list_files_walk(start_path='.'):
             s = os.path.join(root, file)
             if(s[-4:] == ".pkl"):
                 path_pkl.append(s)
-list_files_walk(parent_folder)
+# list_files_walk(parent_folder)
 
 
 d = {}
@@ -22,7 +23,7 @@ for p in path_pkl:
         t = pickle.load(file)
         d = d | t
 
-print(path_pkl)
+print(list(d.keys())[0])
 # d["rewards"] = d1         #dim = 1
 # d["rel_target"] = d2      #dim = 2
 # d["rel_yaw"] = d3         #dim = 2
@@ -49,75 +50,50 @@ ax3[1].set_title('y')
 
 
 for k, v in d.items():
-
+    print(k)
     reward_values = []
-    rel_target_x_values = []
-    rel_target_y_values = []
-    rel_yaw = []
-    rel_speed_x_values = []
-    rel_speed_y_values = []
+    distance_error_values = []
+    speed_error_values = []
+
     fig_, ax_ = plt.subplots(ncols=2, nrows=2)
     fig_.suptitle("Different models for " + k)
     index2 = 0
+    
     for task, j in v.items():
+        print(task)
         for metric, episodes in j.items():
-            #ax.plot(rewards["rewards"])
+            print(metric)
             if(metric == "rewards"):
                 for e, value in episodes.items():
                     reward_values.append(value)
                     ax_[0,0].semilogy(np.cumsum(np.array(value)), c=mcolors[index2])
+                    
             if(metric == "rel_target"):
                 for e, value in episodes.items():
-                    array_x = []
-                    array_y = []
-                    for xy in value:
-                        array_x.append(xy[0])
-                        array_y.append(xy[1])
-                    rel_target_x_values.append(array_x)
-                    rel_target_y_values.append(array_y)
+                    distance_error_values.append(value)
                     
             if(metric == "speed_error"):
                 for e, value in episodes.items():
-                    array_x = []
-                    array_y = []
-                    for xy in value:
-                        array_x.append(xy[0])
-                        array_y.append(xy[1])
-                    rel_speed_x_values.append(array_x)
-                    rel_speed_y_values.append(array_y)
+                    speed_error_values.append(value)
         index2 += 1
-    #Accumulated IAE
-    reward_values = np.array(reward_values)
-    
-    rel_target_y_values = np.absolute(np.array(rel_target_y_values))
-    rel_yaw = np.array(rel_yaw) #TODO
-    rel_speed_x_values = np.absolute(np.array(rel_speed_x_values))
-    rel_speed_y_values = np.absolute(np.array(rel_speed_y_values))
+
     
     
     #Cumsum => accumulated
     reward_values = [np.cumsum(np.absolute(np.array(r))) for r in reward_values]
-    rel_target_x_values = [np.cumsum(np.absolute(np.array(r))) for r in rel_target_x_values]
-    rel_target_y_values = [np.cumsum(np.absolute(np.array(r))) for r in rel_target_y_values]
-    rel_yaw = [np.cumsum(np.absolute(np.array(r))) for r in rel_yaw]
-    rel_speed_x_values = [np.cumsum(np.absolute(np.array(r))) for r in rel_speed_x_values]
-    rel_speed_y_values = [np.cumsum(np.absolute(np.array(r))) for r in rel_speed_y_values]
+    distance_error_values = [np.cumsum(np.absolute(np.array(r))) for r in distance_error_values]
+    speed_error_values = [np.cumsum(np.absolute(np.array(r))) for r in speed_error_values]
 
 
-    # for r in reward_values:
-    #     ax.plot(r, c=colors[index], alpha=0.3)
     
-    for x in rel_target_x_values:
-        ax2[0].semilogy(x, c=colors[index])
     
-    for y in rel_target_y_values:
+    for y in distance_error_values:
         ax2[1].semilogy(y, c=colors[index])
 
-    for x in rel_speed_x_values:
+    for x in speed_error_values:
         ax3[0].semilogy(x, c=colors[index])
 
-    for y in rel_speed_y_values:
-        ax3[1].semilogy(y, c=colors[index])
+
 
     reward_values = np.array(reward_values)
     ax.plot(np.mean(reward_values, axis=0), c=colors[index])
@@ -133,17 +109,17 @@ for k, v in d.items():
     # ax4.fill_between(line[0].get_xdata(), line[1].get_ydata(), line[2].get_ydata(), color='blue', alpha=.5)
     index += 1
     
-index = 0
-ax.legend(list(d.keys()))
-ax2[0].legend(list(d.keys()))
-ax3[0].legend(list(d.keys()))
-for _ in list(d.keys()):
-    leg = ax.get_legend()
-    leg.legend_handles[index].set_color(colors[index])
-    leg = ax2[0].get_legend()
-    leg.legend_handles[index].set_color(colors[index])
-    leg = ax3[0].get_legend()
-    leg.legend_handles[index].set_color(colors[index])
-    index += 1
-fig.savefig("figures/benchmarked_time_series/Reward over time for different models.svg")
+# index = 0
+# ax.legend(list(d.keys()))
+# ax2[0].legend(list(d.keys()))
+# ax3[0].legend(list(d.keys()))
+# for _ in list(d.keys()):
+#     leg = ax.get_legend()
+#     leg.legend_handles[index].set_color(colors[index])
+#     leg = ax2[0].get_legend()
+#     leg.legend_handles[index].set_color(colors[index])
+#     leg = ax3[0].get_legend()
+#     leg.legend_handles[index].set_color(colors[index])
+# #     index += 1
+# fig.savefig("figures/benchmarked_time_series/Reward over time for different models.svg")
 plt.show()

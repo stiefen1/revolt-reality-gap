@@ -148,8 +148,7 @@ for p in path_to_weights_zip:
 
 
 try:
-    #geeky_file = open('benchmark/test2/'+ experiment_name + "_" + word_of_interest + '.pkl', 'wb') #cluster
-    geeky_file = open('benchmark/hydro_params/'+ experiment_name  + '.pkl', 'wb') #local
+    geeky_file = open('benchmark/' + experiment_name + "_" + str(list(d.keys())[0]) + '.pkl', 'wb') #cluster
     pickle.dump(d, geeky_file)
     geeky_file.close()
 
