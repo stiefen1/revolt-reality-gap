@@ -25,4 +25,4 @@ hpc:
       word_of_interest: ['models/coriolis_mass/SAC/2026_09_22_14_59_53_task8/coriolis_mass.zip','models/damping/SAC/2026_09_22_14_59_54_task8/damping.zip','models/hydro_params/SAC/2026_09_22_15_20_54_task7/hydro_params.zip','models/hydro_params_and_time_consts/SAC/2026_09_22_15_20_53_task1/hydro_and_time_consts.zip']
   launcher:
     kind: python
-    command: python -m src.rl.benchmark -c configs/benchmark.yaml
+    command: python -m src.benchmarking.benchmark -c configs/bench/benchmark.yaml

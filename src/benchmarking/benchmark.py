@@ -39,7 +39,7 @@ parser.add_argument(
 
 args = parser.parse_args()
 cfg = EnvCfg.from_yaml(pathlib.Path(args.config))
-path_to_benchmark_cfg = "configs/benchmark/benchmark_everything.yaml"
+# path_to_benchmark_cfg = "configs/benchmark/benchmark_everything.yaml"
 task_id_str = os.environ.get("SLURM_ARRAY_TASK_ID")
 combo = {}
 if task_id_str is not None and args.combinations is not None:
