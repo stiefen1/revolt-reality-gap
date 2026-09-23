@@ -54,8 +54,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.fault_params = np.array(fault_params)
         self.path_params = self.cfg["odm"]["guidance"]
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
-        self.seed = 43 # Default value => used in def reset 
-        
+
         # Weather ranges
         self.current_speed_range = self.cfg["odm"]["current"]["speed"]
         self.current_angle_range = self.cfg["odm"]["current"]["angle"]
@@ -70,22 +69,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.setup_env() # overrides default arguments with those provided in cfg
         self.init_action_space()
         self.init_observation_space() # override arguments provided in cfg (.json has priority over .yaml) 
-                
-         
+
         
-        
-        #Initializing Priveledged information / what features to include - this is the same during training - therefore here and NOT in reset. 
-        # This will later be used to normalized the sampled scenario to [-1, 1]. Example: mass = [300, 310] => mass_normalized = [-1, 1]
-        #self.priveledged_information_list = self.cfg["priveledged_information"]
-        actuators_params_min_max = self.cfg["odm"]["vessel"]["actuators"]
-        hull_params_min_max = self.cfg["odm"]["vessel"]["hull"]
-        hydrodynamic_params_min_max = self.cfg["odm"]["vessel"]["HydrodynamicParameters"]
-        params_min_max = actuators_params_min_max | hull_params_min_max | hydrodynamic_params_min_max # merging all three min max dicts. 
-        
-        
-        # self.priveledged_information_min_max = {}
-        # for prv_info in self.priveledged_information_list:
-        #     self.priveledged_information_min_max[prv_info] = params_min_max[prv_info] #Append Add all min/maxes defined in the list. Retrieved from the ODM
+        self.seed = 1 # Default value => used in def reset 
         
         
         # Rendering 
@@ -104,12 +90,12 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             Tuple: (observation, info) for the initial state
         """
         # IMPORTANT: Must call this first to seed the random number generator
-        #super().reset(seed=seed, options=options)
-        #self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
+        # super().reset(seed=seed, options=options)
+        # self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
 
         # Sample scenario
         self.seed += 1 #we need this to induce randomeness. 
-        self.cfg.reset(seed=self.seed)
+        self.cfg.reset()
         scenario = self.cfg(n=1)[0]
         odm = scenario["odm"]
         current_cfg = odm["current"]
@@ -126,6 +112,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         #Hull-Parameters
         if(odm["vessel"]["hull"]["rg"]["used"]): rg = np.array(odm["vessel"]["hull"]["rg"]["value"]) #Dette funker fjell
         else: rg=default_vessel_params.rg
+        
+        print("Reset, ", rg)
+        
         if(odm["vessel"]["hull"]["rp"]["used"]): rp = np.array(odm["vessel"]["hull"]["rp"]["value"])
         else: rp = default_vessel_params.rp
         if(odm["vessel"]["hull"]["m"]["used"]): m = odm["vessel"]["hull"]["m"]["value"]

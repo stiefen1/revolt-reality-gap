@@ -55,12 +55,12 @@ experiment_name = cfg["experiment_name"]
 
 #benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
 #Hyper - params
-parent_folder = "models\\eksperiment_17_sept"
-#word_of_interest = cfg['word_of_interest']
-word_of_interest = ["adaptive_big_grand_mama2"]
+# parent_folder = "models\\eksperiment_17_sept"
+# word_of_interest = cfg['word_of_interest']
+# word_of_interest = ["adaptive_big_grand_mama2"]
 
-path_to_weights_zip = []
-
+# path_to_weights_zip = []
+path_to_weights_zip = cfg['word_of_interest']
 def list_files_walk(start_path='.'):
     for root, dirs, files in os.walk(start_path):
         for file in files:
@@ -69,7 +69,7 @@ def list_files_walk(start_path='.'):
                 path_to_weights_zip.append(s)
 
 # Add all models to path to weights_zip
-list_files_walk(parent_folder)
+# list_files_walk(parent_folder)
 
 
 def benchmark_model(path_to_weights):
@@ -126,30 +126,30 @@ def benchmark_model(path_to_weights):
 
 
 d = defaultdict(dict)
-print(word_of_interest)
+# print(word_of_interest)
 for p in path_to_weights_zip:
     
     #print("Going through ", counter, " out of ", len(path_to_weights_zip))
-    words = p.split('\\') #local
-    #words = p.split('/') #Cluster
+    # words = p.split('\\') #local
+    words = p.split('/') #Cluster
     words2 = words[-1].split('.')
     w = words2[0]
 
-    if(w not in word_of_interest): continue
+    # if(w not in word_of_interest): continue
     #if(w != word_of_interest): continue cluster
     
     r = benchmark_model(p)
     d[w][words[-2]] = r
-    
 
 
 
 
 
+print(d)
 
 try:
     #geeky_file = open('benchmark/test2/'+ experiment_name + "_" + word_of_interest + '.pkl', 'wb') #cluster
-    geeky_file = open('benchmark/test3/'+ experiment_name  + '.pkl', 'wb') #local
+    geeky_file = open('benchmark/23_sept/'+ experiment_name  + '.pkl', 'wb') #local
     pickle.dump(d, geeky_file)
     geeky_file.close()
 
