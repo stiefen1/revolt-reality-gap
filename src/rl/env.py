@@ -95,7 +95,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         # Sample scenario
         self.seed += 1 #we need this to induce randomeness. 
-        self.cfg.reset()
+        self.cfg.reset(self.seed)
         scenario = self.cfg(n=1)[0]
         odm = scenario["odm"]
         current_cfg = odm["current"]
@@ -109,9 +109,10 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         #Initialize default vessel params, if not randomization is applied.
         default_vessel_params = RevoltParameters3DOF()
         default_actuators_params = RevoltThrusterParameters()
+        
         #Hull-Parameters
         if(odm["vessel"]["hull"]["rg"]["used"]): rg = np.array(odm["vessel"]["hull"]["rg"]["value"]) #Dette funker fjell
-        else: rg=default_vessel_params.rg        
+        else: rg=default_vessel_params.rg    
         if(odm["vessel"]["hull"]["rp"]["used"]): rp = np.array(odm["vessel"]["hull"]["rp"]["value"])
         else: rp = default_vessel_params.rp
         if(odm["vessel"]["hull"]["m"]["used"]): m = odm["vessel"]["hull"]["m"]["value"]

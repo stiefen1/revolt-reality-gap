@@ -69,10 +69,36 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         
 
 
+    def get_normal_obs(self, observations: th.Tensor) -> th.Tensor:
+
+        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        i = 0
+        for k, v in self.observation_space_names_and_dim.items():
+            if k not in self.prv_info_bucket:
+                normal_obs = th.cat((normal_obs, observations[:, i:i+v]), dim=1)
+            else:
+                pass
+            i = i+v
+        return normal_obs 
+    
+    def get_enc_prv_info(self, observations: th.Tensor) -> th.Tensor:
+        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        i = 0
+        for k, v in self.observation_space_names_and_dim.items():
+            if k not in self.prv_info_bucket:
+                pass
+            else:
+                prv_obs = th.cat((prv_obs, observations[:, i:i+v]), dim=1)
+            i = i+v
         
+        #sending to cuda or cpu
+        privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
+        return privledged_info_encoded
         
-        
-        
+
+    #
+    #           We could minimize this by forward by using the functions above. However, it works, and stay as is. 
+    #
     # This is where we put together the information! Priveledged information (COM , Inertia ,..., ) + the rest of the observation
     def forward(self, observations: th.Tensor) -> th.Tensor:
         """
@@ -81,10 +107,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         To the policy and actor net.
         
         """
-        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
-        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32)
-        normal_obs = normal_obs.to(self.device)
-        prv_obs = prv_obs.to(self.device)
+        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
         i = 0
         for k, v in self.observation_space_names_and_dim.items():
             if k not in self.prv_info_bucket:

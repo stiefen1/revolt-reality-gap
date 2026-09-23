@@ -28,7 +28,7 @@ env = gym.wrappers.FlattenObservation(env)
 
 # Load trained PPO model
 model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cpu'))
-
+print(type(model.actor.features_extractor))
 import numpy as np
 # Run episode using trained model
 obs, info = env.reset()

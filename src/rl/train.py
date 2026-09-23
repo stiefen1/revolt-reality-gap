@@ -181,8 +181,6 @@ if __name__ == "__main__":
             env,
             verbose=1,
             tensorboard_log=tensorboard_path,
-            
-            #TODO NOW THIS IS A STRING, B.C it is called from yaml, i need to fix this!
             policy_kwargs=policy_kwargs, 
             device=device,
             **alg_cfg.get("hyperparams", {})
