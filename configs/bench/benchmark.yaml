@@ -1,7 +1,7 @@
 
 
 env:
-  word_of_interest: "adaptive_big_grand_mama_even_bigger"
+  word_of_interest: ['models/coriolis_mass/SAC/2026_09_22_14_59_53_task8/coriolis_mass.zip']
   experiment_name: 'testing'
   odm: # Operational Domain Model
     seed: 42

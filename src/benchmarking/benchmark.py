@@ -61,12 +61,13 @@ experiment_name = cfg["experiment_name"]
 
 # path_to_weights_zip = []
 path_to_weights_zip = cfg['word_of_interest']
-def list_files_walk(start_path='.'):
-    for root, dirs, files in os.walk(start_path):
-        for file in files:
-            s = os.path.join(root, file)
-            if(s[-4:] == ".zip"):
-                path_to_weights_zip.append(s)
+
+# def list_files_walk(start_path='.'):
+#     for root, dirs, files in os.walk(start_path):
+#         for file in files:
+#             s = os.path.join(root, file)
+#             if(s[-4:] == ".zip"):
+#                 path_to_weights_zip.append(s)
 
 # Add all models to path to weights_zip
 # list_files_walk(parent_folder)
@@ -128,7 +129,7 @@ def benchmark_model(path_to_weights):
 d = defaultdict(dict)
 # print(word_of_interest)
 for p in path_to_weights_zip:
-    
+    print("path to zip ", p)
     #print("Going through ", counter, " out of ", len(path_to_weights_zip))
     # words = p.split('\\') #local
     words = p.split('/') #Cluster
@@ -145,11 +146,11 @@ for p in path_to_weights_zip:
 
 
 
-print(d)
+
 
 try:
     #geeky_file = open('benchmark/test2/'+ experiment_name + "_" + word_of_interest + '.pkl', 'wb') #cluster
-    geeky_file = open('benchmark/23_sept/'+ experiment_name  + '.pkl', 'wb') #local
+    geeky_file = open('benchmark/hydro_params/'+ experiment_name  + '.pkl', 'wb') #local
     pickle.dump(d, geeky_file)
     geeky_file.close()
 
