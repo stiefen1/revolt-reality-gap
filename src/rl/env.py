@@ -472,8 +472,18 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         se = self.speed_error()
         p = self.weighted_power_consumption()
         
+        ney = self.own_vessel.eta.neyaw[0:3]
+        uvr = self.own_vessel.states[6:9]
+        
+        estimated_eta = self.own_vessel.navigation.prev["eta"] #North, East, Down, roll, pitch, yaw
+        estimated_nu = self.own_vessel.navigation.prev["nu"] #u, v, r, roll_rate, pitch_rate, yaw_rate
+        
         return {
-            "AE" : {"d": d, "se":se, "p":p} # Absolute error, distance and speed
+            "AE" : {"d": d, "se":se, "p":p}, # Absolute error, distance and speed
+            "NEY" : ney,
+            "UVR" : uvr,
+            "Est_ETA" : estimated_eta,
+            "Est_NU": estimated_nu
         }
 
     def init_action_space(self) -> None:

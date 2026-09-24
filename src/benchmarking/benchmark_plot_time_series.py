@@ -4,8 +4,8 @@ import matplotlib.pyplot as plt
 import pickle
 import seaborn as sns
 
-parent_folder = "benchmark/23_sept/"
-path_pkl = ["benchmark/hydro_params/hydro_params_only_coriolis_mass.pkl"]
+parent_folder = "benchmark/23_sept/benchmark/everything"
+path_pkl = []
 # path_pkl = ["benchmark/23_sept/everything.pkl"]
 
 def list_files_walk(start_path='.'):
@@ -14,7 +14,7 @@ def list_files_walk(start_path='.'):
             s = os.path.join(root, file)
             if(s[-4:] == ".pkl"):
                 path_pkl.append(s)
-# list_files_walk(parent_folder)
+list_files_walk(parent_folder)
 
 
 d = {}
@@ -23,7 +23,6 @@ for p in path_pkl:
         t = pickle.load(file)
         d = d | t
 
-print(list(d.keys())[0])
 # d["rewards"] = d1         #dim = 1
 # d["rel_target"] = d2      #dim = 2
 # d["rel_yaw"] = d3         #dim = 2
@@ -50,7 +49,6 @@ ax3[1].set_title('y')
 
 
 for k, v in d.items():
-    print(k)
     reward_values = []
     distance_error_values = []
     speed_error_values = []
@@ -109,17 +107,17 @@ for k, v in d.items():
     # ax4.fill_between(line[0].get_xdata(), line[1].get_ydata(), line[2].get_ydata(), color='blue', alpha=.5)
     index += 1
     
-# index = 0
-# ax.legend(list(d.keys()))
+index = 0
+ax.legend(list(d.keys()))
 # ax2[0].legend(list(d.keys()))
 # ax3[0].legend(list(d.keys()))
-# for _ in list(d.keys()):
-#     leg = ax.get_legend()
-#     leg.legend_handles[index].set_color(colors[index])
-#     leg = ax2[0].get_legend()
-#     leg.legend_handles[index].set_color(colors[index])
-#     leg = ax3[0].get_legend()
-#     leg.legend_handles[index].set_color(colors[index])
-# #     index += 1
+for _ in list(d.keys()):
+    leg = ax.get_legend()
+    leg.legend_handles[index].set_color(mcolors[index])
+    # leg = ax2[0].get_legend()
+    # leg.legend_handles[index].set_color(mcolors[index])
+    # leg = ax3[0].get_legend()
+    # leg.legend_handles[index].set_color(mcolors[index])
+    index += 1
 # fig.savefig("figures/benchmarked_time_series/Reward over time for different models.svg")
 plt.show()
