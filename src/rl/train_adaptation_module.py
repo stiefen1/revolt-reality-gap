@@ -13,7 +13,16 @@ import numpy as np
 from pathlib import Path
 from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
-from src.rl.adaptation_module import Net
+from src.rl.adaptation_module import Nett
+
+
+
+
+history_length = 5
+state_and_action_dim = 7
+
+
+
 
 #path_to_weights = "C:\\Users\\Syver\\OneDrive - NTNU\\høst 26\\prosjektoppgave\\Repo\\revolt-reality-gap\\models\\SAC\\2026_08_24_10_54_21_task3\\demo_cluster.zip"
 path_to_weights = "models/hydro_params_and_time_consts/SAC/2026_09_22_15_20_53_task1/hydro_and_time_consts.zip"
@@ -40,16 +49,23 @@ feature_extractor = model.actor.features_extractor
 
 
 # NN Initialization
-adaptation_net = Net()
+adaptation_net = Nett(
+        mlp_net_size = [32, 32],
+        mlp_input_size = 7,
+        mlp_output_size = 7,
+        cnn_channel_size = [7, 7],
+        cnn_kernel_size = [2, 2],
+        cnn_stride_size = [1, 1],
+        cnn_inn_channel = 7, #Number of history
+        latent_space_dim = 10, #Output of this whole module
+        history_length = history_length # how many state and action sequences to use
+)
 criterion = nn.MSELoss()
 optimizer = optim.SGD(adaptation_net.parameters(), lr=0.001, momentum=0.9)
 optimizer.zero_grad()
 
-history_length = 5 #TODO, fix where this is placed.
-history = np.zeros((history_length, 3+4)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
-
-
-
+ 
+history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
 
 
 
@@ -60,12 +76,23 @@ for _ in range(1000):
     #Training Adaptation module
     obs_tensor = th.tensor([obs])
     y_true = feature_extractor.get_enc_prv_info(obs_tensor) #this is the true value the adaptation module needs to predict.
-    inputs = [] #This is the history, TODO
-    y_hat  = adaptation_net(inputs)
+
+    history = history.astype(np.float32())
+    
+    #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
+    stacked = np.stack([np.transpose(history, (1, 0))]).astype(np.float32)
+    t = th.from_numpy(stacked)
+    y_hat = adaptation_net.forward(t)
+
+
     loss = criterion(y_hat, y_true)
+
+    # print("pred ", y_hat.detach().numpy()[0])
+    # print("true ", y_true.detach().numpy())
+    # print("pred ", y_hat.detach().numpy()[0][0], ", true: ", y_true.detach().numpy()[0][0], " loss: ", loss)
+    print(history)
     loss.backward()
     optimizer.step()
-    
     action, states = model.predict(obs, deterministic=True)
     
     
@@ -76,6 +103,8 @@ for _ in range(1000):
     history[0, :] = np.array([*uvr, *action])
     env.render()
     if terminated or truncated:
+        print("RESET")
+        history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
         obs, info = env.reset()
 
 
@@ -88,26 +117,6 @@ for _ in range(1000):
 
 
 
+                    
 
 
-
-class Net(nn.Module):
-    def __init__(self):
-        super(Net, self).__init__()
-        self.fc1 = nn.Linear(32, 120) #in channel, out channels
-        self.fc2 = nn.Linear(120, 84)
-        self.fc3 = nn.Linear(84, 10)
-        self.conv1 = nn.Conv2d(3, 6, 5)
-        self.pool = nn.MaxPool2d(2, 2)
-        self.conv2 = nn.Conv2d(6, 16, 5)
-
-
-    def forward(self, x):
-        x = F.relu(self.fc1(x))                                #Linear enc. first
-        x = F.relu(self.fc2(x))
-        x = self.fc3(x)
-        x = self.pool(F.relu(self.conv1(x)))
-        x = self.pool(F.relu(self.conv1(x)))
-        x = x.view(-1, 16 * 5 * 5)
-
-        return x
