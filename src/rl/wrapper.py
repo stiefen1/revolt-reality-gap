@@ -3,6 +3,8 @@ from python_vehicle_simulator.utils.math_fn import ssa
 import numpy as np, numpy.typing as npt
 from typing import List
 
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3
+
 class RLWrapper:
     """
     Shared protocol for retrieving observation and mapping actions to commands for TrajTrackingEnv and RLTrajTrackingController.
@@ -27,8 +29,9 @@ class RLWrapper:
     def get_azimuth_angles(self, states: npt.NDArray, n_active_thrusters: int, **kwargs) -> npt.NDArray:
         return states[12:12+n_active_thrusters]
 
+   # Think there was a bug here, fixed by changing the indexing to 15:15+n_active_thrusters instead of 12:12+n_active_thrusters. The azimuth angles are at indices 12, 13, 14, and the thruster speeds are at indices 15, 16, 17. So we should be getting the thruster speeds from indices 15 to 15+n_active_thrusters.
     def get_thruster_speeds(self, states: npt.NDArray, n_active_thrusters: int, **kwargs) -> npt.NDArray:
-        return states[12+n_active_thrusters:12+2*n_active_thrusters]
+        return states[15:15 + n_active_thrusters]
 
     def get_rel_current_uv(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
         u_current_0, v_current_0 = current.uv0(states[5])
@@ -57,3 +60,6 @@ class RLWrapper:
         command[0:n_active_thrusters] = action[0:n_active_thrusters] * (alpha_max - alpha_min) / 2 + (alpha_min + alpha_max) / 2
         command[3:3+n_active_thrusters] = action[n_active_thrusters:2*n_active_thrusters] * (thruster_speed_max - thruster_speed_min) / 2 + (thruster_speed_min + thruster_speed_max) / 2
         return command
+
+
+ 

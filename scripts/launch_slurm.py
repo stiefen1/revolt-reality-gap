@@ -5,8 +5,8 @@ hardcoded here. Use a different config file for training vs. tuning vs. testing.
 
 Usage
 -----
-    python scripts/launch_slurm.py --config configs/train.yaml --dry-run
-    python scripts/launch_slurm.py --config configs/train.yaml --submit
+    python scripts/launch_slurm.py --config configs/train_cluster.yaml --dry-run
+    python scripts/launch_slurm.py --config configs/train_cluster.yaml --submit
     python scripts/launch_slurm.py --config configs/tune.yaml  --submit
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 # Allow running from the project root without installing the package.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.rl.configs import TrainCfg
+from src.utils.configs import load_config
 
 
 # ---------------------------------------------------------------------------
@@ -31,6 +31,42 @@ def compute_combinations(params: dict) -> list[dict]:
     keys = list(params.keys())
     values = [v if isinstance(v, list) else [v] for v in params.values()]
     return [dict(zip(keys, combo)) for combo in cartesian(*values)]
+
+
+def build_combinations(cfg: dict) -> list[dict]:
+    """Build a full grid or a baseline plus one-parameter-at-a-time trials."""
+    array = cfg["hpc"].get("array", {})
+    if not array.get("enabled"):
+        return []
+    params = array.get("params", {})
+    for key, values in params.items():
+        if isinstance(values, list) and not values:
+            raise ValueError(f"Empty sweep values for {key}")
+    mode = array.get("mode", "cartesian")
+    if mode == "cartesian":
+        trials = compute_combinations(params)
+    elif mode == "one_at_a_time":
+        trials = [{}]
+        for key, values in params.items():
+            baseline = cfg
+            for part in key.split("."):
+                baseline = baseline[part]
+            for value in values if isinstance(values, list) else [values]:
+                trial = {key: value}
+                if value != baseline and trial not in trials:
+                    trials.append(trial)
+    else:
+        raise ValueError(f"Unknown array mode: {mode}")
+    seeds = array.get("seeds")
+    if seeds is not None:
+        if not seeds or not all(type(seed) is int for seed in seeds):
+            raise ValueError("array.seeds must be a nonempty list of integers")
+        paths = array.get("seed_paths", ["seed.global"])
+        if set(paths) & set(params):
+            raise ValueError("Seed paths must not also occur in array.params")
+        trials = [trial | dict.fromkeys(paths, seed)
+                  for trial in (trials or [{}]) for seed in seeds]
+    return trials
 
 
 def _resolve_refs(text: str, cfg: dict) -> str:
@@ -64,8 +100,7 @@ def build_slurm_script(cfg: dict) -> str:
     output_dir = slurm_cfg.get("output_dir", "slurm_files/").rstrip("/")
     job_name = slurm_cfg.get("job_name", "job")
     is_array = array_cfg.get("enabled", False)
-    array_params = array_cfg.get("params", {})
-    combos = compute_combinations(array_params) if is_array else []
+    combos = build_combinations(cfg)
     array_size = len(combos) if combos else array_cfg.get("size", 1)
     log_suffix = "%A_%a" if is_array else "%j"
 
@@ -73,7 +108,11 @@ def build_slurm_script(cfg: dict) -> str:
 
     # ---- SBATCH directives ------------------------------------------------
     if is_array:
-        lines.append(f"#SBATCH --array=0-{array_size - 1}")
+        limit = array_cfg.get("max_parallel")
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise ValueError("array.max_parallel must be a positive integer")
+        suffix = f"%{limit}" if limit is not None else ""
+        lines.append(f"#SBATCH --array=0-{array_size - 1}{suffix}")
 
     lines += [
         f"#SBATCH --job-name={job_name}",
@@ -143,8 +182,8 @@ def main() -> None:
     parser.add_argument(
         "-c", "--config",
         type=Path,
-        default=Path("configs/train.yaml"),
-        help="Path to the training config (default: configs/train.yaml).",
+        default=Path("configs/train_cluster.yaml"),
+        help="Path to the training config (default: configs/train_cluster.yaml).",
     )
     parser.add_argument(
         "--output",
@@ -165,7 +204,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    cfg = TrainCfg.from_yaml(args.config).as_dict()
+    cfg = load_config(args.config)
     script = build_slurm_script(cfg)
 
     if args.dry_run:
@@ -183,9 +222,8 @@ def main() -> None:
     print(f"Script written to: {output_path}")
 
     # Write combinations file alongside the script (needed at job runtime)
-    array_cfg = cfg["hpc"].get("array", {})
-    if array_cfg.get("enabled") and array_cfg.get("params"):
-        combos = compute_combinations(array_cfg["params"])
+    combos = build_combinations(cfg)
+    if combos:
         combos_path = output_dir / "combinations.json"
         combos_path.write_text(json.dumps(combos, indent=2))
         print(f"Combinations ({len(combos)} total) written to: {combos_path}")

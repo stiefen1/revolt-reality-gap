@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from pathlib import Path
+import re
 from typing import Any
 
 import yaml
@@ -81,3 +82,19 @@ def apply_overrides(cfg: dict[str, Any], overrides: list[str]) -> dict[str, Any]
             node = node[k]
         node[keys[-1]] = value
     return cfg
+
+
+def load_model_config(model_path: Path) -> dict:
+    """Read new run configs, old model sidecars, or old checkpoint configs."""
+    model_path = Path(model_path)
+    candidates = [model_path.parent / "train_config.yaml", model_path.with_suffix(".yaml")]
+    if model_path.parent.name.startswith("round_"):
+        candidates.append(model_path.parent.parent / "train_config.yaml")
+    # Legacy CheckpointCallback: demo_10000_steps.zip alongside demo.yaml.
+    match = re.fullmatch(r"(.+)_\d+_steps", model_path.stem)
+    if match:
+        candidates.append(model_path.parent / f"{match[1]}.yaml")
+    for path in candidates:
+        if path.is_file():
+            return load_yaml(path)
+    raise FileNotFoundError(f"No training configuration found for {model_path}; tried {candidates}")

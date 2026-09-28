@@ -1,34 +1,55 @@
-"""
-Load trained weights for SAC and test
+"""Load a PPO/SAC model and evaluate it on fixed-seed episodes.
+
+Uses the same environment and episode seeds as src.rl.rarl.test_rarl, so plain
+and RARL policies are tested on identical episodes.
 """
 
-import gymnasium as gym, os
-from stable_baselines3.sac import SAC
+import argparse
+from datetime import datetime
 from pathlib import Path
-from src.rl.env import TrajTrackingEnv
-from src.rl.configs import EnvCfg
 
-# path_to_weights = "Z:/dev/revolt-reality-gap/models/SAC/2026_08_04_16_03_33_task0/demo.zip"
-path_to_weights = "models/SAC/2026_08_25_11_57_29/demo_local.zip"
-path_to_cfg = path_to_weights.replace("zip", "yaml")
-# path_to_weights = "checkpoints/SAC/2026_08_03_16_07_28/demo_40000_steps.zip"
-# path_to_cfg = "checkpoints/SAC/2026_08_03_16_07_28/demo.yaml"
+import gymnasium as gym
+from stable_baselines3 import PPO, SAC
 
-env = TrajTrackingEnv(
-    EnvCfg.from_yaml(path_to_cfg).as_dict(),
-    render_mode="human",
-)
-env = gym.wrappers.FlattenObservation(env)
+from src.rl.evaluation import evaluate
+from src.rl.rarl.dynamics import TrajTrackingDynamics
+from src.rl.rarl.rarl_env import ProtagonistEnv
+from src.utils.configs import load_config, load_model_config
 
-# Load trained PPO model
-model = SAC.load(os.path.join(Path.cwd(), path_to_weights))
 
-# Run episode using trained model
-obs, info = env.reset()
-for _ in range(1000):
-    action, states = model.predict(obs, deterministic=True)
-    obs, reward, terminated, truncated, info = env.step(action)
-    env.render() 
-    if terminated or truncated:
-        obs, info = env.reset()
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-c", "--config", required=True)
+    args = parser.parse_args()
+    cfg = load_config(Path(args.config))
+    algorithms = {"PPO": PPO, "SAC": SAC}
+    device = cfg.get("device", "cpu")
 
+    # Load the policy and, optionally, a trained RARL adversary to test against.
+    model_path = Path(cfg["model_path"])
+    saved_cfg = load_model_config(model_path)
+    algorithm = saved_cfg["rl"]["alg"]["name"]
+    model = algorithms[algorithm].load(model_path, device=device)
+    adversary = None
+    if cfg.get("adversary_model_path"):
+        saved_adversary = load_model_config(Path(cfg["adversary_model_path"]))
+        algorithm = saved_adversary["rl"]["adversary"]["alg"]["name"]
+        adversary = algorithms[algorithm].load(cfg["adversary_model_path"], device=device)
+
+    # Test conditions come from the test YAML. Without an adversary the
+    # external force is zero, so this matches TrajTrackingEnv exactly.
+    evaluation = cfg["evaluation"]
+    render = evaluation.get("render", False)
+    dynamics = TrajTrackingDynamics(
+        cfg["env"], force_limits=cfg.get("force_limits", [0.0, 0.0, 0.0]),
+        render_mode="human" if render else None,
+    )
+    env = gym.wrappers.FlattenObservation(ProtagonistEnv(dynamics, adversary))
+
+    # Save results next to the tested model so each CSV is traceable.
+    label = f"_{evaluation['label']}" if evaluation.get("label") else ""
+    rewards_path = model_path.parent / f"test{label}_{datetime.now():%Y_%m_%d_%H_%M_%S_%f}.csv"
+    evaluate(
+        model, env, rewards_path, evaluation["n_episodes"],
+        seed_offset=evaluation.get("seed_offset", 1_000_000), render=render,
+    )

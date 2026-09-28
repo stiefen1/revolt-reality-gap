@@ -1,0 +1,112 @@
+"""Load a YAML config, train the two RARL players, and save their models."""
+
+import argparse
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+
+import gymnasium as gym
+import torch
+from stable_baselines3.rarl import RARL
+
+from src.rl.configs import TrainCfg
+from src.rl.rarl.dynamics import TrajTrackingDynamics
+from src.rl.rarl.rarl_env import AdversaryEnv, ProtagonistEnv
+from src.utils.configs import apply_overrides
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-c", "--config", required=True)
+    parser.add_argument("--combinations", help="SLURM array combinations.json")
+    args = parser.parse_args()
+    cfg = TrainCfg.from_yaml(args.config)
+
+    task_id = os.environ.get("SLURM_ARRAY_TASK_ID")
+    combo = {}
+    if task_id is not None and args.combinations:
+        with open(args.combinations) as f:
+            combo = json.load(f)[int(task_id)]
+        cfg = TrainCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
+
+    rl = cfg.rl
+    rarl = rl["rarl"]
+    device = cfg.as_dict().get("device", "cpu")
+    if device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but unavailable")
+
+    # Create one folder for this run's models and one for round checkpoints.
+    root = Path(__file__).resolve().parents[3]
+    run_name = f"RARL_{rl['protagonist']['alg']['name']}_{datetime.now():%Y_%m_%d_%H_%M_%S_%f}"
+    if task_id is not None:
+        run_name += f"_task{task_id}"
+    run_name += f"_seed{cfg.as_dict().get('seed', {}).get('global')}"
+    model_dir = root / cfg.io["final_model_dir"] / run_name
+    checkpoint_dir = root / cfg.io["checkpoints"]["dir"] / run_name
+    model_dir.mkdir(parents=True)
+    checkpoint_dir.mkdir(parents=True)
+    cfg.save_to(model_dir / "train_config.yaml")
+    cfg.save_to(checkpoint_dir / "train_config.yaml")
+
+    # Record which SLURM job and overrides produced this run.
+    run_info = {
+        "slurm_array_job_id": os.environ.get("SLURM_ARRAY_JOB_ID"),
+        "slurm_array_task_id": task_id,
+        "seed": cfg.as_dict().get("seed", {}).get("global"),
+        "force_limits": rarl["force_limits"],
+        "overrides": combo,
+    }
+    for run_dir in (model_dir, checkpoint_dir):
+        (run_dir / "run_info.json").write_text(json.dumps(run_info, indent=2))
+
+    # Each player needs its own simulation and learner settings.
+    # seed.global seeds the protagonist and seed.global + 1 the adversary,
+    # unless a player's hyperparams set a seed explicitly.
+    seed = cfg.as_dict().get("seed", {}).get("global")
+    envs, kwargs = {}, {}
+    for offset, (role, env_class) in enumerate((("protagonist", ProtagonistEnv), ("adversary", AdversaryEnv))):
+        dynamics = TrajTrackingDynamics(cfg.env, force_limits=rarl["force_limits"])
+        envs[role] = gym.wrappers.FlattenObservation(env_class(dynamics))
+        player = rl[role]
+        kwargs[role] = dict(
+            policy=player["policy"]["type"],
+            policy_kwargs=player["policy"].get("kwargs", {}),
+            device=device,
+            verbose=1,
+            tensorboard_log=(str(root / cfg.io["logging"]["dir"] / run_name)
+                             if cfg.io["logging"].get("enabled", True) else None),
+            **{"seed": None if seed is None else seed + offset,
+               **player["alg"].get("hyperparams", {})},
+        )
+
+    try:
+        model = RARL(
+            protagonist_algorithm=rl["protagonist"]["alg"]["name"],
+            adversary_algorithm=rl["adversary"]["alg"]["name"],
+            protagonist_env=envs["protagonist"],
+            adversary_env=envs["adversary"],
+            protagonist_kwargs=kwargs["protagonist"],
+            adversary_kwargs=kwargs["adversary"],
+        )
+        model.protagonist.get_env().seed(seed)
+        model.adversary.get_env().seed(None if seed is None else seed + 1)
+
+        # RARL.learn trains the protagonist, then the adversary, for one round.
+        for round_number in range(1, int(rarl["rounds"]) + 1):
+            print(f"RARL round {round_number}/{rarl['rounds']}")
+            model.learn(
+                protagonist_timesteps=int(float(rarl["protagonist_timesteps"])),
+                adversary_timesteps=int(float(rarl["adversary_timesteps"])),
+            )
+            round_dir = checkpoint_dir / f"round_{round_number:03d}"
+            round_dir.mkdir()
+            model.protagonist.save(round_dir / "protagonist")
+            model.adversary.save(round_dir / "adversary")
+
+        model.protagonist.save(model_dir / "protagonist")
+        model.adversary.save(model_dir / "adversary")
+        print(f"Models saved to: {model_dir}")
+    finally:
+        for env in envs.values():
+            env.close()

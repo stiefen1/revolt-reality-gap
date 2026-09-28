@@ -1,67 +1,67 @@
-# Draft training overlay config.
-#
-# Intended usage:
-# 1) Load configs/base.yaml first (shared settings).
-# 2) Merge this file on top for training-specific behavior.
-#
-# Example merge order in your loader:
-#   base.yaml -> train.yaml
+# Plain PPO baseline over ten seeds; no hyperparameter sweep.
+# Hyperparameters match configs/train_ppo_local.yaml.
+# Budget and rollout size match configs/rarl/train_cluster.yaml so plain PPO
+# and the RARL protagonist train on the same number of environment steps.
 
 config:
   base: configs/base.yaml
 
 project:
   mode: train
-  experiment_name: demo_cluster
+  experiment_name: ppo_screen_01
 
 device: cuda            # cuda | cpu
 
 io:
   final_model_dir: models/
-  
+
   checkpoints:
-    save_freq: 10_000
+    save_freq: 20_480     # Env steps; matches one RARL round of protagonist training.
     dir: checkpoints/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/demo
+    dir: tb_logs/ppo_screen_01
     interval: 1
 
 rl:
   alg:
-    name: SAC                  # SAC | PPO
+    name: PPO                  # SAC | PPO
+    # Same values as configs/train_ppo_local.yaml; anything not listed uses the
+    # Stable-Baselines3 default (gae_lambda 0.95, clip_range 0.2, ent_coef 0.0).
     hyperparams:
       learning_rate: 0.0003
       batch_size: 256
-      tau: 0.005
       gamma: 0.99
-      gradient_steps: 1
-      
-  n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 1e5      # 3e6
+      n_steps: 2048
+      n_epochs: 10
+
+  # One worker, like each RARL player, so rollouts are n_steps transitions in both.
+  n_envs: 1
+  # = RARL rounds (10) x protagonist_timesteps (20480); 100 rollouts of 2048.
+  total_timesteps: 204_800
   resume_from: null
-  policy: 
+  policy:
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
     kwargs:
       net_arch:
-        pi: [64, 32]
-        qf: [256, 256]
+        pi: [64, 64]
+        vf: [64, 64]
 
 hpc:
   partition: GPUQ           # GPUQ | CPUQ
-  time: "12:00:00" 
+  time: "12:00:00"
   ntasks: 1
   nodes: 1
-  cpus_per_task: 10
+  cpus_per_task: 2
   gpus: 1
   mem: 32G
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/
-    job_name: demo_array
+    output_dir: slurm_files/ppo_screen_01/ # Use a new directory for each submission batch.
+    job_name: ppo_screen_01
 
   environment:
     modules:
@@ -70,8 +70,11 @@ hpc:
 
   array:
     enabled: true
-    params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.004, 0.008, 0.016, 0.032, 0.064, 0.128, 0.256]      
+    max_parallel: 3         # Per array; submitting PPO and RARL allows up to six jobs.
+    # seed.global seeds the environments, network init and PPO's sampling.
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    seed_paths: [seed.global]
+    params: {}              # No sweep: one job per seed.
 
   launcher:
     kind: python
@@ -168,5 +171,4 @@ env: # Configuration of training environment
         ornstein_uhlenbeck:
           attraction: 0.01
           amplitude: 0.1
-
 

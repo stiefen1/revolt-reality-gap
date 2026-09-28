@@ -1,4 +1,4 @@
-# Draft training overlay config.
+# Local RARL training with SAC for both players.
 #
 # Intended usage:
 # 1) Load configs/base.yaml first (shared settings).
@@ -8,45 +8,73 @@
 #   base.yaml -> train.yaml
 
 config:
-  base: configs/base.yaml
+  base: ../base.yaml
 
 project:
   mode: train
-  experiment_name: demo_local
+  experiment_name: rarl_sac_local
 
 device: cpu            # cuda | cpu
 
+hpc:
+  launcher:
+    kind: python
+    command: python -m src.rl.rarl.train_rarl -c configs/rarl/train_sac_local.yaml
+
 io:
   final_model_dir: models/
-  
   checkpoints:
-    save_freq: 10_000
-    dir: checkpoints/
+    dir: checkpoints/    # Save both players after every completed round.
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/demo
-    interval: 1
+    dir: tb_logs
 
 rl:
-  alg:
-    name: SAC                  # SAC | PPO
-    hyperparams:
-      learning_rate: 0.0003
-      batch_size: 256
-      tau: 0.005
-      gamma: 0.99
-      gradient_steps: 1
-      
-  total_timesteps: 1e5      # 3e6
-  resume_from: null
-  policy: 
-    type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
-    kwargs:
-      net_arch:
-        pi: [64, 32]
-        qf: [256, 256]
+  protagonist:
+    alg:
+      name: SAC                  # SAC | PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        tau: 0.005
+        gamma: 0.99
+        gradient_steps: 1
+    policy:
+      type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 32]
+          qf: [256, 256]      # qf for SAC, vf for PPO
+
+  adversary:
+    alg:
+      name: SAC                  # SAC | PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        tau: 0.005
+        gamma: 0.99
+        gradient_steps: 1
+    policy:
+      type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 32]
+          qf: [256, 256]      # qf for SAC, vf for PPO
+
+  rarl:
+    # One round = protagonist training, then adversary training.
+    # The first protagonist phase uses zero adversarial force.
+    # Each *_timesteps is total_timesteps for that player's phase EACH round.
+    # Count environment transitions, not physics substeps.
+    # Total requested per player = rounds * that player's phase timesteps.
+    rounds: 5
+    protagonist_timesteps: 2048
+    adversary_timesteps: 1024
+    # Body-frame [surge N, sway N, yaw Nm]; example limits, not tuned.
+    force_limits: [1.0, 1.0, 1.0]
 
 
 env: # Configuration of training environment
@@ -140,5 +168,3 @@ env: # Configuration of training environment
         ornstein_uhlenbeck:
           attraction: 0.01
           amplitude: 0.1
-
-

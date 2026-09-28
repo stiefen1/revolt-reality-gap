@@ -1,0 +1,461 @@
+import gymnasium as gym, numpy as np, numpy.typing as npt
+from typing import Dict, Optional, Tuple, List, Literal
+from python_vehicle_simulator.lib.weather import Wind, Current
+from python_vehicle_simulator.utils.math_fn import Rzyx
+from python_vehicle_simulator.lib.thruster import ROTATION_MATRIX
+from python_vehicle_simulator.lib.path import PWLPath
+
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters
+
+from src.utils.normalize import normalize
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from src.vessel.navigation import NavigationRevolt
+from src.rl.configs import EnvCfg
+from src.rl.wrapper import RLWrapper
+
+DEFAULT_CENTER_NE = (0, 0)
+
+class TrajTrackingDynamics(RLWrapper):
+    dt: float                       # Provided in .yaml                       
+    n_wpts: int                     # Provided in .yaml
+    action_repeat: int              # Provided in .yaml
+    wpts_space_multiplicator: int   # Provided in .yaml    
+    max_steps: int                  # Provided in .yaml 
+    simple_path: bool               # Provided in .yaml     
+    reward_params: Dict             # Provided in .yaml     
+    metadata = {"render_modes": ["human"], "render_fps": 30}
+    actuators_params = RevoltThrusterParameters()
+
+    def __init__(
+            self,
+            cfg: Dict,
+            force_limits: Tuple[float, float, float],
+            render_mode:Optional[Literal['human']] = None,
+            map_bounds: float = 25,
+            initial_angle_range: Tuple[float, float] = (-180, 180),
+            fault_params: Tuple = (1.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+    ) -> None:
+        """
+        Gymnasium navigation environment for vessel control.
+        
+        own_vessel:     Vessel to be controlled
+        target_vessels: List of other vessels in environment
+        obstacles:      List of obstacles to avoid
+        wind:           Wind disturbance model
+        current:        Current disturbance model
+        render_mode:    Visualization mode ('human' or None)
+        map_bounds:     Map boundary limits for rendering (±map_bounds for both x and y)
+        """
+        self.cfg = EnvCfg(cfg=cfg)
+        self.map_bounds = map_bounds
+        self.initial_angle_range = initial_angle_range
+        self.fault_params = np.array(fault_params)
+        self.path_params = self.cfg["odm"]["guidance"]
+        self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
+
+        # Weather ranges
+        self.current_speed_range = self.cfg["odm"]["current"]["speed"]
+        self.current_angle_range = self.cfg["odm"]["current"]["angle"]
+
+        # Target speed range
+        self.V_range = tuple(self.cfg["odm"]["vessel"]["target_speed"].values())
+
+        self._step = 0 # Current step (for plot purpose)
+        self.render_mode = render_mode
+
+        self.setup_env() # overrides default arguments with those provided in cfg
+        self.init_action_space()
+        self.init_observation_space() # override arguments provided in cfg (.json has priority over .yaml) 
+        
+        # Force limits for adversary actions (e.g external_force))
+        self.force_limits = np.asarray(force_limits, dtype=float)
+
+        # Rendering 
+        self.fig = None
+        self.ax = None
+        self.vessel_plot = None
+
+    def reset(self, seed: int | None = None, options: Dict | None = None) -> Tuple[Dict, Dict]:
+        """
+        Start a new episode.
+
+        seed:       Random seed for reproducible episodes
+        options:    Additional configuration (unused)
+
+        Returns:
+            Tuple: (observation, info) for the initial state
+        """
+        self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
+
+        # Sample scenario
+        self.cfg.reset(seed=seed)
+        scenario = self.cfg(n=1)[0]
+        odm = scenario["odm"]
+        current_cfg = odm["current"]
+        wind_cfg = odm["wind"]
+
+        # Reset own vessel
+        self.own_vessel = ReVolt3(self.dt)
+        
+        # Reset external force from adversary
+        self.external_force = None
+
+        # self.map_bounds
+        x_init_min = np.array([-1+DEFAULT_CENTER_NE[0], -1+DEFAULT_CENTER_NE[1], 0, 0, 0, -np.pi, 
+                               -self.V_range[1], -self.V_range[1]/10, 0, 0, 0, -0.1,
+                               *self.actuators_params.alpha_min,
+                               *self.actuators_params.speed_min])
+        x_init_max = np.array([1+DEFAULT_CENTER_NE[0], 1+DEFAULT_CENTER_NE[1], 0, 0, 0, np.pi, 
+                               self.V_range[1], self.V_range[1]/10, 0, 0, 0, 0.1,
+                               *self.actuators_params.alpha_max,
+                               *self.actuators_params.speed_max])
+        
+        self.own_vessel.reset(random=True, seed=seed, x_min=x_init_min, x_max=x_init_max)
+        self.prev_states = self.own_vessel.states.copy()
+
+        R_se = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
+        self.own_vessel.navigation=NavigationRevolt(
+                                        self.own_vessel.states,
+                                        dt=self.dt,
+                                        seed=seed,
+                                        R_se=R_se,
+                                        dp_mode=self.dp_mode
+                                    )
+
+        
+        self.sample_new_path(smooth_radius=odm["guidance"]["smooth_radius"], seed=seed)
+        self.init_target_speeds(odm["vessel"]["target_speed"]["value"])
+        self.update_target_speed()
+
+        # Sample wind current values
+        self.wind = Wind(
+            wind_cfg["angle"]["value"],
+            wind_cfg["speed"]["value"],
+            attraction_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
+            amplitude_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            attraction_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
+            amplitude_norm=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            dt=self.dt,
+            seed=seed
+        )
+
+        self.current = Current(
+            current_cfg["angle"]["value"],
+            current_cfg["speed"]["value"],
+            attraction_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
+            amplitude_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            attraction_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
+            amplitude_norm=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            dt=self.dt,
+            seed=seed
+        )
+
+        observation = self._get_obs()
+        info = self._get_info()
+
+        # Reset figure
+        self.fig = None
+        self.ax = None
+        self.vessel_plot = None
+
+        # Reset step (for plot purpose)
+        self._step = 0
+
+        return observation, info
+
+    def step(self, protagonist_action: npt.NDArray, adversary_action: npt.NDArray) -> Tuple[Dict, float, bool, bool, Dict]:
+        """
+        Execute one timestep within the environment.
+
+        action:     Action to take (normalized to [-1,1])    (6,)
+
+        Returns:
+            Tuple: (observation, reward, terminated, truncated, info)
+        """
+        self._step += 1
+        
+        self.external_force = (
+            np.asarray(adversary_action) * self.force_limits
+        )
+
+        # Step vessels
+        for _ in range(self.action_repeat):
+            self.own_vessel.step(self.current, self.wind, [], [], control_commands=self.map_action_to_command(protagonist_action, n_active_thrusters=self.n_active_thrusters), theta=self.fault_params, external_force=self.external_force)
+            self.wind.step()
+            self.current.step()
+        
+        # Reward result of action
+        reward = self.reward()
+
+        # Get observation
+        observation = self._get_obs()
+
+        # might be useful for collision avoidance but unused here
+        terminated = False
+
+        # Whether episode end was reached or not
+        truncated = self._step >= self.max_steps
+        
+        info = self._get_info()
+        self.update_target_speed()
+
+        self.prev_states = self.own_vessel.states.copy()
+
+        return observation, reward, terminated, truncated, info
+
+    #############################################
+    ##### GET OBSERVATIONS FROM ENVIRONMENT #####
+    ##### (methods defined in ObservationsMixin) #
+    #############################################
+
+    def sample_new_path(self, smooth_radius: float, max_iter: int = 100, seed: Optional[int] = None) -> None:
+        # Sample a new path
+        valid = False
+        for k in range(max_iter):
+            self.straight_path: PWLPath = PWLPath.sample(
+                **self.path_params,
+                initial_angle=float(self.np_random.uniform(*self.initial_angle_range)),
+                seed=seed+10_000*k if seed is not None else 10_000*k
+            ) # type: ignore
+            self.path = self.straight_path.smooth(smooth_radius)
+            if not(self.simple_path) or self.path.is_simple():
+                valid = True
+                break
+
+        assert valid, f"No valid path found."
+
+    def update_target_speed(self) -> None:
+        target_wpts = self.get_target_wpts()
+        self.V_des = []
+        for target_wpt in target_wpts:
+            next_idx = self.straight_path.get_next_waypoint_index(self.straight_path.progression(target_wpt[0], target_wpt[1]))
+            self.V_des.append(self.V_des_along_path[next_idx - 1])
+
+    def init_target_speeds(self, desired_speed: float) -> None:
+        """
+        Init all target speeds along the path beforehand, to input target speed at next local waypoint into observation space
+        """
+        n_global_wpts = self.straight_path.waypoints.shape[0]
+        self.V_des_along_path = np.clip(
+            self.np_random.normal(
+                desired_speed, 
+                (self.V_range[1]-self.V_range[0])/6, # standard deviation = range / 6
+                size=n_global_wpts - 1 # N wpts lead to N-1 segments
+            ),
+            self.V_range[0],
+            self.V_range[1]
+        )
+        self.V_des = [self.V_des_along_path[0]]
+
+    def reward(self) -> float:
+        """
+        Compute reward based on distance to target, power consumption and fault diagnosis performance (to be implemented)
+        
+        Returns:
+            float: Reward value (higher is better)
+        """
+        d = self.dist_to_target()
+        se = self.speed_error()
+        p = self.weighted_power_consumption()
+
+        return self.reward_params["mu_path"] * np.exp(-d*self.reward_params["lambda_path"]) * (
+                1 + self.reward_params["mu_speed"] * np.exp(-se*self.reward_params["lambda_speed"]) * (
+                1 + self.reward_params["mu_power"] * np.exp(-p*self.reward_params["lambda_power"])
+                )
+            )
+    
+    def speed_error(self) -> float:
+        return np.abs(np.linalg.norm(self.own_vessel.states[6:8]).astype(float) - self.V_des[0])
+
+    def dist_to_target(self) -> float:
+        """
+        Calculate Euclidean distance to target path.
+        
+        Returns:
+            float: Distance to path in meters
+        """
+        ne = np.array(self.own_vessel.eta.neyaw[0:2])
+        closest_ne = self.path.closest_point(ne[0], ne[1]) # type: ignore
+        target = np.array([closest_ne[1], closest_ne[0]])
+        return np.linalg.norm(ne-target) # type: ignore
+    
+    def weighted_power_consumption(self, w: Optional[npt.NDArray] = None) -> float:
+        if w is None:
+            w = np.diag(np.concatenate([
+                50 / (self.actuators_params.alpha_max - self.actuators_params.alpha_min)**2, # 10 / ...
+                1 / (self.actuators_params.speed_max - self.actuators_params.speed_min)**2,
+            ])) / 100.0
+
+        dx = np.concatenate([self.own_vessel.states[12:15] - self.prev_states[12:15], self.own_vessel.states[15:18]])
+        return float((dx @ w @ dx))
+    
+    def get_target_wpts(self) -> List[Tuple[float, float, float]]:
+        # v_average = np.mean(self.V_range).astype(float)
+        return self.path.get_target_wpts_from( # type: ignore
+            self.own_vessel.states[0],
+            self.own_vessel.states[1],
+            self.action_repeat*self.dt*self.wpts_space_multiplicator*self.V_des[0],
+            self.n_wpts
+        )
+
+    def _get_obs(self) -> Dict:
+        """
+        Convert internal state to normalized observation format.
+        
+        Returns:
+            Dict: Normalized observations 
+        """
+        states = self.own_vessel.navigation.prev["states"] # type: ignore
+        current: Current = self.own_vessel.navigation.prev["current"] or self.current
+        self.targets = self.get_target_wpts()
+
+        out = {}
+        for obs_name in self.cfg.observation_space.keys():
+            obs_range = getattr(self, obs_name + "_range")
+            out = out | {
+                obs_name: normalize(
+                    getattr(self, "get_" + obs_name)(states=states, current=current, V_des=self.V_des, targets=self.targets, n_active_thrusters=self.n_active_thrusters),
+                    obs_range["min"],
+                    obs_range["max"]
+                ).astype(np.float32)
+            }
+        return out
+
+    def init_observation_space(self) -> None:
+        """
+        Initialize observation space with normalized ranges.
+        
+        Sets up Dict observation space with bounds [-1,1] for all components
+        and defines mapping ranges for normalization.
+        """
+        out: dict[str, gym.spaces.Box]= {}
+        for key, val in self.cfg.observation_space.items():
+            out = out | {
+                key: gym.spaces.Box(-1.0, 1.0, shape=val["min"].shape, dtype=np.float32) # Observation space is normalized to enhance learning stability
+                }
+        self.observation_space = gym.spaces.Dict(spaces=out) # type: ignore
+        self.load_ranges_from_cfg()
+
+    def load_ranges_from_cfg(self) -> None:
+        for key, val in self.cfg.observation_space.items():
+            setattr(self, key + "_range", val)
+
+    def setup_env(self) -> None:
+        for key, val in self.cfg.as_dict().items():
+            setattr(self, key, val)
+
+    def _get_info(self) -> Dict:
+        """
+        Compute auxiliary information for debugging.
+
+        Returns:
+            Dict: Empty info dictionary (can be extended)
+        """
+        return {
+
+        }
+
+    def init_action_space(self) -> None:
+        """
+        Initialize action space with normalized range [-1,1].
+        
+        Sets up Box action space matching vessel's control input dimensions.
+        """
+        # Observation space is normalized to enhance learning stability
+        self.action_space = gym.spaces.Box(
+            -np.ones(shape=(2 * self.n_active_thrusters,)), # 2 action per azimuth thrusters
+            +np.ones(shape=(2 * self.n_active_thrusters,))
+        ) # action space is -1, +1
+
+    @property
+    def n_active_thrusters(self) -> int:
+        return 3 if self.dp_mode else 2
+        
+    def close(self) -> None:
+        if self.fig is not None:
+            plt.close(self.fig)
+        self.fig = None
+        self.ax = None
+        self.vessel_plot = None
+
+    def render(self, mode: Optional[Literal['human']] = None) -> None:
+        """
+        Render the environment for visualization.
+        
+        mode:       Render mode ('human' for matplotlib visualization)
+        
+        Creates and updates a 2D plot showing vessel position and target.
+        """
+        mode = mode or self.render_mode
+        if mode not in ("human",):
+            return
+
+        if self.fig is None or self.ax is None:
+            self.fig = plt.figure()
+            self.ax = self.fig.add_subplot(111)
+            self.vessel_plot, = self.ax.plot([], [], label='Vessel')
+            self.actuators_plot: List[Line2D] = [self.ax.plot([], [], label=f'Th{i}')[0] for i in range(self.n_active_thrusters)]
+            self.waypoints_plot = self.ax.scatter([], [], label='waypoints')
+            self.ax.set_xlim(-self.map_bounds + DEFAULT_CENTER_NE[1], self.map_bounds + DEFAULT_CENTER_NE[1]) # 351900.0, 6.212e6
+            self.ax.set_ylim(-self.map_bounds + DEFAULT_CENTER_NE[0], self.map_bounds + DEFAULT_CENTER_NE[0])
+            self.ax.plot(self.path.waypoints[:, 1], self.path.waypoints[:, 0], c='red') # type: ignore
+            self.ax.set_xlabel('East')
+            self.ax.set_ylabel('North')
+
+            # Create arrow plots for wind and current using axis coordinates
+            wind_coords = self.wind.get_arrow_coords(self.ax, 0)
+            current_coords = self.current.get_arrow_coords(self.ax, 1)
+            
+            self.wind_arrow = self.ax.annotate('', xy=(wind_coords[2], wind_coords[3]), 
+                                              xytext=(wind_coords[0], wind_coords[1]),
+                                              xycoords='axes fraction', textcoords='axes fraction',
+                                              arrowprops=dict(arrowstyle='->', color='red', lw=2))
+            self.current_arrow = self.ax.annotate('', xy=(current_coords[2], current_coords[3]), 
+                                                 xytext=(current_coords[0], current_coords[1]),
+                                                 xycoords='axes fraction', textcoords='axes fraction',
+                                                 arrowprops=dict(arrowstyle='->', color='blue', lw=2))
+            
+            # Add text labels for wind and current
+            self.wind_text = self.ax.text(wind_coords[2] + 0.02, wind_coords[3] + 0.02,
+                                         f'Wind: {self.wind.norm:.1f} m/s',
+                                         transform=self.ax.transAxes, fontsize=10, color='red',
+                                         bbox=dict(boxstyle="round,pad=0.3", facecolor='white', alpha=0.8))
+            self.current_text = self.ax.text(current_coords[2] + 0.02, current_coords[3] + 0.02,
+                                            f'Current: {self.current.norm:.1f} m/s',
+                                            transform=self.ax.transAxes, fontsize=10, color='blue',
+                                            bbox=dict(boxstyle="round,pad=0.3", facecolor='white', alpha=0.8))
+                
+            self.ax.legend()
+            plt.ion()
+            plt.show()
+
+        waypoints = np.array(self.get_target_wpts())
+
+        # waypoints should be in format [[x1,y1], [x2,y2], ...] but path returns [[n1,e1], [n2,e2], ...]
+        # Convert from North,East to East,North for plotting
+        self.waypoints_plot.set_offsets(np.flip(waypoints[:, 0:2]))
+        self.vessel_plot.set_data(*self.own_vessel.geometry_for_2D_plot) # type: ignore
+        for i, actuator_plot in enumerate(self.actuators_plot):
+            envelope = (ROTATION_MATRIX(self.own_vessel.states[12 + i]) @ self.actuators_params.geometries[i].T) + self.actuators_params.xy[i].reshape(-1, 1)
+            envelope_in_ned_frame = Rzyx(*self.own_vessel.eta.to_numpy()[3:6].tolist())[0:2, 0:2] @ envelope + self.own_vessel.eta.to_numpy()[0:2, None]
+            actuator_plot.set_data(envelope_in_ned_frame[1, :], envelope_in_ned_frame[0, :])
+
+        # Update wind and current arrows
+        wind_coords = self.wind.get_arrow_coords(self.ax, 0)
+        current_coords = self.current.get_arrow_coords(self.ax, 1)
+        
+        self.wind_arrow.xy = (wind_coords[2], wind_coords[3])
+        self.wind_arrow.xytext = (wind_coords[0], wind_coords[1])
+        self.current_arrow.xy = (current_coords[2], current_coords[3])
+        self.current_arrow.xytext = (current_coords[0], current_coords[1])
+        
+        # Update text labels
+        self.wind_text.set_position((wind_coords[2] + 0.02, wind_coords[3] + 0.02))
+        self.wind_text.set_text(f'Wind: {self.wind.norm:.1f} m/s')
+        self.current_text.set_position((current_coords[2] + 0.02, current_coords[3] + 0.02))
+        self.current_text.set_text(f'Current: {self.current.norm:.1f} m/s')
+
+        self.ax.set_title(f"Step: {self._step} | Time: {self._step * self.action_repeat * self.dt} | V_des: {self.V_des[0]:.1f} | V: {np.linalg.norm(self.own_vessel.states[6:8]):.1f}")
+        self.fig.canvas.draw()
+        self.fig.canvas.flush_events()

@@ -25,7 +25,7 @@ if __name__ == "__main__":
     from stable_baselines3.common.env_util import make_vec_env
     from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
     from datetime import datetime
-    import os, pathlib, argparse
+    import os, pathlib, argparse, json
 
     ALGS: Dict[str, SAC.__class__ | PPO.__class__] = {"SAC": SAC, "PPO": PPO}
 
@@ -67,8 +67,9 @@ if __name__ == "__main__":
         print(f"Array task {task_id_str}: applying overrides {combo}")
         cfg = TrainCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
 
-    # Unique run ID: timestamp + task ID (prevents path collisions across array workers)
+    # Unique run ID: timestamp + task ID (prevents path collisions across array workers) + seed
     run_id = f"{today_and_now}_task{task_id_str}" if task_id_str is not None else today_and_now
+    run_id += f"_seed{cfg.as_dict()['seed']['global']}"
 
     rl_cfg = cfg.rl
     io_cfg = cfg.io
@@ -89,6 +90,17 @@ if __name__ == "__main__":
     # Export observation space (will be loaded at test time)
     cfg.save_to(str(models_path) + '.yaml') # where the final model parameters will be saved
     cfg.save_to(os.path.join(checkpoints_path, proj_cfg["experiment_name"] + ".yaml")) # where the checkpoints will be saved
+
+    # Record which SLURM job and overrides produced this run
+    run_info = {
+        "slurm_array_job_id": os.environ.get("SLURM_ARRAY_JOB_ID"),
+        "slurm_array_task_id": task_id_str,
+        "seed": seed_cfg["global"],
+        "overrides": combo,
+    }
+    for run_dir in (pathlib.Path(models_path).parent, pathlib.Path(checkpoints_path)):
+        with open(run_dir / "run_info.json", "w") as f:
+            json.dump(run_info, f, indent=2)
 
     if requested_device == "cuda" and not th.cuda.is_available():
         raise RuntimeError(
@@ -113,7 +125,7 @@ if __name__ == "__main__":
 
     # save NN weights at a given frequency
     checkpoint_callback = CheckpointCallback(
-        save_freq=checkpoints_cfg.pop("save_freq"),
+        save_freq=max(checkpoints_cfg.pop("save_freq") // n_envs, 1),
         save_path=checkpoints_path,
         name_prefix=name_prefix
     )
@@ -133,7 +145,8 @@ if __name__ == "__main__":
             tensorboard_log=tensorboard_path,
             policy_kwargs=rl_cfg["policy"]["kwargs"],
             device=device,
-            **alg_cfg.get("hyperparams", {})
+            # seed.global seeds network init and action sampling unless hyperparams set one.
+            **{"seed": seed_cfg["global"], **alg_cfg.get("hyperparams", {})}
         )
 
     model.learn(

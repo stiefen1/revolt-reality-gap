@@ -104,6 +104,6 @@ class TrainCfg:
 
 if __name__ == "__main__":
     import os
-    sg = EnvCfg.from_yaml("configs/train.yaml")
+    sg = EnvCfg.from_yaml("configs/train_local_sac.yaml")
     scenarios = sg(n=10, save_dir=os.path.join('scenarios'), filenames='test_')
     print(scenarios[-1])

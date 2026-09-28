@@ -1,24 +1,18 @@
-# Draft testing overlay config.
-#
-# Intended usage:
-# 1) Load configs/base.yaml first (shared settings).
-# 2) Merge this file on top for training-specific behavior.
-#
-# Example merge order in your loader:
-#   base.yaml -> test.yaml
+# Test conditions come from this file; the saved model supplies the policy.
+# Keep observation/action definitions compatible with the trained model.
 
 config:
-  base: configs/base.yaml
+  base: base.yaml
 
 project:
   mode: test
-  experiment_name: demo
+  experiment_name: ppo_test
 
 device: cpu            # cuda | cpu
 
 hpc:
-  partition: CPUQ           # GPUQ | CPUQ
-  time: "12:00:00" 
+  partition: CPUQ
+  time: "12:00:00"
   ntasks: 1
   nodes: 1
   cpus_per_task: 16
@@ -26,14 +20,30 @@ hpc:
   mem: 32G
 
   array:
-    enabled: true
-    size: 8                   # number of parallel workers; each runs n_trials / size trials
+    enabled: false
+    size: 8
 
   launcher:
     kind: python
-    command: python -m src.test.run -c configs/test.yaml
+    command: python -m src.rl.load_and_test -c configs/test.yaml
 
-env: # Configuration of training environment
+# Final models and checkpoint ZIPs both work.
+model_path: models/PPO_2026_09_26_22_32_13_983168/final.zip
+
+# null evaluates without an adversary; otherwise provide a RARL adversary path.
+adversary_model_path: null
+# Body-frame [surge N, sway N, yaw Nm]; applied only when an adversary is loaded.
+force_limits: [2.5, 2.5, 1.0]
+
+evaluation:
+  # Optional output label; filenames always include a timestamp.
+  # label: baseline
+  n_episodes: 100
+  # Episode i uses reset seed seed_offset + i; keep equal across methods.
+  seed_offset: 1000000
+  render: false
+
+env: # Evaluation settings; used instead of the saved training environment.
   dt: 0.2
   n_wpts: 2
   action_repeat: 5
@@ -41,7 +51,15 @@ env: # Configuration of training environment
   max_steps: 500
   simple_path: true
 
-  observation_space: # [min, max] 
+  reward_params:
+    mu_path: 1.0
+    mu_speed: 2.0
+    mu_power: 6.0
+    lambda_path: 0.2
+    lambda_speed: 2.0
+    lambda_power: 5.0
+
+  observation_space: # [min, max]
     uvr: [[-10, -10, -10], [10, 10, 10]]
     rel_target: [[0.0, 0.0], [10.0, 10.0]]
     rel_yaw: [[-3.14159, -3.14159], [3.14159, 3.14159]]
@@ -57,33 +75,7 @@ env: # Configuration of training environment
       target_speed:
         min: 0.1
         max: 1.0
-      actuators:
-        T_n:
-          min: 1.0
-          max: 3.0
-        T_a:
-          min: 3.0
-          max: 10.0
-      hull:
-        volume:
-          min: 0.25
-          max: 0.28
-        volume_iz:
-          min: 0.3
-          max: 0.32
-        cx:
-          min: 0.4
-          max: 0.6
-        cy:
-          min: 0.6
-          max: 0.8
-        cn: 
-          min: 0.05
-          max: 0.1
-        m:
-          min: 140.0
-          max: 175.0
-      
+
     guidance:
       d_tot: 500
       max_turn_deg: 80.0

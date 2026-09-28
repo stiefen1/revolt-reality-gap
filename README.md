@@ -50,6 +50,15 @@ casadi, tqdm, shapely, scipy, pyYAML -->
 ```python -m scripts.nmpc_tracking```
 
 # Training an agent
+Run folders use the same name in `models/`, `checkpoints/`, `tb_logs/`, and
+`episode_logs/train/` or `episode_logs/test/`.
+RARL saves `protagonist.zip` and `adversary.zip` after every round in
+`checkpoints/<run>/round_001/`, `round_002/`, etc., and saves the final pair in
+`models/<run>/`. It saves only the models, without replay buffers or recovery state.
+Set the test config's `model_path` to the protagonist ZIP from any round.
+The saved `train_config.yaml` identifies the algorithm. Evaluation environment
+settings come from the test YAML's `env` section, not the saved training settings.
+
 ## On your computer
 ```python -m src.rl.train -c configs/train_local.yaml```
 
@@ -85,14 +94,27 @@ ssh -L 6006:localhost:6006 username@idun-login1.hpc.ntnu.no
 ```
 And then open ```http://localhost:6006```
 
-# Testing your agent - load_and_test.py
-The simplest way to qualitatively check the performance of your agent is to use ```src/rl/load_and_test.py```. Everytime you train an agent, both the weights of the model and the corresponding configuration file (.yaml) are saved at the same place. To use load_and_test.py, you must specify the path to each of them using the variables path_to_cfg and path_to_weights. Then simply run
+# Testing your agent
+Set `model_path` in the corresponding test YAML, then run one of:
 
 ```
-python -m src.rl.load_and_test.py
+python -m src.rl.load_and_test -c configs/test.yaml
+python -m src.rl.rarl.test_rarl -c configs/rarl/test_rarl.yaml
 ```
 
-An interactive window should open and display the vessel trying to track a trajectory.
+Both test configs use `evaluation.n_episodes` and `evaluation.render`. Set
+`render: true` to display the vessel animation, or `false` for faster evaluation.
+The `env` section controls test conditions, including wind, current, target speed,
+navigation noise, rewards, and `max_steps`. These settings replace the saved
+training environment; keep observation/action definitions compatible with the
+trained policy. Use the same environment settings in both YAML files when
+comparing models. Episode seeds are not automatically paired by these scripts.
+
+The RARL config additionally has `adversary_model_path` (`null` for no adversary)
+and `force_limits` in `[surge N, sway N, yaw Nm]` order. Force limits come from
+the test YAML too. The model ZIP and accompanying `train_config.yaml` supply the
+learned policy and algorithm. Each evaluation saves step rewards and a copy of
+the environment settings actually used in `episode_logs/test/<run>/`.
 
 
 # Testing your agent - The Arena (TODO)
@@ -178,6 +200,3 @@ System Identification:
 - Intro to RL by the great youtube channel Arxiv Insights: [An Introduction to Reinforcement Learning](https://www.youtube.com/watch?v=JgvyzIkgxF0&pp=ygULaW50cm8gdG8gcmw%3D)
 - High-level course on RL by Steve Brunton (his channel is amazing): [Reinforcement Learning](https://www.youtube.com/watch?v=0MNVhXEX9to&list=PLMrJAkhIeNNQe1JXNvaFvURxGY4gE9k74)
 - Serie of very detailed videos on RL by the Mutual Information youtube channels. These ones are more advanced and go much more into the technical details. You can start here: [Reinforcement Learning, by the book](https://www.youtube.com/watch?v=NFo9v_yKQXA)
-
-
-

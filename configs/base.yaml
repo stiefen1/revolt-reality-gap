@@ -17,13 +17,13 @@ seed:
     benchmark: true
 
 hardware:
-  device: cuda                # cuda | cpu
+  device: cpu                # cuda | cpu
   gpus: 1
   gpu_ids: [0]
   num_nodes: 1
 
 hpc:
-  partition: GPUQ           # GPUQ | CPUQ
+  partition: CPUQ           # GPUQ | CPUQ
   time: "12:00:00" 
   ntasks: 1
   nodes: 1
@@ -46,7 +46,7 @@ hpc:
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_local.yaml
+    command: python -m src.rl.train -c configs/train_local_sac.yaml
 
   slurm_script:
     enabled: true # Launch done through a slurm file
