@@ -33,7 +33,8 @@ model_path: models/RARL_PPO_2026_09_26_23_28_16_875600/protagonist.zip
 # null evaluates without an adversary; otherwise provide its saved model path.
 adversary_model_path: null
 # Body-frame [surge N, sway N, yaw Nm]; applied only when an adversary is loaded.
-force_limits: [2.5, 2.5, 1.0]
+# Match the limits the adversary was trained with.
+force_limits: [15.0, 15.0, 6.0]
 
 evaluation:
   # Optional output label; filenames always include a timestamp.

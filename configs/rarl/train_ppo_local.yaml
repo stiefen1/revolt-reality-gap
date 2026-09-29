@@ -71,12 +71,13 @@ rl:
     # Count environment transitions, not physics substeps.
     # Total requested per player = rounds * that player's phase timesteps.
     # PPO completes full n_steps * n_envs rollouts; use multiples of that size.
-    rounds: 10
-    # 10 PPO rollouts of 2048 per round; 10 rounds = 204,800 protagonist steps.
+    rounds: 50
+    # 10 PPO rollouts of 2048 per round; 50 rounds = 1,024,000 steps per player.
     protagonist_timesteps: 20480
-    adversary_timesteps: 8192
-    # Body-frame [surge N, sway N, yaw Nm]; example limits, not tuned.
-    force_limits: [2.5, 2.5, 1.0]
+    adversary_timesteps: 20480   # Same budget as the protagonist.
+    # Body-frame [surge N, sway N, yaw Nm]. Up to 10 N a trained controller fully
+    # compensates a constant backward push; 15 N is the weakest limit that matters.
+    force_limits: [15.0, 15.0, 6.0]
 
 
 env: # Configuration of training environment

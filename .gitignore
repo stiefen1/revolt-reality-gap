@@ -2,5 +2,8 @@ checkpoints/
 models/
 .vscode/
 tb_logs/
+archive/
+plots/
+results/
 
 __pycache__/

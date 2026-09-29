@@ -41,7 +41,7 @@ rl:
         
       
   
-  total_timesteps: 204800     # = RARL rounds (10) x protagonist_timesteps (20480); 100 rollouts of 2048.
+  total_timesteps: 1_024_000  # = RARL rounds (50) x protagonist_timesteps (20480); 500 rollouts of 2048.
   
   resume_from: null      # checkpoints/PPO_<run-id>/model_10000_steps.zip
   policy: 

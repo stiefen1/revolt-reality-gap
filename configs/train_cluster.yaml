@@ -2,13 +2,14 @@
 # Hyperparameters match configs/train_ppo_local.yaml.
 # Budget and rollout size match configs/rarl/train_cluster.yaml so plain PPO
 # and the RARL protagonist train on the same number of environment steps.
+# Long run: 1,024,000 steps, because the 204,800-step screen had not converged.
 
 config:
   base: configs/base.yaml
 
 project:
   mode: train
-  experiment_name: ppo_screen_01
+  experiment_name: ppo_long_01
 
 device: cuda            # cuda | cpu
 
@@ -22,7 +23,7 @@ io:
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/ppo_screen_01
+    dir: tb_logs/ppo_long_01
     interval: 1
 
 rl:
@@ -39,8 +40,8 @@ rl:
 
   # One worker, like each RARL player, so rollouts are n_steps transitions in both.
   n_envs: 1
-  # = RARL rounds (10) x protagonist_timesteps (20480); 100 rollouts of 2048.
-  total_timesteps: 204_800
+  # = RARL rounds (50) x protagonist_timesteps (20480); 500 rollouts of 2048.
+  total_timesteps: 1_024_000
   resume_from: null
   policy:
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -60,8 +61,8 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/ppo_screen_01/ # Use a new directory for each submission batch.
-    job_name: ppo_screen_01
+    output_dir: slurm_files/ppo_long_01/ # Use a new directory for each submission batch.
+    job_name: ppo_long_01
 
   environment:
     modules:
@@ -70,7 +71,7 @@ hpc:
 
   array:
     enabled: true
-    max_parallel: 3         # Per array; submitting PPO and RARL allows up to six jobs.
+    max_parallel: 10        # All seeds at once if the cluster has capacity; SLURM queues the rest.
     # seed.global seeds the environments, network init and PPO's sampling.
     seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     seed_paths: [seed.global]

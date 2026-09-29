@@ -1,17 +1,20 @@
-# RARL PPO sweep over adversary force limits, each over ten seeds.
+# RARL PPO with one adversary force limit, over ten seeds.
 # PPO hyperparameters (both players) match configs/train_ppo_local.yaml and
-# configs/train_cluster.yaml, so only the adversary strength differs.
+# configs/train_cluster.yaml.
 # Force limits are body-frame [surge N, sway N, yaw Nm]. For scale, the two
-# stern thrusters give about 25 N each (about 50 N total surge thrust).
-# Each run trains the protagonist for 10 x 20,480 = 204,800 steps, the same as
-# configs/train_cluster.yaml; adversary steps are extra. One env per player.
+# stern thrusters give about 25 N each (about 50 N total surge thrust). A
+# constant backward push up to 10 N is fully compensated by a trained PPO
+# controller; 15 N costs about 13% reward, so 15 N is the weakest limit at
+# which an adversary can matter.
+# Each run trains the protagonist for 50 x 20,480 = 1,024,000 steps, the same as
+# configs/train_cluster.yaml, and the adversary for the same amount. One env per player.
 
 config:
   base: ../base.yaml
 
 project:
   mode: train
-  experiment_name: rarl_ppo_screen_01
+  experiment_name: rarl_ppo_long_01
 
 device: cuda            # cuda | cpu
 
@@ -26,8 +29,8 @@ hpc:
 
   slurm_script:
     enabled: true
-    output_dir: slurm_files/rarl_ppo_screen_01/
-    job_name: rarl_ppo_screen_01
+    output_dir: slurm_files/rarl_ppo_long_01/
+    job_name: rarl_ppo_long_01
 
   environment:
     modules:
@@ -36,19 +39,11 @@ hpc:
 
   array:
     enabled: true
-    mode: cartesian        # One job per force limit and seed; each job lists its force.
-    max_parallel: 3
+    max_parallel: 10       # All seeds at once if the cluster has capacity; SLURM queues the rest.
     # seed.global seeds the protagonist; the adversary uses seed.global + 1.
     seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     seed_paths: [seed.global]
-    params:
-      # About 2%, 5%, 10%, 20% and 30% of total surge thrust; yaw is 0.4x the force.
-      rl.rarl.force_limits:
-        - [1.0, 1.0, 0.4]
-        - [2.5, 2.5, 1.0]
-        - [5.0, 5.0, 2.0]
-        - [10.0, 10.0, 4.0]
-        - [15.0, 15.0, 6.0]
+    params: {}             # No sweep: one job per seed, force limit set below.
 
   launcher:
     kind: python
@@ -62,7 +57,7 @@ io:
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/rarl_ppo_screen_01
+    dir: tb_logs/rarl_ppo_long_01
 
 rl:
   # Same values as configs/train_ppo_local.yaml; anything not listed uses the
@@ -101,11 +96,12 @@ rl:
 
   rarl:
     # One round = protagonist training, then adversary training.
-    # Phase lengths are whole rollouts of the default n_steps (2048).
-    rounds: 10
+    # Phase lengths are whole rollouts of n_steps (2048). Both players get the
+    # same budget; the screen gave the adversary 8,192 and it did not learn.
+    rounds: 50
     protagonist_timesteps: 20480
-    adversary_timesteps: 8192
-    force_limits: [5.0, 5.0, 2.0]   # Baseline; the sweep replaces it per job.
+    adversary_timesteps: 20480
+    force_limits: [15.0, 15.0, 6.0]
 
 seed:
   global: 0
