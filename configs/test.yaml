@@ -28,7 +28,7 @@ hpc:
     command: python -m src.rl.load_and_test -c configs/test.yaml
 
 # Final models and checkpoint ZIPs both work.
-model_path: models/PPO_2026_09_26_22_32_13_983168/final.zip
+model_path: models/PPO/<run>/<experiment_name>.zip
 
 # null evaluates without an adversary; otherwise provide a RARL adversary path.
 adversary_model_path: null

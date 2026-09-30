@@ -1,0 +1,41 @@
+# Attack test (RARL paper, Fig. 4): train a fresh adversary against each frozen,
+# trained controller, one SLURM array task per model.
+# Adversary settings (force limits, hyperparameters) come from
+# configs/rarl/train_cluster.yaml, so the attackers match RARL's adversaries.
+# array.size must equal the number of runs: check with
+#   python scripts/train_attackers.py --list --job-ids 25478492 25478493
+
+config:
+  base: ../base.yaml
+
+project:
+  mode: attack
+  experiment_name: attack_long_01
+
+hpc:
+  partition: GPUQ
+  time: "04:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 2
+  gpus: 1
+  mem: 16G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/attack_long_01/
+    job_name: attack_long_01
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    size: 20               # One task per model: 10 PPO + 10 RARL.
+    max_parallel: 20
+
+  launcher:
+    kind: python
+    command: python scripts/train_attackers.py --job-ids 25478492 25478493 --config configs/rarl/train_cluster.yaml --out results/attack

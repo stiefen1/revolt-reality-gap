@@ -50,11 +50,12 @@ casadi, tqdm, shapely, scipy, pyYAML -->
 ```python -m scripts.nmpc_tracking```
 
 # Training an agent
-Run folders use the same name in `models/`, `checkpoints/`, `tb_logs/`, and
-`episode_logs/train/` or `episode_logs/test/`.
+Runs are grouped by method: `models/<method>/<run>/` and
+`checkpoints/<method>/<run>/`, where `<method>` is e.g. `PPO`, `SAC` or `RARL_PPO`
+and `<run>` is `<timestamp>[_task<N>]_seed<N>`.
 RARL saves `protagonist.zip` and `adversary.zip` after every round in
-`checkpoints/<run>/round_001/`, `round_002/`, etc., and saves the final pair in
-`models/<run>/`. It saves only the models, without replay buffers or recovery state.
+`checkpoints/RARL_PPO/<run>/round_001/`, `round_002/`, etc., and saves the final pair in
+`models/RARL_PPO/<run>/`. It saves only the models, without replay buffers or recovery state.
 Set the test config's `model_path` to the protagonist ZIP from any round.
 The saved `train_config.yaml` identifies the algorithm. Evaluation environment
 settings come from the test YAML's `env` section, not the saved training settings.

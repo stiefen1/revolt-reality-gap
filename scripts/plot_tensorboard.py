@@ -1,7 +1,7 @@
 """Plot TensorBoard training curves as PNG files, averaged over seeds.
 
 Each run folder under the given experiment log directories is one seed. RARL
-runs are grouped by force limit (read from models/<run>/run_info.json) and
+runs are grouped by force limit (read from models/RARL_<alg>/<run>/run_info.json) and
 their protagonist and adversary are plotted separately. The line is the mean
 over seeds and the band its 95% confidence interval (t-distribution).
 
@@ -47,7 +47,8 @@ def find_series(log_dirs: list[Path], models_dir: Path, tags: list[str]) -> list
         for event_dir in sorted({p.parent for p in log_dir.rglob("events.out.tfevents.*")}):
             role = "adversary" if event_dir.name.startswith("adversary") else "protagonist"
             run_name = event_dir.parent.name
-            info_path = models_dir / run_name / "run_info.json"
+            # models/RARL_PPO/<run>/ (or the older flat models/<run>/)
+            info_path = next(models_dir.glob(f"**/{run_name}/run_info.json"), models_dir / run_name / "run_info.json")
             if info_path.is_file():  # RARL: <exp>/<run>/{protagonist,adversary}_1
                 info = json.loads(info_path.read_text())
                 group = group_label("RARL", info.get("force_limits"))

@@ -16,6 +16,10 @@ interrupted evaluation can be resumed by running the same command again.
 Usage (from the repository root):
     python scripts/evaluate_runs.py --out results/nominal
     python scripts/evaluate_runs.py --out results/current_0.3 --set env.odm.current.speed.max=0.3
+    python scripts/evaluate_runs.py --out results/attack --adversaries results/attack/adversaries
+
+With --adversaries, each model is tested against its own adversary from
+scripts/train_attackers.py (<dir>/<run>.zip), with the test config's force_limits.
 """
 
 import argparse
@@ -65,7 +69,8 @@ def find_runs(models_dir: Path, job_ids: set[str] | None) -> list[dict]:
             algorithm = load_model_config(model_path)["rl"]["alg"]["name"]
             method, force = algorithm, None
         runs.append({
-            "run": run_dir.name,
+            # models/RARL_PPO/<id> -> RARL_PPO_<id>; also unique for older flat folders.
+            "run": "_".join(run_dir.relative_to(models_dir).parts),
             "group": group_label(method, force),
             "method": method,
             "force_surge": float(force[0]) if force else 0.0,
@@ -76,7 +81,7 @@ def find_runs(models_dir: Path, job_ids: set[str] | None) -> list[dict]:
     return runs
 
 
-def evaluate_run(run: dict, test_cfg: dict, steps_path: Path) -> Path:
+def evaluate_run(run: dict, test_cfg: dict, steps_path: Path, adversary_path: str | None = None) -> Path:
     """Evaluate one model; runs in a worker process."""
     import warnings
     # Harmless float32 precision warnings from every worker's env would bury the progress lines.
@@ -91,8 +96,14 @@ def evaluate_run(run: dict, test_cfg: dict, steps_path: Path) -> Path:
 
     torch.set_num_threads(1)  # One core per worker; parallelism comes from the pool.
     model = {"PPO": PPO, "SAC": SAC}[run["algorithm"]].load(run["model_path"], device="cpu")
-    dynamics = TrajTrackingDynamics(test_cfg["env"], force_limits=[0.0, 0.0, 0.0])
-    env = gym.wrappers.FlattenObservation(ProtagonistEnv(dynamics, adversary=None))
+    adversary = None
+    force_limits = [0.0, 0.0, 0.0]
+    if adversary_path:  # Attack test: the model's own adversary, acting on its most likely action.
+        from check_adversary import Deterministic
+        adversary = Deterministic(PPO.load(adversary_path, device="cpu"))
+        force_limits = test_cfg["force_limits"]
+    dynamics = TrajTrackingDynamics(test_cfg["env"], force_limits=force_limits)
+    env = gym.wrappers.FlattenObservation(ProtagonistEnv(dynamics, adversary=adversary))
     evaluation = test_cfg["evaluation"]
     tmp_path = steps_path.with_suffix(".partial")
     tmp_path.unlink(missing_ok=True)
@@ -172,6 +183,7 @@ if __name__ == "__main__":
                         help="Override test settings, e.g. env.odm.current.speed.max=0.3")
     parser.add_argument("--job-ids", nargs="*", help="Only runs from these SLURM array job IDs")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    parser.add_argument("--adversaries", help="Folder with one adversary per run (<run>.zip) from train_attackers.py")
     args = parser.parse_args()
 
     test_cfg = apply_overrides(load_config(Path(args.test_config)), args.set)
@@ -182,13 +194,22 @@ if __name__ == "__main__":
     (out / "steps").mkdir(parents=True, exist_ok=True)
     with (out / "eval_config.yaml").open("w") as f:
         yaml.safe_dump({"test_config": args.test_config, "overrides": args.set,
+                        "adversaries": args.adversaries,
+                        "adversary_force_limits": test_cfg.get("force_limits") if args.adversaries else None,
                         "evaluation": test_cfg["evaluation"], "env": test_cfg["env"]}, f, sort_keys=False)
 
+    if args.adversaries:
+        missing = [r["run"] for r in runs if not (Path(args.adversaries) / f"{r['run']}.zip").is_file()]
+        if missing:
+            sys.exit(f"No adversary in {args.adversaries} for {len(missing)} run(s), e.g. {missing[0]}.zip; "
+                     "run scripts/train_attackers.py for them first")
     todo = [r for r in runs if not (out / "steps" / f"{r['run']}.csv").is_file()]
     print(f"{len(runs)} runs found, {len(runs) - len(todo)} already evaluated, "
           f"{len(todo)} to evaluate with {args.workers} workers")
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futures = {pool.submit(evaluate_run, r, test_cfg, out / "steps" / f"{r['run']}.csv"): r for r in todo}
+        futures = {pool.submit(evaluate_run, r, test_cfg, out / "steps" / f"{r['run']}.csv",
+                               str(Path(args.adversaries) / f"{r['run']}.zip") if args.adversaries else None): r
+                   for r in todo}
         for i, future in enumerate(as_completed(futures), 1):
             run = futures[future]
             future.result()

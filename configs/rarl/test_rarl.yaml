@@ -28,7 +28,7 @@ hpc:
     command: python -m src.rl.rarl.test_rarl -c configs/rarl/test_rarl.yaml
 
 # Final models and checkpoint ZIPs both work.
-model_path: models/RARL_PPO_2026_09_26_23_28_16_875600/protagonist.zip
+model_path: models/RARL_PPO/<run>/protagonist.zip
 
 # null evaluates without an adversary; otherwise provide its saved model path.
 adversary_model_path: null

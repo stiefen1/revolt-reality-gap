@@ -36,14 +36,16 @@ if __name__ == "__main__":
     if device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but unavailable")
 
-    # Create one folder for this run's models and one for round checkpoints.
+    # Create one folder for this run's models and one for round checkpoints,
+    # grouped by method like the PPO/SAC runs: models/RARL_PPO/<run_name>/.
     root = Path(__file__).resolve().parents[3]
-    run_name = f"RARL_{rl['protagonist']['alg']['name']}_{datetime.now():%Y_%m_%d_%H_%M_%S_%f}"
+    method = f"RARL_{rl['protagonist']['alg']['name']}"
+    run_name = f"{datetime.now():%Y_%m_%d_%H_%M_%S_%f}"
     if task_id is not None:
         run_name += f"_task{task_id}"
     run_name += f"_seed{cfg.as_dict().get('seed', {}).get('global')}"
-    model_dir = root / cfg.io["final_model_dir"] / run_name
-    checkpoint_dir = root / cfg.io["checkpoints"]["dir"] / run_name
+    model_dir = root / cfg.io["final_model_dir"] / method / run_name
+    checkpoint_dir = root / cfg.io["checkpoints"]["dir"] / method / run_name
     model_dir.mkdir(parents=True)
     checkpoint_dir.mkdir(parents=True)
     cfg.save_to(model_dir / "train_config.yaml")
