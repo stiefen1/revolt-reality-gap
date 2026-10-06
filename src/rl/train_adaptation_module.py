@@ -158,7 +158,10 @@ for _ in range(training_time_step):
         obs, info = env.reset()
         optimizer.zero_grad()
 
-with open('loss_tracker.pkl', 'wb') as file:
+s = ""
+for k, v in combo.items():
+    s.join(k).join("_").join(str(v)).join("__")
+with open('loss_tracker' + s + '.pkl', 'wb') as file:
     pickle.dump(loss_curve, file)
 
 
