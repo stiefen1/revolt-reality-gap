@@ -126,7 +126,7 @@ loss_curves_history = []
 for _ in range(training_time_step):
     
     #Training Adaptation module
-    obs_tensor = th.tensor([obs])
+    obs_tensor = th.tensor([obs]).to(device)
     y_true = feature_extractor.get_enc_prv_info(obs_tensor) #this is the true value the adaptation module needs to predict.
 
     history = history.astype(np.float32())
