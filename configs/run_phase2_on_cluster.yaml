@@ -11,7 +11,7 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/benchmarking/
+    output_dir: slurm_files/phase2/
     job_name: demo_array
 
   environment:
