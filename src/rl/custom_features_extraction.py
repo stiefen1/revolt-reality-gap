@@ -60,14 +60,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         
         self.phase = phase
         self.most_recent_pred_privledged_info_encoded = th.tensor(np.stack([np.zeros(latent_space_dim)]))
-        if device == "cuda" and not th.cuda.is_available():
-            # raise RuntimeError(
-            #     "CUDA requested but not available. "
-            #     "Check that the PyTorch version matches the cluster's CUDA driver (see nvidia-smi)."
-            # )
-            self.device = "cpu"
-        else:
-            self.device = device
+        d = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
+        self.device = d
         
 
 
