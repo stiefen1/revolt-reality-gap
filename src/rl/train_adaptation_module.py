@@ -20,7 +20,7 @@ import os, pathlib, argparse
 
 history_length = 10
 state_and_action_dim = 7
-training_time_step = 1000
+training_time_step = 100000
 lr = 0.001
 momentum = 0.9
 kernel_size = [(7,5)]
