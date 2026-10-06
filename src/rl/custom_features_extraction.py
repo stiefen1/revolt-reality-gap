@@ -25,7 +25,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             net_size: Dict[str, Any] = [64, 32, 32],
             observation_space_names_and_dim: Dict[str, Any] = [1, 1, 1],
             prv_info_bucket: list = [],
-            device: Any = "cpu"
+            device: Any = "cpu",
+            phase: int = 1
         ):
         super().__init__(observation_space, latent_space_dim + observation_space_ordinary_dim)
         self.observation_space_ordinary_dim = observation_space_ordinary_dim
@@ -57,7 +58,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         layers.append(nn.Tanh())
         self.ann = nn.Sequential(*layers)
         
-        
+        self.phase = phase
+        self.most_recent_pred_privledged_info_encoded = th.tensor(np.stack([np.zeros(latent_space_dim)]))
         if device == "cuda" and not th.cuda.is_available():
             # raise RuntimeError(
             #     "CUDA requested but not available. "
@@ -94,12 +96,12 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         #sending to cuda or cpu
         privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
         return privledged_info_encoded
-        
+    
+    
+    def set_predicted_enc_prv_info(self, pred_privledged_info_encoded):
+        self.most_recent_pred_privledged_info_encoded = pred_privledged_info_encoded
 
-    #
-    #           We could minimize this by forward by using the functions above. However, it works, and stay as is. 
-    #
-    # This is where we put together the information! Priveledged information (COM , Inertia ,..., ) + the rest of the observation
+
     def forward(self, observations: th.Tensor) -> th.Tensor:
         """
         
@@ -118,7 +120,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             i = i+v
         
         #sending to cuda or cpu
-        privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
+        if(self.phase == 1): privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
+        else: privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
         return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         
     

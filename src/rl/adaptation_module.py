@@ -14,7 +14,8 @@ class Nett(nn.Module):
         cnn_stride_size: Dict[str, Any] = [1, 1],
         cnn_inn_channel: int = 32, #number of timesteps / history length, going into the model
         latent_space_dim: int = 10, #Output of this whole module
-        history_length: int = 10
+        history_length: int = 10,
+        history_width: int = 7
     ):
         super().__init__()
         
@@ -46,7 +47,7 @@ class Nett(nn.Module):
         #########################    CNN
         layers = []
         layer_0 = nn.Sequential(
-            nn.Conv1d(cnn_inn_channel, cnn_channel_size[0], kernel_size=cnn_kernel_size[0], stride=cnn_stride_size[0], padding=0),
+            nn.Conv2d(cnn_inn_channel, cnn_channel_size[0], kernel_size=cnn_kernel_size[0], stride=cnn_stride_size[0], padding=0),
             nn.ReLU(),
         )
         
@@ -56,7 +57,7 @@ class Nett(nn.Module):
         for n_ in cnn_channel_size[1:]:
             n_in, n_out = n_out, n_
             layer_ = nn.Sequential(
-                        nn.Conv1d(n_in, n_out, kernel_size = cnn_kernel_size[i], stride = cnn_stride_size[i]),
+                        nn.Conv2d(n_in, n_out, kernel_size = cnn_kernel_size[i], stride = cnn_stride_size[i], padding=0),
                         nn.ReLU()
                     )
             layers.append(layer_)
@@ -69,11 +70,11 @@ class Nett(nn.Module):
         self.cnn = nn.Sequential(*layers)
         
         
-        print(th.rand(cnn_inn_channel, history_length).shape)
+        #print(th.rand(cnn_inn_channel, history_length).shape)
         #Calculate shape, and do a linear projection
         with th.no_grad():
             n_flatten = self.cnn(
-                th.rand(1, cnn_inn_channel, history_length)
+                th.rand(1, cnn_inn_channel, history_width, history_length)
             ).shape[1]
 
         
