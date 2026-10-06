@@ -47,8 +47,6 @@ parser.add_argument(
 )
 
 args = parser.parse_args()
-#cfg = EnvCfg.from_yaml(pathlib.Path(args.config))
-# path_to_benchmark_cfg = "configs/benchmark/benchmark_everything.yaml"
 task_id_str = os.environ.get("SLURM_ARRAY_TASK_ID")
 combo = {}
 if task_id_str is not None and args.combinations is not None:
@@ -57,116 +55,111 @@ if task_id_str is not None and args.combinations is not None:
     with open(args.combinations) as f:
         combos = _json.load(f)
     combo = combos[int(task_id_str)]
-    #print(f"Array task {task_id_str}: applying overrides {combo}")
-    #cfg = EnvCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
-#cfg = cfg.as_dict()
 
-print(combo)
 
-# experiment_name = cfg["experiment_name"]
-# lr = cfg["lr"]
-# momentum = cfg["momentum"]
-# history_length = cfg["history_length"]
-# k = cfg["kernel_size"]
-# kernel_size = (7, k)
+lr = combo["lr"]
+momentum = combo["momentum"]
+history_length = combo["history_length"]
+k = combo["kernel_size"]
+kernel_size = (state_and_action_dim, k)
 
 
 
 
 
 
-# path_to_weights = "models/hydro_params_and_time_consts/SAC/2026_09_22_15_20_53_task1/hydro_and_time_consts.zip"
-# path_to_cfg = path_to_weights.replace("zip", "yaml")
-# path_to_cfg_override = "configs/bench/benchmark_everything.yaml"
+path_to_weights = "models/hydro_params_and_time_consts/SAC/2026_09_22_15_20_53_task1/hydro_and_time_consts.zip"
+path_to_cfg = path_to_weights.replace("zip", "yaml")
+path_to_cfg_override = "configs/bench/benchmark_everything.yaml"
 
-# original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
-# override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
-# cfg = original_config | override_config
-# env = TrajTrackingEnv(
-#     cfg,
-#     render_mode="human",
-# )
-# env = gym.wrappers.FlattenObservation(env)
+original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
+override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
+cfg = original_config | override_config
+env = TrajTrackingEnv(
+    cfg,
+    render_mode="human",
+)
+env = gym.wrappers.FlattenObservation(env)
 
-# # Load trained model
-# model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cpu'))
-# feature_extractor = model.actor.features_extractor
-# feature_extractor.phase = 2 #Set the phase to 2.
-
-
-
-# # NN Initialization
-# adaptation_net = Nett(
-#         cnn_channel_size = [1],
-#         cnn_kernel_size = kernel_size,
-#         cnn_stride_size = [1],
-#         cnn_inn_channel = 1, 
-#         latent_space_dim = 10, #Output of this whole module
-#         history_length = history_length, # how many state and action sequences to use
-#         history_width=state_and_action_dim
-# )
-
-# total_params = sum(param.numel() for param in adaptation_net.parameters())
-# print("Total params ", total_params)
-
-# trainable_params = sum(p.numel() for p in adaptation_net.parameters() if p.requires_grad)
-# print("Total trainable params ", trainable_params)
+# Load trained model
+model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cpu'))
+feature_extractor = model.actor.features_extractor
+feature_extractor.phase = 2 #Set the phase to 2.
 
 
-# criterion = nn.MSELoss()
-# optimizer = optim.SGD(adaptation_net.parameters(), lr=lr, momentum=momentum)
-# optimizer.zero_grad()
+
+# NN Initialization
+adaptation_net = Nett(
+        cnn_channel_size = [1],
+        cnn_kernel_size = kernel_size,
+        cnn_stride_size = [1],
+        cnn_inn_channel = 1, 
+        latent_space_dim = 10, #Output of this whole module
+        history_length = history_length, # how many state and action sequences to use
+        history_width=state_and_action_dim
+)
+
+total_params = sum(param.numel() for param in adaptation_net.parameters())
+print("Total params ", total_params)
+
+trainable_params = sum(p.numel() for p in adaptation_net.parameters() if p.requires_grad)
+print("Total trainable params ", trainable_params)
+
+
+criterion = nn.MSELoss()
+optimizer = optim.SGD(adaptation_net.parameters(), lr=lr, momentum=momentum)
+optimizer.zero_grad()
 
  
-# history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
+history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
 
 
 
-# # Run episode using trained model and train the adaptation module
-# obs, info = env.reset()
-# loss_curve = []
-# loss_curves_history = []
+# Run episode using trained model and train the adaptation module
+obs, info = env.reset()
+loss_curve = []
+loss_curves_history = []
 
-# for _ in range(training_time_step):
+for _ in range(training_time_step):
     
-#     #Training Adaptation module
-#     obs_tensor = th.tensor([obs])
-#     y_true = feature_extractor.get_enc_prv_info(obs_tensor) #this is the true value the adaptation module needs to predict.
+    #Training Adaptation module
+    obs_tensor = th.tensor([obs])
+    y_true = feature_extractor.get_enc_prv_info(obs_tensor) #this is the true value the adaptation module needs to predict.
 
-#     history = history.astype(np.float32())
+    history = history.astype(np.float32())
     
-#     #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
-#     stacked = np.stack([np.transpose(history, (1, 0))]).astype(np.float32)
-#     t = th.from_numpy(stacked)
-#     y_hat = adaptation_net.forward(t)
+    #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
+    stacked = np.stack([np.transpose(history, (1, 0))]).astype(np.float32)
+    t = th.from_numpy(stacked)
+    y_hat = adaptation_net.forward(t)
 
 
-#     #Use this predicted encoded information in the control system
-#     feature_extractor.set_predicted_enc_prv_info(y_hat.detach())
+    #Use this predicted encoded information in the control system
+    feature_extractor.set_predicted_enc_prv_info(y_hat.detach())
 
-#     optimizer.zero_grad()
-#     loss = criterion(y_hat, y_true)
-#     loss.backward()
-#     loss_curve.append(loss.item())
-#     optimizer.step()
-#     action, states = model.predict(obs, deterministic=True)
+    optimizer.zero_grad()
+    loss = criterion(y_hat, y_true)
+    loss.backward()
+    loss_curve.append(loss.item())
+    optimizer.step()
+    action, states = model.predict(obs, deterministic=True)
     
     
     
-#     obs, reward, terminated, truncated, info = env.step(action)
-#     uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
-#     print(uvr)
-#     history[1:, :] = history[0:history_length - 1, :]
-#     history[0, :] = np.array([*uvr, *action])
-#     env.render()
-#     if terminated or truncated:
-#         print("RESET")
-#         history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
-#         obs, info = env.reset()
-#         optimizer.zero_grad()
+    obs, reward, terminated, truncated, info = env.step(action)
+    uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
+    print(uvr)
+    history[1:, :] = history[0:history_length - 1, :]
+    history[0, :] = np.array([*uvr, *action])
+    env.render()
+    if terminated or truncated:
+        print("RESET")
+        history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
+        obs, info = env.reset()
+        optimizer.zero_grad()
 
-# with open('loss_tracker.pkl', 'wb') as file:
-#     pickle.dump(loss_curve, file)
+with open('loss_tracker.pkl', 'wb') as file:
+    pickle.dump(loss_curve, file)
 
 
 
