@@ -36,7 +36,7 @@ parser = argparse.ArgumentParser(description="Process a YAML configuration file.
 parser.add_argument(
     "-c", "--config",
     type=str,
-    required=True,
+    default=None,
     help="Path to the input YAML configuration file"
 )
 parser.add_argument(
