@@ -20,7 +20,7 @@ import os, pathlib, argparse
 
 history_length = 10
 state_and_action_dim = 7
-training_time_step = 10000
+training_time_step = 1000
 lr = 0.001
 momentum = 0.9
 kernel_size = [(7,5)]
@@ -55,13 +55,13 @@ if task_id_str is not None and args.combinations is not None:
     with open(args.combinations) as f:
         combos = _json.load(f)
     combo = combos[int(task_id_str)]
-
-
-lr = combo["lr"]
-momentum = combo["momentum"]
-history_length = combo["history_length"]
-k = combo["kernel_size"]
-kernel_size = (state_and_action_dim, k)
+print(bool(combo))
+if(bool(combo)):
+    lr = combo["lr"]
+    momentum = combo["momentum"]
+    history_length = combo["history_length"]
+    k = combo["kernel_size"]
+    kernel_size = (state_and_action_dim, k)
 
 
 
@@ -126,7 +126,7 @@ loss_curves_history = []
 for _ in range(training_time_step):
     
     #Training Adaptation module
-    obs_tensor = th.tensor([obs]).to(device)
+    obs_tensor = th.tensor(np.array([obs])).to(device)
     y_true = feature_extractor.get_enc_prv_info(obs_tensor) #this is the true value the adaptation module needs to predict.
 
     history = history.astype(np.float32())
@@ -151,19 +151,21 @@ for _ in range(training_time_step):
     
     obs, reward, terminated, truncated, info = env.step(action)
     uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
-    print(uvr)
     history[1:, :] = history[0:history_length - 1, :]
     history[0, :] = np.array([*uvr, *action])
-    env.render()
+    #env.render()
     if terminated or truncated:
         print("RESET")
         history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
         obs, info = env.reset()
         optimizer.zero_grad()
 
+
+
 s = ""
 for k, v in combo.items():
-    s.join(k).join("_").join(str(v)).join("__")
+    s = s.join(k).join("_").join(str(v)).join("__")
+th.save(adaptation_net.state_dict(), "phase_2_model" + s + ".pth")
 with open('loss_tracker' + s + '.pkl', 'wb') as file:
     pickle.dump(loss_curve, file)
 

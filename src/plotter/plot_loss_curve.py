@@ -2,7 +2,7 @@ import pickle
 import matplotlib.pyplot as plt
 
 
-with open('loss_tracker.pkl', 'rb') as file:
+with open('loss_tracker2.pkl', 'rb') as file:
     loss = pickle.load(file)
 
 print(loss)
