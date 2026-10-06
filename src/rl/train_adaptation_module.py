@@ -82,7 +82,9 @@ env = TrajTrackingEnv(
 env = gym.wrappers.FlattenObservation(env)
 
 # Load trained model
-model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cpu'))
+
+device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
+model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=device)
 feature_extractor = model.actor.features_extractor
 feature_extractor.phase = 2 #Set the phase to 2.
 
@@ -98,6 +100,7 @@ adaptation_net = Nett(
         history_length = history_length, # how many state and action sequences to use
         history_width=state_and_action_dim
 )
+adaptation_net.to(device)
 
 total_params = sum(param.numel() for param in adaptation_net.parameters())
 print("Total params ", total_params)
@@ -130,7 +133,7 @@ for _ in range(training_time_step):
     
     #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
     stacked = np.stack([np.transpose(history, (1, 0))]).astype(np.float32)
-    t = th.from_numpy(stacked)
+    t = th.from_numpy(stacked).to(device)
     y_hat = adaptation_net.forward(t)
 
 
