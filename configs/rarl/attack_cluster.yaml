@@ -3,14 +3,14 @@
 # Adversary settings (force limits, hyperparameters) come from
 # configs/rarl/train_cluster.yaml, so the attackers match RARL's adversaries.
 # array.size must equal the number of runs: check with
-#   python scripts/train_attackers.py --list --job-ids 25478492 25478493
+#   python scripts/train_attackers.py --list --job-ids 25620364 25620365
 
 config:
   base: ../base.yaml
 
 project:
   mode: attack
-  experiment_name: attack_long_01
+  experiment_name: attack_long_02
 
 hpc:
   partition: GPUQ
@@ -23,8 +23,8 @@ hpc:
 
   slurm_script:
     enabled: true
-    output_dir: slurm_files/attack_long_01/
-    job_name: attack_long_01
+    output_dir: slurm_files/attack_long_02/
+    job_name: attack_long_02
 
   environment:
     modules:
@@ -33,9 +33,9 @@ hpc:
 
   array:
     enabled: true
-    size: 20               # One task per model: 10 PPO + 10 RARL.
+    size: 100              # One task per model: 50 PPO + 50 RARL.
     max_parallel: 20
 
   launcher:
     kind: python
-    command: python scripts/train_attackers.py --job-ids 25478492 25478493 --config configs/rarl/train_cluster.yaml --out results/attack
+    command: python scripts/train_attackers.py --job-ids 25620364 25620365 --config configs/rarl/train_cluster.yaml --out results/attack
