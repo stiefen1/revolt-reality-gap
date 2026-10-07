@@ -3,7 +3,7 @@
 # Adversary settings (force limits, hyperparameters) come from
 # configs/rarl/train_cluster.yaml, so the attackers match RARL's adversaries.
 # array.size must equal the number of runs: check with
-#   python scripts/train_attackers.py --list --job-ids 25620364 25620365
+#   python scripts/train_attackers.py --list --job-ids 25620786 25620787
 
 config:
   base: ../base.yaml
@@ -38,4 +38,4 @@ hpc:
 
   launcher:
     kind: python
-    command: python scripts/train_attackers.py --job-ids 25620364 25620365 --config configs/rarl/train_cluster.yaml --out results/attack
+    command: python scripts/train_attackers.py --job-ids 25620786 25620787 --config configs/rarl/train_cluster.yaml --out results/attack
