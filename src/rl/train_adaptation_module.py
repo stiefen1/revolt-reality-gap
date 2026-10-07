@@ -7,6 +7,8 @@ import torch as th
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
+from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
+from tensordict import TensorDict
 import pickle
 from stable_baselines3.sac import SAC
 import numpy as np
@@ -24,7 +26,10 @@ training_time_step = 100000
 lr = 0.001
 momentum = 0.9
 kernel_size = [(7,5)]
-
+buffer_size = 10000
+batch_size = 256
+update_freq = 50 #update the adaptation module each 100 timestep
+update_steps = 10 #how many SGD steps to do each update?
 
 
 
@@ -98,7 +103,7 @@ adaptation_net = Nett(
         cnn_inn_channel = 1, 
         latent_space_dim = 10, #Output of this whole module
         history_length = history_length, # how many state and action sequences to use
-        history_width=state_and_action_dim
+        history_width=state_and_action_dim,
 )
 adaptation_net.to(device)
 
@@ -117,45 +122,66 @@ optimizer.zero_grad()
 history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
 
 
+replay_buffer = TensorDictReplayBuffer(storage=LazyTensorStorage(buffer_size), batch_size=batch_size)
 
 # Run episode using trained model and train the adaptation module
 obs, info = env.reset()
 loss_curve = []
 loss_curves_history = []
 
-for _ in range(training_time_step):
+index = 0
+max_iter = 100
+
+def update():
+
+    for i in range(update_steps):
+        optimizer.zero_grad()
+        dataa = replay_buffer.sample()
+        y_hatt = adaptation_net.forward(dataa["x"])
+        y_truee = dataa["y_true"]
+        loss = criterion(y_hatt, y_truee)
+        loss.backward()
+        loss_curve.append(loss.item())
+        optimizer.step()
+        
+        
+        
+
+
+
+for i in range(training_time_step):
     
     #Training Adaptation module
     obs_tensor = th.tensor(np.array([obs])).to(device)
-    y_true = feature_extractor.get_enc_prv_info(obs_tensor) #this is the true value the adaptation module needs to predict.
+    
+    #Important to detach! We don't want backward pass from the feature extractor model!
+    y_true = feature_extractor.get_enc_prv_info(obs_tensor).detach() #this is the true value the adaptation module needs to predict.
 
     history = history.astype(np.float32())
     
     #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
-    stacked = np.stack([np.transpose(history, (1, 0))]).astype(np.float32)
+    stacked = np.stack([[np.transpose(history, (1, 0))]]).astype(np.float32)
     t = th.from_numpy(stacked).to(device)
-    y_hat = adaptation_net.forward(t)
-
-
+    y_hat = adaptation_net.forward(t).detach()
+    data = TensorDict({"y_true":y_true, "x":t}, [1])
+    replay_buffer.extend(data)
     #Use this predicted encoded information in the control system
-    feature_extractor.set_predicted_enc_prv_info(y_hat.detach())
-
-    optimizer.zero_grad()
-    loss = criterion(y_hat, y_true)
-    loss.backward()
-    loss_curve.append(loss.item())
-    optimizer.step()
+    feature_extractor.set_predicted_enc_prv_info(y_hat)
+    del y_hat #Delete from the computational graph - not neccesary
+    
     action, states = model.predict(obs, deterministic=True)
     
-    
+    if((i+1)%update_freq==0):#Time to update
+        update()
     
     obs, reward, terminated, truncated, info = env.step(action)
     uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
     history[1:, :] = history[0:history_length - 1, :]
     history[0, :] = np.array([*uvr, *action])
+    index += 1
     #env.render()
-    if terminated or truncated:
-        print("RESET")
+    if terminated or truncated or index > max_iter:
+        index = 0
         history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
         obs, info = env.reset()
         optimizer.zero_grad()
@@ -164,9 +190,10 @@ for _ in range(training_time_step):
 
 s = ""
 for k, v in combo.items():
-    s = s.join(k).join("_").join(str(v)).join("__")
-th.save(adaptation_net.state_dict(), "phase_2_model" + s + ".pth")
-with open('loss_tracker' + s + '.pkl', 'wb') as file:
+    s += k + "_" + str(v) + "__"
+
+th.save(adaptation_net.state_dict(), path_to_weights.replace(".zip", "") + s + ".pth")
+with open('logger/phase_2_loss' + s + '.pkl', 'wb') as file:
     pickle.dump(loss_curve, file)
 
 

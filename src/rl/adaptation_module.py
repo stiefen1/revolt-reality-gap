@@ -6,43 +6,17 @@ from typing import Dict, Any
 class Nett(nn.Module):
     def __init__(
         self, 
-        mlp_net_size: Dict[str, Any] = [32, 32],
-        mlp_input_size: int = 7,
-        mlp_output_size: int = 10,
+        mlp_net_size: Dict[str, Any] = [64, 64],
         cnn_channel_size: Dict[str, Any] = [32, 32],
         cnn_kernel_size: Dict[str, Any] = [2, 2],
         cnn_stride_size: Dict[str, Any] = [1, 1],
         cnn_inn_channel: int = 32, #number of timesteps / history length, going into the model
         latent_space_dim: int = 10, #Output of this whole module
         history_length: int = 10,
-        history_width: int = 7
+        history_width: int = 7,
     ):
         super().__init__()
         
-        
-
-        ########################    MLP
-        layers = []
-        layer_0 = nn.Sequential(
-            nn.Linear(mlp_input_size, mlp_net_size[0]),
-            nn.LeakyReLU()
-        )
-        layers.append(layer_0)
-        n_out = mlp_net_size[0]
-        for n_ in mlp_net_size[1:]:
-            n_in, n_out = n_out, n_
-            layer_ = nn.Sequential(
-                        nn.Linear(n_in, n_out),
-                        nn.LeakyReLU()
-                    )
-            layers.append(layer_)
-        
-        layers.append(nn.Linear(n_out, mlp_output_size)) #truncate it down to the latent space
-        layers.append(nn.Tanh())
-        self.mlp = nn.Sequential(*layers)
-        
-
-
 
         #########################    CNN
         layers = []
@@ -78,8 +52,29 @@ class Nett(nn.Module):
             ).shape[1]
 
         
+        
+        
+        ########################    MLP
+        layers = []
+        layer_0 = nn.Sequential(
+            nn.Linear(n_flatten, mlp_net_size[0]),
+            nn.LeakyReLU()
+        )
+        layers.append(layer_0)
+        n_out = mlp_net_size[0]
+        for n_ in mlp_net_size[1:]:
+            n_in, n_out = n_out, n_
+            layer_ = nn.Sequential(
+                        nn.Linear(n_in, n_out),
+                        nn.LeakyReLU()
+                    )
+            layers.append(layer_)
+        
+        layers.append(nn.Sequential(nn.Linear(n_out, latent_space_dim), nn.Tanh())) #truncate it down to the latent space
+        self.mlp = nn.Sequential(*layers)
+        
         #Final linear projection!
-        self.linear = nn.Sequential(nn.Linear(n_flatten, latent_space_dim), nn.Tanh())
+        # self.linear = nn.Sequential(nn.Linear(n_flatten, latent_space_dim), nn.Tanh())
 
     def forward(self, x):
-        return self.linear(self.cnn(x))
+        return self.mlp(self.cnn(x))
