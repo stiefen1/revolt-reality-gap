@@ -1,4 +1,4 @@
-# RARL PPO with one adversary force limit, over ten seeds.
+# RARL PPO with one adversary force limit, over fifty seeds (as in the RARL paper).
 # PPO hyperparameters (both players) match configs/train_ppo_local.yaml and
 # configs/train_cluster.yaml.
 # Force limits are body-frame [surge N, sway N, yaw Nm]. For scale, the two
@@ -6,7 +6,7 @@
 # constant backward push up to 10 N is fully compensated by a trained PPO
 # controller; 15 N costs about 13% reward, so 15 N is the weakest limit at
 # which an adversary can matter.
-# Each run trains the protagonist for 50 x 20,480 = 1,024,000 steps, the same as
+# Each run trains the protagonist for 100 x 20,480 = 2,048,000 steps, the same as
 # configs/train_cluster.yaml, and the adversary for the same amount. One env per player.
 
 config:
@@ -14,13 +14,13 @@ config:
 
 project:
   mode: train
-  experiment_name: rarl_ppo_long_01
+  experiment_name: rarl_ppo_long_02
 
 device: cuda            # cuda | cpu
 
 hpc:
   partition: GPUQ
-  time: "12:00:00"
+  time: "24:00:00"         # 1M steps per player took about 6 h, so 2M about 12 h.
   ntasks: 1
   nodes: 1
   cpus_per_task: 2
@@ -29,8 +29,8 @@ hpc:
 
   slurm_script:
     enabled: true
-    output_dir: slurm_files/rarl_ppo_long_01/
-    job_name: rarl_ppo_long_01
+    output_dir: slurm_files/rarl_ppo_long_02/
+    job_name: rarl_ppo_long_02
 
   environment:
     modules:
@@ -41,7 +41,7 @@ hpc:
     enabled: true
     max_parallel: 10       # All seeds at once if the cluster has capacity; SLURM queues the rest.
     # seed.global seeds the protagonist; the adversary uses seed.global + 1.
-    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]
     seed_paths: [seed.global]
     params: {}             # No sweep: one job per seed, force limit set below.
 
@@ -57,7 +57,7 @@ io:
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/rarl_ppo_long_01
+    dir: tb_logs/rarl_ppo_long_02
 
 rl:
   # Same values as configs/train_ppo_local.yaml; anything not listed uses the
@@ -98,7 +98,7 @@ rl:
     # One round = protagonist training, then adversary training.
     # Phase lengths are whole rollouts of n_steps (2048). Both players get the
     # same budget; the screen gave the adversary 8,192 and it did not learn.
-    rounds: 50
+    rounds: 100            # 1,024,000 steps per player (rarl_ppo_long_01) had not converged.
     protagonist_timesteps: 20480
     adversary_timesteps: 20480
     force_limits: [15.0, 15.0, 6.0]
