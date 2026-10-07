@@ -133,7 +133,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
             attraction_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
-            amplitude_norm=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            amplitude_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
             seed=seed
         )
@@ -144,7 +144,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
             attraction_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
-            amplitude_norm=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            amplitude_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
             seed=seed
         )
