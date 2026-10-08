@@ -8,8 +8,8 @@ import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
 from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
-from torchsummary import summary
 from tensordict import TensorDict
+from torchsummary import summary
 import pickle
 from stable_baselines3.sac import SAC
 import numpy as np
@@ -65,14 +65,13 @@ if task_id_str is not None and args.combinations is not None:
     with open(args.combinations) as f:
         combos = _json.load(f)
     combo = combos[int(task_id_str)]
-print(bool(combo))
+
 if(bool(combo)):
     lr = combo["lr"]
     momentum = combo["momentum"]
     history_length = combo["history_length"]
     kkk = combo["kernel_size"]
     k = [tuple(kk) for kk in kkk]
-    print("THIS IS K: ", k, " this is its type ", type(k))
     kernel_size = k
 
 
@@ -146,8 +145,9 @@ def update():
     for i in range(update_steps):
         optimizer.zero_grad()
         dataa = replay_buffer.sample()
-        y_hatt = adaptation_net.forward(dataa["x"])
-        y_truee = dataa["y_true"]
+        x = dataa["x"].to(device)
+        y_truee = dataa["y_true"].to(device)
+        y_hatt = adaptation_net.forward(x)
         if(loss_function == "cos"):  
             loss = criterion_cosine(y_hatt, y_truee, label) #the third option is a label to specify that we use 1 - cos(x1, x2), see docs
         elif(loss_function == "mse"):
@@ -207,7 +207,7 @@ for k, v in combo.items():
     s += k + "_" + str(v) + "__"
 
 th.save(adaptation_net.state_dict(), path_to_weights.replace(".zip", "") + s + ".pth")
-with open('logger/phase_2_loss' + s + '.pkl', 'wb') as file:
+with open('logger/phase_2_loss/' + s + '.pkl', 'wb') as file:
     pickle.dump(loss_curve, file)
 
 
