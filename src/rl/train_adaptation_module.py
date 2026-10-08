@@ -139,7 +139,7 @@ loss_curves_history = []
 index = 0
 
 
-label = th.ones(batch_size)
+label = th.ones(batch_size).to(device)
 def update():
 
     for i in range(update_steps):
@@ -148,6 +148,7 @@ def update():
         x = dataa["x"].to(device)
         y_truee = dataa["y_true"].to(device)
         y_hatt = adaptation_net.forward(x)
+        print()
         if(loss_function == "cos"):  
             loss = criterion_cosine(y_hatt, y_truee, label) #the third option is a label to specify that we use 1 - cos(x1, x2), see docs
         elif(loss_function == "mse"):
