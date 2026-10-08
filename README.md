@@ -174,6 +174,9 @@ System Identification:
 - [*Reinforcement Learning-Based Tracking Control of USVs in Varying Operational Conditions*](https://www.frontiersin.org/journals/robotics-and-ai/articles/10.3389/frobt.2020.00032/full) (2020, **Note:** the system is learning both the model's parameters and part of the control law online)
 - [*Preparing for the Unknown: Learning a Universal Policy with Online System Identification*](https://arxiv.org/abs/1702.02453) (2017)
 
+Evaluating your RL policy (thank you Kristoffer):
+- [*Deep Reinforcement Learning at the Edge of the Statistical Precipice*](https://arxiv.org/abs/2108.13264) (2022)
+
 ## Videos
 - Intro to RL by the great youtube channel Arxiv Insights: [An Introduction to Reinforcement Learning](https://www.youtube.com/watch?v=JgvyzIkgxF0&pp=ygULaW50cm8gdG8gcmw%3D)
 - High-level course on RL by Steve Brunton (his channel is amazing): [Reinforcement Learning](https://www.youtube.com/watch?v=0MNVhXEX9to&list=PLMrJAkhIeNNQe1JXNvaFvURxGY4gE9k74)
