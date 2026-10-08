@@ -233,7 +233,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
             attraction_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
-            amplitude_norm=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            amplitude_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
             seed=seed
         )
@@ -244,7 +244,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_beta=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
             attraction_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
-            amplitude_norm=current_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            amplitude_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
             seed=seed
         )
@@ -478,12 +478,15 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         estimated_eta = self.own_vessel.navigation.prev["eta"] #North, East, Down, roll, pitch, yaw
         estimated_nu = self.own_vessel.navigation.prev["nu"] #u, v, r, roll_rate, pitch_rate, yaw_rate
         
+        obs = self._get_obs()
+        
         return {
             "AE" : {"d": d, "se":se, "p":p}, # Absolute error, distance and speed
             "NEY" : ney,
             "UVR" : uvr,
             "Est_ETA" : estimated_eta,
-            "Est_NU": estimated_nu
+            "Est_NU": estimated_nu,
+            "OBS": obs
         }
 
     def init_action_space(self) -> None:

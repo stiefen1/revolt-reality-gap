@@ -8,6 +8,7 @@ import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
 from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
+from torchsummary import summary
 from tensordict import TensorDict
 import pickle
 from stable_baselines3.sac import SAC
@@ -22,16 +23,20 @@ import os, pathlib, argparse
 
 history_length = 10
 state_and_action_dim = 7
-training_time_step = 100000
-lr = 0.001
+training_time_step = 10000
+max_iter = 100 #How often should we reset. This number is only effective if <500
+lr = 0.005
 momentum = 0.9
-kernel_size = [(7,5)]
-buffer_size = 10000
+buffer_size = 2000
 batch_size = 256
 update_freq = 50 #update the adaptation module each 100 timestep
 update_steps = 10 #how many SGD steps to do each update?
 
+kernel_size = [(1, 3), (7,5)]
 
+cnn_inn_channel = 1
+latent_space_dim = 10
+loss_function = "cos"
 
 
 # Initialize the parser
@@ -66,7 +71,7 @@ if(bool(combo)):
     momentum = combo["momentum"]
     history_length = combo["history_length"]
     k = combo["kernel_size"]
-    kernel_size = (state_and_action_dim, k)
+    kernel_size = k
 
 
 
@@ -97,24 +102,25 @@ feature_extractor.phase = 2 #Set the phase to 2.
 
 # NN Initialization
 adaptation_net = Nett(
-        cnn_channel_size = [1],
+        #cnn_channel_size = cnn_channel_size,
         cnn_kernel_size = kernel_size,
-        cnn_stride_size = [1],
-        cnn_inn_channel = 1, 
-        latent_space_dim = 10, #Output of this whole module
+        #cnn_stride_size = cnn_stride_size,
+        cnn_inn_channel = cnn_inn_channel,
+        #cnn_1d_or_2d=cnn_1d_or_2d, 
+        latent_space_dim = latent_space_dim, #Output of this whole module
         history_length = history_length, # how many state and action sequences to use
         history_width=state_and_action_dim,
 )
+
+print(summary(adaptation_net, input_size=(cnn_inn_channel, state_and_action_dim, history_length)))
+
 adaptation_net.to(device)
 
-total_params = sum(param.numel() for param in adaptation_net.parameters())
-print("Total params ", total_params)
-
-trainable_params = sum(p.numel() for p in adaptation_net.parameters() if p.requires_grad)
-print("Total trainable params ", trainable_params)
 
 
-criterion = nn.MSELoss()
+
+criterion_mse = nn.MSELoss()
+criterion_cosine = nn.CosineEmbeddingLoss()
 optimizer = optim.SGD(adaptation_net.parameters(), lr=lr, momentum=momentum)
 optimizer.zero_grad()
 
@@ -130,8 +136,9 @@ loss_curve = []
 loss_curves_history = []
 
 index = 0
-max_iter = 100
 
+
+label = th.ones(batch_size)
 def update():
 
     for i in range(update_steps):
@@ -139,7 +146,10 @@ def update():
         dataa = replay_buffer.sample()
         y_hatt = adaptation_net.forward(dataa["x"])
         y_truee = dataa["y_true"]
-        loss = criterion(y_hatt, y_truee)
+        if(loss_function == "cos"):  
+            loss = criterion_cosine(y_hatt, y_truee, label) #the third option is a label to specify that we use 1 - cos(x1, x2), see docs
+        elif(loss_function == "mse"):
+            loss = criterion_mse(y_hatt, y_truee)
         loss.backward()
         loss_curve.append(loss.item())
         optimizer.step()
@@ -147,10 +157,10 @@ def update():
         
         
 
-
+print("You are now starting training, you will have ", training_time_step // max_iter, " different models, to few?")
 
 for i in range(training_time_step):
-    
+    if(i%500==0):print(i, " out of ", training_time_step)
     #Training Adaptation module
     obs_tensor = th.tensor(np.array([obs])).to(device)
     
@@ -175,7 +185,9 @@ for i in range(training_time_step):
         update()
     
     obs, reward, terminated, truncated, info = env.step(action)
-    uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
+    #print("info obs", info["OBS"]["uvr"])
+    uvr = np.array(info["OBS"]["uvr"])
+    #uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
     history[1:, :] = history[0:history_length - 1, :]
     history[0, :] = np.array([*uvr, *action])
     index += 1
