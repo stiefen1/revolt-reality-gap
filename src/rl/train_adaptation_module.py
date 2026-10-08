@@ -71,6 +71,7 @@ if(bool(combo)):
     momentum = combo["momentum"]
     history_length = combo["history_length"]
     k = combo["kernel_size"]
+    print("THIS IS K: ", k, " this is its type ", type(k))
     kernel_size = k
 
 
