@@ -70,7 +70,8 @@ if(bool(combo)):
     lr = combo["lr"]
     momentum = combo["momentum"]
     history_length = combo["history_length"]
-    k = combo["kernel_size"]
+    kkk = combo["kernel_size"]
+    k = [tuple(kk) for kk in kkk]
     print("THIS IS K: ", k, " this is its type ", type(k))
     kernel_size = k
 
