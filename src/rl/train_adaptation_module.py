@@ -197,7 +197,8 @@ for i in range(training_time_step):
     print("Before yhat")
     y_hat = adaptation_net.forward(t).detach()
     print("Before data")
-    data = TensorDict({"y_true":y_true, "x":t}, [1])
+    data = TensorDict({"y_true":y_true, "x":t}, [1]).to(device)
+    print(data)
     print("Before extend")
     replay_buffer.extend(data)
     #Use this predicted encoded information in the control system
