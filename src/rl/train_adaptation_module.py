@@ -1,7 +1,7 @@
 """
 Load trained weights for SAC and test
 """
-
+print("starting doc")
 import gymnasium as gym, os
 import torch as th
 import torch.nn as nn
