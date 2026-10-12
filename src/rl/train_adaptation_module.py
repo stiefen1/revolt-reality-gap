@@ -22,19 +22,18 @@ import os, pathlib, argparse
 
 history_length = 10
 state_and_action_dim = 7
-training_time_step = 10000 #1 mill
+training_time_step = 1000000 #1 mill
 max_iter = 200 #How often should we reset. This number is only effective if <500
+update_freq = 50 #update the adaptation module each 100 timestep
+update_steps = 200 #how many SGD steps to do each update?
+
+
 lr = 0.005
 momentum = 0.9
 buffer_size = 10000 #Only train on the last 10 000 time steps
 batch_size = 256
-
-update_freq = 50 #update the adaptation module each 100 timestep
-update_steps = 200 #how many SGD steps to do each update?
-
 kernel_size = [(1, 3), (7,5)]   #CNN structure
 mlp_net_size = [32, 64, 32]     #MLP structure
-
 cnn_inn_channel = 1             #For 2d is this always 1
 latent_space_dim = 10
 loss_function = "cos"           #cos or mse
