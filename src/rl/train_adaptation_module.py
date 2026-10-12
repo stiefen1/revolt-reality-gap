@@ -7,7 +7,8 @@ import torch as th
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
-from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
+#from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
+from cpprb import ReplayBuffer
 from tensordict import TensorDict
 from torchsummary import summary
 import pickle
@@ -135,7 +136,10 @@ optimizer.zero_grad()
 history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
 
 
-replay_buffer = TensorDictReplayBuffer(storage=LazyTensorStorage(buffer_size, device="cpu"), batch_size=batch_size)
+#replay_buffer = TensorDictReplayBuffer(storage=LazyTensorStorage(buffer_size, device="cpu"), batch_size=batch_size)
+replay_buffer = ReplayBuffer(buffer_size,
+                  env_dict = {"x": {"shape": (cnn_inn_channel, state_and_action_dim, history_length)},
+                             "y_true": {"shape": latent_space_dim}})
 
 # Run episode using trained model and train the adaptation module
 obs, info = env.reset()
@@ -150,9 +154,9 @@ def update():
     print("Starting updating")
     for i in range(update_steps):
         optimizer.zero_grad()
-        dataa = replay_buffer.sample()
-        x = dataa["x"].to(device)
-        y_truee = dataa["y_true"].to(device)
+        dataa = replay_buffer.sample(batch_size)
+        x = th.from_numpy(dataa["x"]).to(device)
+        y_truee = th.from_numpy(dataa["y_true"]).to(device)
         y_hatt = adaptation_net.forward(x)
         if(loss_function == "cos"):  
             loss = criterion_cosine(y_hatt, y_truee, label) #the third option is a label to specify that we use 1 - cos(x1, x2), see docs
@@ -197,10 +201,9 @@ for i in range(training_time_step):
     print("Before yhat")
     y_hat = adaptation_net.forward(t).detach()
     print("Before data")
-    data = TensorDict({"y_true":y_true.to("cpu"), "x":t.to("cpu")}, [1]).to("cpu")
-    print(data)
+    #data = TensorDict({"y_true":y_true.to("cpu"), "x":t.to("cpu")}, [1]).to("cpu")
     print("Before extend")
-    replay_buffer.extend(data)
+    replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu 
     #Use this predicted encoded information in the control system
     print("Before set pred.")
     feature_extractor.set_predicted_enc_prv_info(y_hat)
