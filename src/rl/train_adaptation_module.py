@@ -10,7 +10,7 @@ import torch.nn.functional as F
 #from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
 from cpprb import ReplayBuffer
 #from tensordict import TensorDict
-from torchsummary import summary
+#from torchsummary import summary
 import pickle
 import datetime
 from stable_baselines3.sac import SAC
@@ -120,13 +120,8 @@ adaptation_net = Nett(
         history_length = history_length, # how many state and action sequences to use
         history_width=state_and_action_dim,
 )
-print("before summary")
-print(summary(adaptation_net, input_size=(cnn_inn_channel, state_and_action_dim, history_length)))
-print("after summary")
+
 adaptation_net.to(device)
-
-
-
 
 criterion_mse = nn.MSELoss()
 criterion_cosine = nn.CosineEmbeddingLoss()
