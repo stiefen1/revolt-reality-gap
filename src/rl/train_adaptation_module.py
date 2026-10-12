@@ -123,6 +123,7 @@ adaptation_net.to(device)
 
 criterion_mse = nn.MSELoss()
 criterion_cosine = nn.CosineEmbeddingLoss()
+criterion_l1 = nn.L1Loss()
 optimizer = optim.SGD(adaptation_net.parameters(), lr=lr, momentum=momentum)
 optimizer.zero_grad()
 
@@ -155,6 +156,8 @@ def update():
             loss = criterion_cosine(y_hatt, y_truee, label) #the third option is a label to specify that we use 1 - cos(x1, x2), see docs
         elif(loss_function == "mse"):
             loss = criterion_mse(y_hatt, y_truee)
+        elif(loss_function == "l1"):
+            loss = criterion_l1(y_hatt, y_truee)
         loss.backward()
         loss_curve.append(loss.item())
         optimizer.step()
