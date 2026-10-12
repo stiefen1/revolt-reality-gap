@@ -120,8 +120,9 @@ adaptation_net = Nett(
         history_length = history_length, # how many state and action sequences to use
         history_width=state_and_action_dim,
 )
-
+print("before summary")
 print(summary(adaptation_net, input_size=(cnn_inn_channel, state_and_action_dim, history_length)))
+print("after summary")
 adaptation_net.to(device)
 
 
