@@ -5,7 +5,7 @@ import pickle
 import seaborn as sns
 import pandas as pd
 
-parent_folder = "logger/vanilla"
+parent_folder = "logger/damping"
 path_csv = []
 
 def list_files_walk(start_path='.'):

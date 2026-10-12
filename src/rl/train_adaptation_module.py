@@ -82,7 +82,7 @@ if(bool(combo)):
 
 
 
-path_to_weights = "models/hydro_params_and_time_consts/SAC/2026_09_22_15_20_53_task1/hydro_and_time_consts.zip"
+path_to_weights = "models/damping/SAC/2026_09_22_14_59_54_task6/damping.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 path_to_cfg_override = "configs/bench/benchmark_everything.yaml"
 
