@@ -121,7 +121,6 @@ adaptation_net = Nett(
 )
 
 print(summary(adaptation_net, input_size=(cnn_inn_channel, state_and_action_dim, history_length)))
-
 adaptation_net.to(device)
 
 
@@ -179,17 +178,23 @@ for i in range(training_time_step):
             delta_time = b_time-a_time
             millisec = int(delta_time.total_seconds() * 1000)
             print("Estimated total time: ", training_time_step/500 * millisec / 1000, " sec, ", training_time_step/500 * millisec / 1000 / 60, "mins")
+    
+    print("Before obs")
     #Training Adaptation module
     obs_tensor = th.tensor(np.array([obs])).to(device)
     
+    print("Before y_true")
     #Important to detach! We don't want backward pass from the feature extractor model!
     y_true = feature_extractor.get_enc_prv_info(obs_tensor).detach() #this is the true value the adaptation module needs to predict.
 
+    print("Before history")
     history = history.astype(np.float32())
     
     #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
     stacked = np.stack([[np.transpose(history, (1, 0))]]).astype(np.float32)
     t = th.from_numpy(stacked).to(device)
+    
+    print("Before yhat")
     y_hat = adaptation_net.forward(t).detach()
     data = TensorDict({"y_true":y_true, "x":t}, [1])
     replay_buffer.extend(data)
@@ -197,11 +202,13 @@ for i in range(training_time_step):
     feature_extractor.set_predicted_enc_prv_info(y_hat)
     del y_hat #Delete from the computational graph - not neccesary
     
+    print("Before predict")
     action, states = model.predict(obs, deterministic=True)
     
     if((i+1)%update_freq==0):#Time to update
         update()
     
+    print("Before step")
     obs, reward, terminated, truncated, info = env.step(action)
     #print("info obs", info["OBS"]["uvr"])
     uvr = np.array(info["OBS"]["uvr"])
