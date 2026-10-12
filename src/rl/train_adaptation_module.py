@@ -135,7 +135,7 @@ optimizer.zero_grad()
 history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
 
 
-replay_buffer = TensorDictReplayBuffer(storage=LazyTensorStorage(buffer_size), batch_size=batch_size)
+replay_buffer = TensorDictReplayBuffer(storage=LazyTensorStorage(buffer_size, device=device), batch_size=batch_size)
 
 # Run episode using trained model and train the adaptation module
 obs, info = env.reset()
