@@ -121,7 +121,7 @@ def build_slurm_script(cfg: dict) -> str:
         f"#SBATCH --nodes={hpc['nodes']}",
         f"#SBATCH --ntasks={hpc['ntasks']}",
         f"#SBATCH --cpus-per-task={hpc['cpus_per_task']}",
-        f"#SBATCH --gpus={hpc['gpus']}",
+        *([f"#SBATCH --gpus={hpc['gpus']}"] if hpc.get("gpus") else []),  # CPU-only jobs set gpus: 0.
         f"#SBATCH --mem={hpc['mem']}",
         f"#SBATCH --output={output_dir}/{log_suffix}.out",
         f"#SBATCH --error={output_dir}/{log_suffix}.err",
