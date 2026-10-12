@@ -106,7 +106,7 @@ model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=device)
 feature_extractor = model.actor.features_extractor
 feature_extractor.phase = 2 #Set the phase to 2.
 
-
+print("before adapt. net")
 
 # NN Initialization
 adaptation_net = Nett(
