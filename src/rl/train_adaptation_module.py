@@ -97,12 +97,15 @@ env = TrajTrackingEnv(
     cfg,
     render_mode="human",
 )
+print("before env")
 env = gym.wrappers.FlattenObservation(env)
-
+print("after env")
 # Load trained model
 
 device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
+print("before load")
 model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=device)
+print("after load")
 feature_extractor = model.actor.features_extractor
 feature_extractor.phase = 2 #Set the phase to 2.
 
