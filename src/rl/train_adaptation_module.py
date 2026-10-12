@@ -192,12 +192,12 @@ for i in range(training_time_step):
     
     #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
     stacked = np.stack([[np.transpose(history, (1, 0))]]).astype(np.float32)
-    t = th.from_numpy(stacked).to("cpu")
+    t = th.from_numpy(stacked).to(device)
     
     print("Before yhat")
     y_hat = adaptation_net.forward(t).detach()
     print("Before data")
-    data = TensorDict({"y_true":y_true.to("cpu"), "x":t}, [1]).to("cpu")
+    data = TensorDict({"y_true":y_true.to("cpu"), "x":t.to("cpu")}, [1]).to("cpu")
     print(data)
     print("Before extend")
     replay_buffer.extend(data)
