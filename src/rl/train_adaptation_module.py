@@ -11,6 +11,7 @@ from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
 from tensordict import TensorDict
 from torchsummary import summary
 import pickle
+import datetime
 from stable_baselines3.sac import SAC
 import numpy as np
 from pathlib import Path
@@ -76,6 +77,7 @@ if(bool(combo)):
     k = [tuple(kk) for kk in kkk]
     kernel_size = k
     mlp_net_size = combo["mlp_net_size"]
+    loss_function = combo["loss_function"]
 
 
 
@@ -146,7 +148,7 @@ index = 0
 
 label = th.ones(batch_size).to(device)
 def update():
-
+    print("Starting updating")
     for i in range(update_steps):
         optimizer.zero_grad()
         dataa = replay_buffer.sample()
@@ -160,14 +162,23 @@ def update():
         loss.backward()
         loss_curve.append(loss.item())
         optimizer.step()
+    print("Finished updating")
         
         
         
 
 print("You are now starting training, you will have ", training_time_step // max_iter, " different models, to few?")
-
+a_time = datetime.datetime.now()
+first_pass = True
 for i in range(training_time_step):
-    if(i%500==0):print(i, " out of ", training_time_step)
+    if((i+1)%500==0):
+        print(i+1, " out of ", training_time_step)
+        if(first_pass == True):
+            first_pass = False
+            b_time = datetime.datetime.now()
+            delta_time = b_time-a_time
+            millisec = int(delta_time.total_seconds() * 1000)
+            print("Estimated total time: ", training_time_step/500 * millisec / 1000, " sec, ", training_time_step/500 * millisec / 1000 / 60, "mins")
     #Training Adaptation module
     obs_tensor = th.tensor(np.array([obs])).to(device)
     
