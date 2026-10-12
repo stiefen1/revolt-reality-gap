@@ -23,20 +23,22 @@ import os, pathlib, argparse
 
 history_length = 10
 state_and_action_dim = 7
-training_time_step = 10000
-max_iter = 100 #How often should we reset. This number is only effective if <500
+training_time_step = 1000000 #1 mill
+max_iter = 200 #How often should we reset. This number is only effective if <500
 lr = 0.005
 momentum = 0.9
-buffer_size = 2000
+buffer_size = 10000 #Only train on the last 10 000 time steps
 batch_size = 256
+
 update_freq = 50 #update the adaptation module each 100 timestep
-update_steps = 10 #how many SGD steps to do each update?
+update_steps = 200 #how many SGD steps to do each update?
 
-kernel_size = [(1, 3), (7,5)]
+kernel_size = [(1, 3), (7,5)]   #CNN structure
+mlp_net_size = [32, 64, 32]     #MLP structure
 
-cnn_inn_channel = 1
+cnn_inn_channel = 1             #For 2d is this always 1
 latent_space_dim = 10
-loss_function = "cos"
+loss_function = "cos"           #cos or mse
 
 
 # Initialize the parser
@@ -73,6 +75,7 @@ if(bool(combo)):
     kkk = combo["kernel_size"]
     k = [tuple(kk) for kk in kkk]
     kernel_size = k
+    mlp_net_size = combo["mlp_net_size"]
 
 
 
@@ -86,6 +89,7 @@ path_to_cfg_override = "configs/bench/benchmark_everything.yaml"
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
 override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
 cfg = original_config | override_config
+cfg["action_repeat"] = 1 #Hard coded, but yeah
 env = TrajTrackingEnv(
     cfg,
     render_mode="human",
@@ -107,6 +111,7 @@ adaptation_net = Nett(
         cnn_kernel_size = kernel_size,
         #cnn_stride_size = cnn_stride_size,
         cnn_inn_channel = cnn_inn_channel,
+        mlp_net_size=mlp_net_size,
         #cnn_1d_or_2d=cnn_1d_or_2d, 
         latent_space_dim = latent_space_dim, #Output of this whole module
         history_length = history_length, # how many state and action sequences to use
@@ -148,7 +153,6 @@ def update():
         x = dataa["x"].to(device)
         y_truee = dataa["y_true"].to(device)
         y_hatt = adaptation_net.forward(x)
-        print()
         if(loss_function == "cos"):  
             loss = criterion_cosine(y_hatt, y_truee, label) #the third option is a label to specify that we use 1 - cos(x1, x2), see docs
         elif(loss_function == "mse"):

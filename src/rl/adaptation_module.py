@@ -22,7 +22,7 @@ class Nett(nn.Module):
         layers = []
         layer_0 = nn.Sequential(
             nn.Conv2d(cnn_inn_channel, cnn_inn_channel, kernel_size=cnn_kernel_size[0], stride=1, padding=0),
-            nn.ReLU(),
+            nn.LeakyReLU(),
         )
         
         layers.append(layer_0)
@@ -32,7 +32,7 @@ class Nett(nn.Module):
             n_in, n_out = n_out, n_
             layer_ = nn.Sequential(
                         nn.Conv2d(cnn_inn_channel, cnn_inn_channel, kernel_size = cnn_kernel_size[i], stride = 1, padding=0),
-                        nn.ReLU()
+                        nn.LeakyReLU()
                     )
             layers.append(layer_)
             i+=1
@@ -43,38 +43,37 @@ class Nett(nn.Module):
         layers.append(cnn_out)
         self.cnn = nn.Sequential(*layers)
         
-        
-        #print(th.rand(cnn_inn_channel, history_length).shape)
-        #Calculate shape, and do a linear projection
+
+        #Calculate shape of last layer, to do a linear projection
         with th.no_grad():
             n_flatten = self.cnn(
                 th.rand(1, cnn_inn_channel, history_width, history_length)
             ).shape[1]
 
-        
-        
+
         
         ########################    MLP
-        layers = []
-        layer_0 = nn.Sequential(
-            nn.Linear(n_flatten, mlp_net_size[0]),
-            nn.LeakyReLU()
-        )
-        layers.append(layer_0)
-        n_out = mlp_net_size[0]
-        for n_ in mlp_net_size[1:]:
-            n_in, n_out = n_out, n_
-            layer_ = nn.Sequential(
-                        nn.Linear(n_in, n_out),
-                        nn.LeakyReLU()
-                    )
-            layers.append(layer_)
-        
-        layers.append(nn.Sequential(nn.Linear(n_out, latent_space_dim), nn.Tanh())) #truncate it down to the latent space
-        self.mlp = nn.Sequential(*layers)
-        
-        #Final linear projection!
-        # self.linear = nn.Sequential(nn.Linear(n_flatten, latent_space_dim), nn.Tanh())
+        if(len(mlp_net_size) > 0):
+            layers = []
+            layer_0 = nn.Sequential(
+                nn.Linear(n_flatten, mlp_net_size[0]),
+                nn.LeakyReLU()
+            )
+            layers.append(layer_0)
+            n_out = mlp_net_size[0]
+            for n_ in mlp_net_size[1:]:
+                n_in, n_out = n_out, n_
+                layer_ = nn.Sequential(
+                            nn.Linear(n_in, n_out),
+                            nn.LeakyReLU()
+                        )
+                layers.append(layer_)
+            
+            layers.append(nn.Sequential(nn.Linear(n_out, latent_space_dim), nn.Tanh())) #truncate it down to the latent space
+            self.mlp = nn.Sequential(*layers)
+        else: #No MLP = only one last linear            
+            #Final linear projection!
+            self.mlp = nn.Sequential(nn.Linear(n_flatten, latent_space_dim), nn.Tanh())
 
     def forward(self, x):
         return self.mlp(self.cnn(x))
