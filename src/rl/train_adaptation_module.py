@@ -135,7 +135,7 @@ optimizer.zero_grad()
 history = np.zeros((history_length, state_and_action_dim)) #Considering history is uvr, and actions 2x angles, 2x propeller speeds.
 
 
-replay_buffer = TensorDictReplayBuffer(storage=LazyTensorStorage(buffer_size, device=device), batch_size=batch_size)
+replay_buffer = TensorDictReplayBuffer(storage=LazyTensorStorage(buffer_size, device="cpu"), batch_size=batch_size)
 
 # Run episode using trained model and train the adaptation module
 obs, info = env.reset()
@@ -192,12 +192,12 @@ for i in range(training_time_step):
     
     #Transpose the history, s.t we have time series on the x-axis, and action-state on the y-axis.
     stacked = np.stack([[np.transpose(history, (1, 0))]]).astype(np.float32)
-    t = th.from_numpy(stacked).to(device)
+    t = th.from_numpy(stacked).to("cpu")
     
     print("Before yhat")
     y_hat = adaptation_net.forward(t).detach()
     print("Before data")
-    data = TensorDict({"y_true":y_true, "x":t}, [1]).to(device)
+    data = TensorDict({"y_true":y_true.to("cpu"), "x":t}, [1]).to("cpu")
     print(data)
     print("Before extend")
     replay_buffer.extend(data)
