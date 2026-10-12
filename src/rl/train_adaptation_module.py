@@ -196,10 +196,14 @@ for i in range(training_time_step):
     
     print("Before yhat")
     y_hat = adaptation_net.forward(t).detach()
+    print("Before data")
     data = TensorDict({"y_true":y_true, "x":t}, [1])
+    print("Before extend")
     replay_buffer.extend(data)
     #Use this predicted encoded information in the control system
+    print("Before set pred.")
     feature_extractor.set_predicted_enc_prv_info(y_hat)
+    print("Before del")
     del y_hat #Delete from the computational graph - not neccesary
     
     print("Before predict")
