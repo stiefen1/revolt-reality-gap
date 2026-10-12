@@ -9,7 +9,7 @@ import torch.optim as optim
 import torch.nn.functional as F
 #from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
 from cpprb import ReplayBuffer
-from tensordict import TensorDict
+#from tensordict import TensorDict
 from torchsummary import summary
 import pickle
 import datetime
