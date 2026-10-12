@@ -7,10 +7,7 @@ import torch as th
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
-#from torchrl.data import LazyTensorStorage, TensorDictReplayBuffer
 from cpprb import ReplayBuffer
-#from tensordict import TensorDict
-#from torchsummary import summary
 import pickle
 import datetime
 from stable_baselines3.sac import SAC
@@ -25,7 +22,7 @@ import os, pathlib, argparse
 
 history_length = 10
 state_and_action_dim = 7
-training_time_step = 1000000 #1 mill
+training_time_step = 10000 #1 mill
 max_iter = 200 #How often should we reset. This number is only effective if <500
 lr = 0.005
 momentum = 0.9
