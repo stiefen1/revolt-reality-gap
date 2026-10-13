@@ -2,7 +2,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 import pickle
-import seaborn as sns
+
 
 parent_folder = "benchmark/23_sept/benchmark/everything"
 path_pkl = []
@@ -19,6 +19,7 @@ list_files_walk(parent_folder)
 
 d = {}
 for p in path_pkl:
+    print(p)
     with open(p, "rb") as file:
         t = pickle.load(file)
         d = d | t
@@ -58,9 +59,8 @@ for k, v in d.items():
     index2 = 0
     
     for task, j in v.items():
-        print(task)
+        print(k, " ", task)
         for metric, episodes in j.items():
-            print(metric)
             if(metric == "rewards"):
                 for e, value in episodes.items():
                     reward_values.append(value)

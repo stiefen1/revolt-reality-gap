@@ -2,10 +2,9 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 import pickle
-import seaborn as sns
 import pandas as pd
 
-parent_folder = "logger/damping"
+parent_folder = "logger/grand_mama"
 path_csv = []
 
 def list_files_walk(start_path='.'):

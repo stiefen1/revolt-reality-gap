@@ -26,12 +26,13 @@ training_time_step = 1000000 #1 mill
 max_iter = 200 #How often should we reset. This number is only effective if <500
 update_freq = 50 #update the adaptation module each 100 timestep
 update_steps = 200 #how many SGD steps to do each update?
+add_to_replay_buffer_freq = 50 #How often (time steps) should we add new entry to the replay buffer? To avoid two consecutive datapoints to be almost exactly alike. 
 
 
 lr = 0.005
 momentum = 0.9
 buffer_size = 10000 #Only train on the last 10 000 time steps
-batch_size = 512
+batch_size = 256
 kernel_size = [(1, 3), (7,5)]   #CNN structure
 mlp_net_size = [32, 64, 32]     #MLP structure
 cnn_inn_channel = 1             #For 2d is this always 1
@@ -190,20 +191,24 @@ for i in range(training_time_step):
 
     y_hat = adaptation_net.forward(t).detach()
 
-    replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu 
+    if((i+1)%add_to_replay_buffer_freq == 0):
+        replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu 
+        
     #Use this predicted encoded information in the control system
     feature_extractor.set_predicted_enc_prv_info(y_hat)
     del y_hat #Delete from the computational graph - not neccesary
 
-    action, states = model.predict(obs, deterministic=True)
-    
+
+
     if((i+1)%update_freq==0):#Time to update
         update()
+        
+        
+    action, states = model.predict(obs, deterministic=True)
     
-
     obs, reward, terminated, truncated, info = env.step(action)
     #print("info obs", info["OBS"]["uvr"])
-    uvr = np.array(info["OBS"]["uvr"])
+    uvr = np.array(info["OBS"]["uvr"]) #Observed uvr => KF estimated
     #uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
     history[1:, :] = history[0:history_length - 1, :]
     history[0, :] = np.array([*uvr, *action])

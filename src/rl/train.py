@@ -140,7 +140,7 @@ if __name__ == "__main__":
     #observation_space_ordinary_dim = env_cfg["dimentions"]["observation_space_ordinary_dimention"]
     
     #Count dimention in both prv info and ordinary obs space
-    prv_info_bucket = ["time_constants", "wind_coef", "mass_matrix", "coriolis_matrix_no_munk_moment", "munk_moment", "damping_matrix", "thrust_power_coef"]
+    prv_info_bucket = ["rel_wind_uv", "time_constants", "wind_coef", "mass_matrix", "coriolis_matrix_no_munk_moment", "munk_moment", "damping_matrix", "thrust_power_coef"]
     obs_space_full = env_cfg["observation_space"]
     observation_space_names_and_dim = {}
     count_full_dim = 0

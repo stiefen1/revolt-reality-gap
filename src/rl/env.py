@@ -434,7 +434,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                     obs_range["max"]
                 ).astype(np.float32)
             }
-
         return out
 
     def init_observation_space(self) -> None:
@@ -582,7 +581,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.current_text.set_position((current_coords[2] + 0.02, current_coords[3] + 0.02))
         self.current_text.set_text(f'Current: {self.current.norm:.1f} m/s')
 
-        self.ax.set_title(f"Step: {self._step} | Time: {self._step * self.action_repeat * self.dt} | V_des: {self.V_des[0]:.1f} | V: {np.linalg.norm(self.own_vessel.states[6:8]):.1f}")
+        self.ax.set_title(f"Step: {self._step} | Time: {(self._step * self.action_repeat * self.dt):.1f} | V_des: {self.V_des[0]:.1f} | V: {np.linalg.norm(self.own_vessel.states[6:8]):.1f}")
         self.fig.canvas.draw()
         self.fig.canvas.flush_events()
 

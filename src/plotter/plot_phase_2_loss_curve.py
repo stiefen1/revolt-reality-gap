@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import os
 import numpy as np
 
-parent_folder = "logger/phase_2_loss/experiment_3/"
+parent_folder = "logger/phase_2_loss/experiment_5/"
 path_pkl = []
 # path_pkl = ["benchmark/23_sept/everything.pkl"]
 
@@ -19,6 +19,9 @@ list_files_walk(parent_folder)
 fig_mse, ax_mse = plt.subplots()
 fig_cos, ax_cos = plt.subplots()
 fig_l1, ax_l1 = plt.subplots()
+fig_mse.suptitle("MSE Loss")
+fig_cos.suptitle("Cos Loss")
+fig_l1.suptitle("L1 Loss")
 i = 0
 def moving_average(a, n=3):
     ret = np.cumsum(a, dtype=float)
@@ -31,11 +34,11 @@ for p in path_pkl:
     with open(p, 'rb') as file:
         loss = pickle.load(file)
     if(word[-1][-9:-6] == "cos"):
-        ax_cos.plot(moving_average(loss, 200), label=str(i))
+        ax_cos.plot(moving_average(loss, 3), label=str(i))
     if(word[-1][-9:-6] == "mse"):
-        ax_mse.plot(moving_average(loss, 200), label=str(i))
+        ax_mse.plot(moving_average(loss, 3), label=str(i))
     if(word[-1][-8:-6] == "l1"):
-        ax_l1.plot(moving_average(loss, 200), label=str(i))
+        ax_l1.plot(moving_average(loss, 3), label=str(i))
     print(i, " ", p)
     i+=1
 # ax_mse.savefig("figures/phase_2_loss.png")

@@ -79,8 +79,9 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.0009, 0.002]
-      rl.custom_features_extraction.latent_space_dim: [10, 12]
+      rl.alg.hyperparams.learning_rate: [0.002]
+      rl.custom_features_extraction.latent_space_dim: [10]
+      env.wpts_space_multiplicator: [3, 5, 7]
       #rl.alg.hyperparams.learning_rate: [0.0002, 0.0005]
       #rl.alg.hyperparams.batch_size: [256, 512, 1024]
       #rl.alg.hyperparams.train_freq: [1, 20]
@@ -100,7 +101,7 @@ env: # Configuration of training environment
   reward_params:
     mu_path: 1.0
     mu_speed: 2.0
-    mu_power: 0.0 #Original 6.0
+    mu_power: 6.0 #Original 6.0
     lambda_path: 0.2
     lambda_speed: 2.0
     lambda_power: 5.0
@@ -113,8 +114,7 @@ env: # Configuration of training environment
     speed_error: [[-3.0, -3.0], [3.0, 3.0]]
     azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
     thruster_speeds: [[0, 0], [96.225, 96.225]]
-    rel_current_uv: [[-5, -5], [5, 5]]                                #Optional 
-    rel_wind_uv: [[-5, -5], [5, 5]]                                  #Optional 
+    rel_current_uv: [[-5, -5], [5, 5]]                                #Optional  
     #rel_wind_V_squared_and_gamma: [[0, -3.14159], [25, 3.14159]]
     #rel_wind_V_squared_and_cos_sin_gamma: [[0, -1, -1, -1], [25, 1, 1, 1]]
     #rel_u_times_v: [[-25], [25]]
@@ -127,6 +127,7 @@ env: # Configuration of training environment
     #         These guys are used for priveleged information
     #
     time_constants: [[1,1,3,3], [3,3, 10, 10]] #Tn and Ta respectivly
+    rel_wind_uv: [[-5, -5], [5, 5]]     
     wind_coef: [[0.4, 0.6, 0.05, 0.3, 1.4], [0.6, 0.8, 0.1, 0.4, 1.6]] #cx, cy, cn, proj_area_f, proj_area_l
     mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
     coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)

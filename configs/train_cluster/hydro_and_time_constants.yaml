@@ -77,8 +77,9 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.0009, 0.002]
-      rl.custom_features_extraction.net_size: [[32, 32], [64, 32], [64, 64]]
+      rl.alg.hyperparams.learning_rate: [0.002]
+      rl.custom_features_extraction.net_size: [[32, 32]]
+      env.wpts_space_multiplicator: [3, 5, 7]
 
   launcher:
     kind: python
@@ -96,7 +97,7 @@ env: # Configuration of training environment
     mu_path: 1.0
     mu_speed: 2.0
     mu_power: 6 #original 6
-    lambda_path: 0.9 #original ?
+    lambda_path: 0.2 #original ?
     lambda_speed: 2.0
     lambda_power: 5.0
 

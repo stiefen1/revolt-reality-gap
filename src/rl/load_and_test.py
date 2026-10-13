@@ -10,6 +10,7 @@ from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 
 #path_to_weights = "C:\\Users\\Syver\\OneDrive - NTNU\\høst 26\\prosjektoppgave\\Repo\\revolt-reality-gap\\models\\SAC\\2026_08_24_10_54_21_task3\\demo_cluster.zip"
+path_to_weights = "models/damping/SAC/2026_09_22_14_59_54_task6/damping.zip"
 path_to_weights = "models/grand_mama/SAC/2026_09_23_14_32_52_task1/grand_mama.zip"
 #path_to_weights = "models/eksperiment_14_sept/models/vanilla/SAC/2026_09_14_11_06_08_task0/vanilla.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
@@ -20,6 +21,9 @@ path_to_cfg_override = "configs/bench/benchmark_everything.yaml"
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
 override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
 cfg = original_config | override_config
+cfg["action_repeat"] = 1 #default
+cfg["wpts_space_multiplicator"] *= 5 #Temp! #this is to emulate training 
+
 env = TrajTrackingEnv(
     cfg,
     render_mode="human",
@@ -32,7 +36,7 @@ print(type(model.actor.features_extractor))
 import numpy as np
 # Run episode using trained model
 obs, info = env.reset()
-for _ in range(1000):
+for _ in range(2000):
     action, states = model.predict(obs, deterministic=True)
     obs, reward, terminated, truncated, info = env.step(action)
     #print("distance ", info["AE"]["d"], " , SE: ", info["AE"]["se"])

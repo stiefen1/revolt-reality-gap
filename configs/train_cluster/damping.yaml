@@ -76,9 +76,10 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.0008, 0.002, 0.004] 
+      rl.alg.hyperparams.learning_rate: [0.004] 
       rl.custom_features_extraction.latent_space_dim: [10]
-      rl.custom_features_extraction.net_size: [[32, 32], [64, 32], [64, 64]]
+      rl.custom_features_extraction.net_size: [[32, 32]]
+      env.wpts_space_multiplicator: [3, 5, 7]
 
   launcher:
     kind: python
