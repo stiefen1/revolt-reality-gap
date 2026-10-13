@@ -79,9 +79,9 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.002]
+      rl.alg.hyperparams.learning_rate: [0.0008, 0.002]
       rl.custom_features_extraction.latent_space_dim: [10]
-      env.wpts_space_multiplicator: [3, 5, 7]
+      env.wpts_space_multiplicator: [5]
       #rl.alg.hyperparams.learning_rate: [0.0002, 0.0005]
       #rl.alg.hyperparams.batch_size: [256, 512, 1024]
       #rl.alg.hyperparams.train_freq: [1, 20]
@@ -199,11 +199,11 @@ env: # Configuration of training environment
           min: 0.05
           max: 0.1
         proj_area_f:
-          used: 0
+          used: 1
           min: 0.3
           max: 0.4
         proj_area_l:
-          used: 0
+          used: 1
           min: 1.4
           max: 1.6
         m:

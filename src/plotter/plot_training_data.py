@@ -4,8 +4,9 @@ import matplotlib.pyplot as plt
 import pickle
 import pandas as pd
 
-parent_folder = "logger/hydro_and_time_consts"
+parent_folder = "logger/logger_13_okt/"
 path_csv = []
+group_similar_models_by_color = True
 
 def list_files_walk(start_path='.'):
     for root, dirs, files in os.walk(start_path):
@@ -37,14 +38,22 @@ for p in path_csv:
         i_color += 1
         all_models.append(w)
     previous_w = w
-    # ax.plot(d[p]["time/total_timesteps"].to_numpy(), d[p]["rollout/ep_rew_mean"].to_numpy(), c=mcolors[i_color])
-    ax.plot(d[p]["time/total_timesteps"].to_numpy(), d[p]["rollout/ep_rew_mean"].to_numpy(), label=str(i))
+    if(group_similar_models_by_color):
+        ax.plot(d[p]["time/total_timesteps"].to_numpy(), d[p]["rollout/ep_rew_mean"].to_numpy(), c=mcolors[i_color])
+    else:
+        ax.plot(d[p]["time/total_timesteps"].to_numpy(), d[p]["rollout/ep_rew_mean"].to_numpy(), label=str(i))
     print(i, " ", p)
     i += 1
 
-    
-fig.legend(loc="upper left")
-# ax.legend(all_models, loc="upper left")
+if(group_similar_models_by_color):
+    ax.legend(all_models, loc="upper left")
+    index=0
+    for _ in all_models:
+        leg = ax.get_legend()
+        leg.legend_handles[index].set_color(mcolors[index])
+        index += 1
+else:
+    fig.legend(loc="upper left")
 plt.show()
 
 # print(path_csv)
