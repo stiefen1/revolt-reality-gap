@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import pickle
 import pandas as pd
 
-parent_folder = "logger/grand_mama"
+parent_folder = "logger/hydro_and_time_consts"
 path_csv = []
 
 def list_files_walk(start_path='.'):
