@@ -17,23 +17,23 @@ from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 from src.rl.adaptation_module import Nett
 import os, pathlib, argparse
+import matplotlib.pyplot as plt
 
 
 history_length = 10
-state_and_action_dim = 7
+state_and_action_dim = 13 #4 actions + 9 states
 training_time_step = 1000000 #1 mill
 max_iter = 200 #How often should we reset. This number is only effective if <500
-update_freq = 50 #update the adaptation module each 100 timestep
-update_steps = 200 #how many SGD steps to do each update?
-add_to_replay_buffer_freq = 26 #How often (time steps) should we add new entry to the replay buffer? To avoid two consecutive datapoints to be almost exactly alike. 
-
+update_steps = 10 #how many SGD steps to do each update?
+add_to_replay_buffer_freq = 51 #How often (time steps) should we add new entry to the replay buffer? To avoid two consecutive datapoints to be almost exactly alike. 
+buffer_size = 128 #Only train on the 
+batch_size = 128
+time_to_update = 1*buffer_size #How many new entries (out of rb_size) before updating. 10% new data => update
 
 lr = 0.001
 momentum = 0.9
-buffer_size = 256 #Only train on the 
-batch_size = 32
-kernel_size = [(1, 3), (7,5)]   #CNN structure
-mlp_net_size = [32, 64, 32]     #MLP structure
+kernel_size = [(1, 3), (13,5)]   #CNN structure
+mlp_net_size = [64, 32]     #MLP structure
 cnn_inn_channel = 1             #For 2d is this always 1
 latent_space_dim = 10
 loss_function = "cos"           #cos or mse
@@ -105,7 +105,7 @@ env = gym.wrappers.FlattenObservation(env)
 device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
 model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=device)
 feature_extractor = model.actor.features_extractor
-feature_extractor.phase = 2 #Set the phase to 2.
+feature_extractor.phase = 2 #Set the phase to 2. i.e the controller use the predicted latent space
 
 
 # NN Initialization
@@ -141,10 +141,9 @@ replay_buffer = ReplayBuffer(buffer_size,
 # Run episode using trained model and train the adaptation module
 obs, info = env.reset()
 loss_curve = []
-loss_curves_history = []
+acc_loss_curve = []
 
 index = 0
-
 
 label = th.ones(batch_size).to(device)
 def update():
@@ -162,18 +161,24 @@ def update():
             loss = criterion_l1(y_hatt, y_truee)
         loss.backward()
         loss_curve.append(loss.item())
+        acc_loss_curve.append(loss.item())
+        print(loss.item())
         optimizer.step()
         
-        
+
         
 
 print("You are now starting training, you will have ", training_time_step // max_iter, " different models, to few?")
 a_time = datetime.datetime.now()
 first_pass = True
-size_of_rb = 0
+unseen_sample_index = 0
 for i in range(training_time_step):
+    if((i+1)%100000):
+        with open('logger/phase_2_loss/intermediate/' + str(i) + '.pkl', 'wb') as file:
+            pickle.dump(loss_curve, file)
     if((i+1)%500==0):
-        print(i+1, " out of ", training_time_step)
+        print(i+1, " out of ", training_time_step, " loss: ", np.mean(acc_loss_curve))
+        acc_loss_curve = []
         if(first_pass == True):
             first_pass = False
             b_time = datetime.datetime.now()
@@ -196,7 +201,8 @@ for i in range(training_time_step):
 
     if((i+1)%add_to_replay_buffer_freq == 0):
         replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu
-        size_of_rb += 1
+        unseen_sample_index += 1
+
         
     #Use this predicted encoded information in the control system
     feature_extractor.set_predicted_enc_prv_info(y_hat)
@@ -204,8 +210,9 @@ for i in range(training_time_step):
 
 
 
-    if((i+1)%update_freq==0):#Time to update
+    if(unseen_sample_index > time_to_update): #RB has now exceeded the given percentage => time to update
         update()
+        unseen_sample_index = 0
         
         
     action, states = model.predict(obs, deterministic=True)
@@ -213,9 +220,13 @@ for i in range(training_time_step):
     obs, reward, terminated, truncated, info = env.step(action)
     #print("info obs", info["OBS"]["uvr"])
     uvr = np.array(info["OBS"]["uvr"]) #Observed uvr => KF estimated
+    azimuth_angles = np.array(info["OBS"]["azimuth_angles"])
+    thruster_speeds = np.array(info["OBS"]["thruster_speeds"])
+    rel_current_uv = np.array(info["OBS"]["rel_current_uv"])
+    
     #uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
     history[1:, :] = history[0:history_length - 1, :]
-    history[0, :] = np.array([*uvr, *action])
+    history[0, :] = np.array([*uvr, *action, *rel_current_uv, *azimuth_angles, *thruster_speeds])
     index += 1
     #env.render()
     if terminated or truncated or index > max_iter:
