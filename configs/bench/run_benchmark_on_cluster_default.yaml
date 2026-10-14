@@ -1,0 +1,29 @@
+
+
+hpc:
+  partition: GPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/benchmarking/
+    job_name: demo_array
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    params: # Launch one training for each combination of parameters
+      word_of_interest: [['models/coriolis_mass/SAC/2026_10_13_12_14_02_task0/coriolis_mass.zip'], ['models/damping/SAC/2026_10_13_12_14_02_task0/damping.zip'], ['models/grand_mama/SAC/2026_10_13_17_07_27_task0/grand_mama.zip'], ['models/hydro_params/SAC/2026_10_13_12_14_32_task0/hydro_params.zip'], ['models/hydro_params_and_time_consts/SAC/2026_10_13_12_14_10_task0/hydro_and_time_consts.zip'], ['models/vanilla/SAC/2026_10_13_12_14_36_task0/vanilla.zip']]
+      #word_of_interest: [['models/coriolis_mass/SAC/2026_09_22_14_59_53_task8/coriolis_mass.zip'],['models/damping/SAC/2026_09_22_14_59_54_task8/damping.zip'],['models/hydro_params/SAC/2026_09_22_15_20_54_task7/hydro_params.zip'],['models/hydro_params_and_time_consts/SAC/2026_09_22_15_20_53_task1/hydro_and_time_consts.zip']]
+  launcher:
+    kind: python
+    command: python -m src.benchmarking.benchmark -c configs/bench/benchmark_default.yaml
