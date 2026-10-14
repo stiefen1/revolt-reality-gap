@@ -114,7 +114,6 @@ def benchmark_model(path_to_weights):
 d = defaultdict(dict)
 # print(word_of_interest)
 for p in path_to_weights_zip:
-    p = p[0]
     print("path to zip ", p)
     #print("Going through ", counter, " out of ", len(path_to_weights_zip))
     # words = p.split('\\') #local
