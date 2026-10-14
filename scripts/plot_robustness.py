@@ -2,9 +2,8 @@
 
 Combines several result folders of scripts/evaluate_runs.py, each evaluated
 under a different condition (e.g. stronger current), into one figure with
-three panels: mean episode reward, CVaR 20% and CVaR 10%, each with its 95%
-bootstrap confidence band. This is the robustness comparison of the RARL
-paper (reward against changed test conditions).
+three panels: expected return, CVaR 20% and CVaR 10%, each with its 95%
+bootstrap confidence band.
 
 Writes <out>.png and <out>.csv (the combined group summaries).
 
@@ -23,55 +22,37 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from plot_style import INK_SECONDARY, apply_style, group_color, order_groups
+from plot_style import order_groups
 
-PANELS = [("mean_reward", "mean", "Mean episode reward"),
-          ("cvar20", "cvar20", "CVaR 20%: mean of the worst 20% of episodes"),
-          ("cvar10", "cvar10", "CVaR 10%: mean of the worst 10% of episodes")]
+parser = argparse.ArgumentParser()
+parser.add_argument("results", nargs="+", metavar="FOLDER=VALUE")
+parser.add_argument("--xlabel", default="Test condition")
+parser.add_argument("--out", default="plots/robustness", help="Output path without extension")
+args = parser.parse_args()
 
+frames = []
+for item in args.results:
+    folder, value = item.rsplit("=", 1)
+    frames.append(pd.read_csv(Path(folder) / "summary_groups.csv").assign(condition=float(value)))
+data = pd.concat(frames).sort_values("condition")
+out = Path(args.out)
+out.parent.mkdir(parents=True, exist_ok=True)
+data.to_csv(out.with_suffix(".csv"), index=False)
 
-def load(results: list[str]) -> pd.DataFrame:
-    frames = []
-    for item in results:
-        folder, sep, value = item.rpartition("=")
-        if not sep:
-            sys.exit(f"Expected <result folder>=<condition value>, got {item!r}")
-        summary = Path(folder) / "summary_groups.csv"
-        if not summary.is_file():
-            sys.exit(f"{summary} not found; run scripts/evaluate_runs.py --out {folder} first")
-        frames.append(pd.read_csv(summary).assign(condition=float(value), result_dir=folder))
-    return pd.concat(frames, ignore_index=True).sort_values("condition")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("results", nargs="+", metavar="FOLDER=VALUE",
-                        help="Result folder of evaluate_runs.py and its condition value")
-    parser.add_argument("--xlabel", default="Test condition")
-    parser.add_argument("--out", default="plots/robustness", help="Output path without extension")
-    args = parser.parse_args()
-
-    apply_style()
-    data = load(args.results)
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    data.to_csv(out.with_suffix(".csv"), index=False)
-
-    fig, axes = plt.subplots(1, len(PANELS), figsize=(15, 4.4))
-    for ax, (column, stat, title) in zip(axes, PANELS):
-        for group in order_groups(data["group"]):
-            rows = data[data["group"] == group]
-            color = group_color(group)
-            ax.fill_between(rows["condition"], rows[f"{stat}_ci95_low"], rows[f"{stat}_ci95_high"],
-                            color=color, alpha=0.18, linewidth=0)
-            ax.plot(rows["condition"], rows[column], color=color, marker="o", markersize=5, label=group)
-        ax.set_title(title, loc="left", fontsize=11)
-        ax.set_xlabel(args.xlabel)
-        ax.set_ylabel("Episode reward (sum over steps)")
-        ax.set_xticks(sorted(data["condition"].unique()))
-    axes[-1].legend(loc="upper left", bbox_to_anchor=(1.02, 1))
-    fig.text(0.01, 0.01, "Line: group statistic over seeds. Band: 95% bootstrap confidence interval.",
-             fontsize=8, color=INK_SECONDARY)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(out.with_suffix(".png"))
-    print(f"Saved {out.with_suffix('.png')} and {out.with_suffix('.csv')}")
+# (column, CI prefix, title)
+panels = [("mean_reward", "mean", "Expected return"),
+          ("cvar20", "cvar20", "CVaR 20% (worst 20% of episodes)"),
+          ("cvar10", "cvar10", "CVaR 10% (worst 10% of episodes)")]
+fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+for ax, (column, ci, title) in zip(axes, panels):
+    for group in order_groups(data["group"]):
+        rows = data[data["group"] == group]
+        ax.plot(rows["condition"], rows[column], marker="o", label=group)
+        ax.fill_between(rows["condition"], rows[f"{ci}_ci95_low"], rows[f"{ci}_ci95_high"], alpha=0.2)
+    ax.set_title(title)
+    ax.set_xlabel(args.xlabel)
+    ax.set_ylabel("Episode reward")
+axes[0].legend()
+fig.tight_layout()
+fig.savefig(out.with_suffix(".png"), dpi=150)
+print(f"Saved {out.with_suffix('.png')} and {out.with_suffix('.csv')}")
