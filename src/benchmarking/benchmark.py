@@ -53,24 +53,10 @@ if task_id_str is not None and args.combinations is not None:
 cfg = cfg.as_dict()
 experiment_name = cfg["experiment_name"]
 
-#benchmark_dict = EnvCfg.from_yaml(path_to_benchmark_cfg).as_dict()
-#Hyper - params
-# parent_folder = "models\\eksperiment_17_sept"
-# word_of_interest = cfg['word_of_interest']
-# word_of_interest = ["adaptive_big_grand_mama2"]
 
-# path_to_weights_zip = []
+
 path_to_weights_zip = cfg['word_of_interest']
 
-# def list_files_walk(start_path='.'):
-#     for root, dirs, files in os.walk(start_path):
-#         for file in files:
-#             s = os.path.join(root, file)
-#             if(s[-4:] == ".zip"):
-#                 path_to_weights_zip.append(s)
-
-# Add all models to path to weights_zip
-# list_files_walk(parent_folder)
 
 
 def benchmark_model(path_to_weights):
@@ -128,6 +114,7 @@ def benchmark_model(path_to_weights):
 d = defaultdict(dict)
 # print(word_of_interest)
 for p in path_to_weights_zip:
+    p = p[0]
     print("path to zip ", p)
     #print("Going through ", counter, " out of ", len(path_to_weights_zip))
     # words = p.split('\\') #local

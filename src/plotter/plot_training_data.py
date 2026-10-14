@@ -4,9 +4,9 @@ import matplotlib.pyplot as plt
 import pickle
 import pandas as pd
 
-parent_folder = "logger/logger_13_okt/"
+parent_folder = "logger/logger_13_okt/grandma_old"
 path_csv = []
-group_similar_models_by_color = True
+group_similar_models_by_color = False
 
 def list_files_walk(start_path='.'):
     for root, dirs, files in os.walk(start_path):

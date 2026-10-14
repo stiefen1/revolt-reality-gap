@@ -1,7 +1,7 @@
 
 
 env:
-  word_of_interest: 'vanilla'
+  word_of_interest: [['models/models_13_okt/models/vanilla/SAC/2026_10_13_12_14_36_task0/vanilla.zip']]
   experiment_name: 'everything'
   odm: # Operational Domain Model
     seed: 42

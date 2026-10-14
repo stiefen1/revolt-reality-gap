@@ -19,20 +19,19 @@ from src.rl.adaptation_module import Nett
 import os, pathlib, argparse
 
 
-
 history_length = 10
 state_and_action_dim = 7
 training_time_step = 1000000 #1 mill
 max_iter = 200 #How often should we reset. This number is only effective if <500
 update_freq = 50 #update the adaptation module each 100 timestep
 update_steps = 200 #how many SGD steps to do each update?
-add_to_replay_buffer_freq = 50 #How often (time steps) should we add new entry to the replay buffer? To avoid two consecutive datapoints to be almost exactly alike. 
+add_to_replay_buffer_freq = 26 #How often (time steps) should we add new entry to the replay buffer? To avoid two consecutive datapoints to be almost exactly alike. 
 
 
-lr = 0.005
+lr = 0.001
 momentum = 0.9
-buffer_size = 10000 #Only train on the last 10 000 time steps
-batch_size = 256
+buffer_size = 256 #Only train on the 
+batch_size = 32
 kernel_size = [(1, 3), (7,5)]   #CNN structure
 mlp_net_size = [32, 64, 32]     #MLP structure
 cnn_inn_channel = 1             #For 2d is this always 1
@@ -84,15 +83,18 @@ if(bool(combo)):
 
 
 
-path_to_weights = "models/damping/SAC/2026_09_22_14_59_54_task6/damping.zip"
+path_to_weights = "models/models_13_okt/models/damping/SAC/2026_10_13_12_14_02_task1/damping.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
-path_to_cfg_override = "configs/bench/benchmark_everything.yaml"
+#path_to_cfg_override = "configs/bench/benchmark_hydro.yaml"
 
 
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
-override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
-cfg = original_config | override_config
-cfg["action_repeat"] = 1 #Hard coded, but yeah
+#override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
+cfg = original_config
+#cfg = original_config | override_config
+cfg["action_repeat"] = 1 #default
+cfg["wpts_space_multiplicator"] *= 5 #This is to remain the same look ahead distance for the way points.
+
 env = TrajTrackingEnv(
     cfg,
     render_mode="human",
@@ -168,6 +170,7 @@ def update():
 print("You are now starting training, you will have ", training_time_step // max_iter, " different models, to few?")
 a_time = datetime.datetime.now()
 first_pass = True
+size_of_rb = 0
 for i in range(training_time_step):
     if((i+1)%500==0):
         print(i+1, " out of ", training_time_step)
@@ -192,7 +195,8 @@ for i in range(training_time_step):
     y_hat = adaptation_net.forward(t).detach()
 
     if((i+1)%add_to_replay_buffer_freq == 0):
-        replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu 
+        replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu
+        size_of_rb += 1
         
     #Use this predicted encoded information in the control system
     feature_extractor.set_predicted_enc_prv_info(y_hat)
