@@ -1,4 +1,4 @@
-from rl.controller import RLTrajTrackingController
+from src.rl.controller import RLTrajTrackingController
 from stable_baselines3.sac import SAC
 from typing import Tuple, Optional
 

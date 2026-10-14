@@ -68,12 +68,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.init_action_space()
         self.init_observation_space() # override arguments provided in cfg (.json has priority over .yaml) 
 
-        # Rendering 
-        self.fig = None
-        self.ax = None
-        self.vessel_plot = None
+        
 
-    def reset(self, seed: int | None = None, options: Dict | None = None) -> Tuple[Dict, Dict]:
+    def reset(self, *args, seed: int | None = None, options: Dict | None = None) -> Tuple[Dict, Dict]:
         """
         Start a new episode.
 
@@ -84,13 +81,29 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             Tuple: (observation, info) for the initial state
         """
         # IMPORTANT: Must call this first to seed the random number generator
-        super().reset(seed=seed, options=options)
+        super().reset(*args, seed=seed, options=options)
         self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
 
         # Sample scenario
         self.cfg.reset(seed=seed)
         scenario = self.cfg(n=1)[0]
-        odm = scenario["odm"]
+        self._build_env(scenario, seed=seed)
+
+        observation = self._get_obs()
+        info = self._get_info()
+
+        # Reset figure
+        self.fig = None
+        self.ax = None
+        self.vessel_plot = None
+
+        # Reset step (for plot purpose)
+        self._step = 0
+
+        return observation, info
+
+    def _build_env(self, scenario_cfg: Dict, seed: int | None = None) -> None:
+        odm = scenario_cfg["odm"]
         current_cfg = odm["current"]
         wind_cfg = odm["wind"]
 
@@ -131,7 +144,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_beta=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
             attraction_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
-            amplitude_norm=wind_cfg["angle"]["ornstein_uhlenbeck"]["amplitude"],
+            amplitude_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
             seed=seed
         )
@@ -147,18 +160,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             seed=seed
         )
 
-        observation = self._get_obs()
-        info = self._get_info()
-
-        # Reset figure
-        self.fig = None
-        self.ax = None
-        self.vessel_plot = None
-
-        # Reset step (for plot purpose)
-        self._step = 0
-
-        return observation, info
 
     def step(self, action) -> Tuple[Dict, float, bool, bool, Dict]:
         """

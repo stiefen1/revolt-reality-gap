@@ -39,8 +39,8 @@ env = NavEnv(
     target_vessels=[],
     obstacles=[],
     dt=dt,
-    current=Current(beta=-30.0*DEG2RAD, v=0.1),
-    wind=Wind(beta=60.0*DEG2RAD, v=10.0)
+    current=Current(beta=-30.0*DEG2RAD, v=0.0),
+    wind=Wind(beta=60.0*DEG2RAD, v=0.0)
 )
 
 sim = Simulator(

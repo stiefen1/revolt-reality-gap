@@ -49,12 +49,12 @@ class RLTrajTrackingController(IControl, RLWrapper, ABC):
         self.cfg = EnvCfg.from_yaml(config_path)
         print(f"Loaded environment configuration from {config_path}")
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
-        self.counter: int = self.action_repeat - 1
         
         self.setup_env()
         self.init_observation_space()
         self.load_model(path_to_model)
         self.targets = []
+        self.counter: int = self.action_repeat - 1
         
     def reset(self, initial_commands: npt.NDArray, seed: Optional[int] = None):
         self.prev = {'u': initial_commands, 'info': None}
@@ -100,7 +100,7 @@ class RLTrajTrackingController(IControl, RLWrapper, ABC):
         # Concatenate in alphabetical order (matches FlattenObservation in training)
         return np.concatenate([out[key] for key in sorted(out.keys())]).astype(np.float32)
 
-    def __get__(self, states_des: np.ndarray, states: np.ndarray, current: Current, wind: Wind, obstacles: List[Obstacle], target_vessels: List, path: PWLPath, V_des: List[float], m_tot_estimated: float, *args, **kwargs) -> Tuple[np.ndarray, Dict]:
+    def __get__(self, states_des: np.ndarray, states: np.ndarray, current: Current, wind: Wind, obstacles: List[Obstacle], target_vessels: List, path: PWLPath, V_des: List[float], *args, **kwargs) -> Tuple[np.ndarray, Dict]:
         """
         Compute control commands using the trained model.
         

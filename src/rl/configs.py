@@ -5,7 +5,7 @@ from src.utils.configs import load_config
 from src.utils.random import set_seed
 from src.utils.node import sample_node
 
-import numpy as np, json, yaml
+import numpy as np, json, yaml, os
 
 class EnvCfg:
     cfg: Dict
