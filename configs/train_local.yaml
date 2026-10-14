@@ -139,6 +139,6 @@ env: # Configuration of training environment
         max: 0.1
         ornstein_uhlenbeck:
           attraction: 0.01
-          amplitude: 0.1
+          amplitude: 0.02
 
 
