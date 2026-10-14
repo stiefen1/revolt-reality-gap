@@ -22,13 +22,13 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      lr: [0.001, 0.0005]
+      lr: [0.001]
       momentum: [0.9]
       history_length: [50]
       #kernel_size: [[[7, 5], [1, 5]], [[1, 5], [7, 5], [1, 5]], [[1, 5], [7, 5]]]
       kernel_size: [[[1, 5], [7, 5], [1, 5]]]
       mlp_net_size: [[64, 64]]
-      loss_function: ["cos", "mse", "l1"]
+      loss_function: ["cos"]
 
 
 
