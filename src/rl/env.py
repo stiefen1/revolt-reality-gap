@@ -80,14 +80,13 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         Returns:
             Tuple: (observation, info) for the initial state
         """
-        # IMPORTANT: Must call this first to seed the random number generator
-        super().reset(*args, seed=seed, options=options)
-        self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
+        # seed the random number generator
+        super().reset(*args, seed=seed, options=options) # re-seeds self.np_random only if seed is not None
 
-        # Sample scenario
-        self.cfg.reset(seed=seed)
-        scenario = self.cfg(n=1)[0]
-        self._build_env(scenario, seed=seed)
+        # Sample scenario (reproducible sequence if seeded once, new scenario at each reset otherwise)
+        scenario_seed = int(self.np_random.integers(2**31))
+        scenario = self.cfg.sample_scenario(seed=scenario_seed)
+        self._build_env(scenario, seed=scenario_seed)
 
         observation = self._get_obs()
         info = self._get_info()
