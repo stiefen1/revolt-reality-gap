@@ -278,7 +278,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
     def weighted_power_consumption(self, w: Optional[npt.NDArray] = None) -> float:
         if w is None:
             w = np.diag(np.concatenate([
-                50 / (self.actuators_params.alpha_max - self.actuators_params.alpha_min)**2, # 10 / ...
+                10 / (self.actuators_params.alpha_max - self.actuators_params.alpha_min)**2, # 10 / ...
                 1 / (self.actuators_params.speed_max - self.actuators_params.speed_min)**2,
             ])) / 100.0
 
