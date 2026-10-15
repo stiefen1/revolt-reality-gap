@@ -1,0 +1,144 @@
+# Arena overlay config: compare agents over n_rounds scenarios sampled from env.odm.
+#
+# Merge order: base.yaml -> arena.yaml
+# Run: python -m src.test.arena -c configs/arena.yaml
+
+config:
+  base: configs/base.yaml
+
+project:
+  mode: arena
+  experiment_name: test
+  output_root: "runs/test_arena"
+  n_rounds: 100
+  n_workers: 4
+  skip_seconds: 20.0  # initial transient [s] ignored when computing metrics (duration excluded)
+  max_heading_error_deg: 45.0  # initial heading sampled within +/- this angle of the path direction (remove for [-180, 180] as in training)
+
+# List of competing agents. Each entry needs a unique `id` and a `type` (rl | nmpc).
+# `name` is optional (used for display). Remaining keys are passed to the agent constructor.
+agents:
+  - id: 0
+    type: rl
+    name: SAC_task0
+    alg: SAC            # SAC | PPO
+    path_to_params: "Z:/dev/revolt-reality-gap/models/SAC/2026_08_04_16_03_33_task0"
+  - id: 1
+    type: rl
+    name: SAC_local
+    alg: SAC            # SAC | PPO
+    path_to_params: "models/SAC/2026_10_14_10_57_48"
+  - id: 3
+    type: rl
+    name: SAC_local_PSF
+    alg: SAC
+    path_to_params: "models/SAC/2026_10_14_10_57_48"
+    psf:                # optional predictive safety filter (src/rl/psf.py), runs at the RL decision rate
+      horizon: 10       # prediction steps (step = dt * action_repeat)
+      e_max: 2.0        # max distance to the path [m]
+      tightening: 0.05  # constraint tightening per step [m]
+  - id: 2
+    type: nmpc
+    name: NMPC
+    horizon: 30
+    dt: 0.2
+    dp_mode: false
+
+hpc:
+  partition: CPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/
+    job_name: demo_array
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+      - CUDA/12.2.0
+    conda_env: revolt-reality-gap
+
+  launcher:
+    kind: python
+    command: python -m src.test.arena -c configs/arena.yaml
+
+env: # Configuration of training environment
+  dt: 0.2
+  n_wpts: 2
+  action_repeat: 5
+  wpts_space_multiplicator: 3
+  max_steps: 50
+  simple_path: true
+
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.1
+        max: 1.0
+      
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          min:
+            - 1e-3
+            - 1e-3
+            - 0.00035
+            - 5e-3
+            - 5e-3
+            - 5e-3
+            - 0.00314159
+            - 0.00314159
+            - 0.00314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.05
+      speed:
+        min: 0.0
+        max: 5.0
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.1
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.1
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.02
