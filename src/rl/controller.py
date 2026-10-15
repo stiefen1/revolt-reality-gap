@@ -9,7 +9,7 @@ from typing import List, Tuple, Dict, Optional, Any
 from matplotlib.axes import Axes
 import numpy as np, numpy.typing as npt, os, glob
 from abc import ABC, abstractmethod
-
+from src.rl.safety import ISafetyFilter
 class RLTrajTrackingController(IControl, RLWrapper, ABC):
     model: Any
     dt: float                       # Provided in .yaml                       
@@ -24,7 +24,8 @@ class RLTrajTrackingController(IControl, RLWrapper, ABC):
             path_to_params: str,
             weights_filename: Optional[str] = None,
             env_config_filename: Optional[str] = None,
-            initial_commands: Tuple[float, ...] = tuple(6*[0.0])
+            initial_commands: Tuple[float, ...] = tuple(6*[0.0]),
+            psf: Optional[ISafetyFilter] = None,
     ):
         super().__init__(initial_commands=np.array(initial_commands))
         
@@ -55,9 +56,15 @@ class RLTrajTrackingController(IControl, RLWrapper, ABC):
         self.load_model(path_to_model)
         self.targets = []
         self.counter: int = self.action_repeat - 1
+        self.psf = psf
+        if self.psf is not None:
+            self.psf.setup(self.dt * self.action_repeat, self.dp_mode) # filter runs at the RL decision rate
         
     def reset(self, initial_commands: npt.NDArray, seed: Optional[int] = None):
         self.prev = {'u': initial_commands, 'info': None}
+        psf = getattr(self, "psf", None) # reset() is also called by IControl.__init__, before psf is set
+        if psf is not None:
+            psf.reset()
 
     def init_observation_space(self) -> None:
         self.load_ranges_from_cfg()
@@ -132,7 +139,13 @@ class RLTrajTrackingController(IControl, RLWrapper, ABC):
         # reset counter
         self.counter = 0
 
-        return self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters), {}
+        control_commands = self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters)
+
+        info = {}
+        if self.psf is not None:
+            control_commands, info = self.psf(control_commands, states, path, V_des, current, wind)
+
+        return control_commands, info
     
     def __plot__(self, ax:Axes, *args, verbose:int=0, **kwargs) -> Axes:
         if verbose >= 4:

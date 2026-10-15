@@ -16,9 +16,8 @@ dt = 0.2
 horizon = 30
 dp_mode = False
 
-path_to_params = "Z:/dev/revolt-reality-gap/models/SAC/2026_08_04_16_03_33_task0"
-path_to_weights = path_to_params + "/demo.zip"
-path_to_cfg = path_to_weights.replace("zip", "yaml")
+# path_to_params = "Z:/dev/revolt-reality-gap/models/SAC/2026_08_04_16_03_33_task0"
+path_to_params = "C:/dev/revolt-reality-gap/models/SAC/2026_10_14_12_05_01"
 
 vessel = ReVolt3(
         dt,
@@ -27,7 +26,7 @@ vessel = ReVolt3(
            path_to_params=path_to_params
            ),
         guidance=TrajectoryTrackingGuidance(
-            PWLPath.sample(d_tot=500, max_turn_deg=90, seg_len_range=(3, 5), seed=42).smooth(3),
+            PWLPath.sample(d_tot=500, max_turn_deg=80, seg_len_range=(10, 15), seed=42).smooth(3),
             0.5,
             dt,
             horizon            
@@ -53,7 +52,7 @@ sim = Simulator(
         window_size=(6, 6)
     )
 
-sim.run(tf=500, render=True, store_data=True, theta=np.array([1, 1, 1, 0.5, 1, 1]))
+sim.run(tf=500, render=True, store_data=True, theta=np.array([1, 1, 1, 1, 1, 1]))
 
 # After calling plot_gnc_data_multi, add:
 nav_data = sim.simulation_data['gnc_data']['navigation']

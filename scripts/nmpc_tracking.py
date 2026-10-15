@@ -26,7 +26,7 @@ vessel = ReVolt3(
             singularity_weight=1e-4
         ),
         guidance=TrajectoryTrackingGuidance(
-            PWLPath.sample(d_tot=500, max_turn_deg=90, seg_len_range=(3, 5), seed=42).smooth(3),
+            PWLPath.sample(d_tot=500, max_turn_deg=80, seg_len_range=(10, 15), seed=42).smooth(3),
             0.5,
             dt,
             horizon            
@@ -52,7 +52,7 @@ sim = Simulator(
         window_size=(6, 6)
     )
 
-sim.run(tf=500, render=True, store_data=True, theta=np.array([1, 1, 1, 0.5, 1, 1]))
+sim.run(tf=500, render=True, store_data=True, theta=np.array([1, 1, 1, 1, 1, 1]))
 
 # After calling plot_gnc_data_multi, add:
 nav_data = sim.simulation_data['gnc_data']['navigation']
