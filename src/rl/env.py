@@ -171,14 +171,17 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         """
         self._step += 1
 
-        # Step vessels
+        # map clipped action [-1, 1] to thruster commands
+        command = self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters)
+        
+        # Step vessel
         for _ in range(self.action_repeat):
-            self.own_vessel.step(self.current, self.wind, [], [], control_commands=self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters), theta=self.fault_params)
+            self.own_vessel.step(self.current, self.wind, [], [], control_commands=command, theta=self.fault_params)
             self.wind.step()
             self.current.step()
-        
+
         # Reward result of action
-        reward = self.reward()
+        reward = self.reward(command)
 
         # Get observation
         observation = self._get_obs()
@@ -240,7 +243,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         )
         self.V_des = [self.V_des_along_path[0]]
 
-    def reward(self) -> float:
+    def reward(self, u: npt.NDArray) -> float:
         """
         Compute reward based on distance to target, power consumption and fault diagnosis performance (to be implemented)
         
