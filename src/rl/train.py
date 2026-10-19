@@ -174,7 +174,6 @@ if __name__ == "__main__":
     if resume_from is not None:
         model = alg_cls.load(resume_from, env)
     else:
-        
         # Here the model structure is set up
         model = alg_cls( # Or SAC # PPO
             rl_cfg["policy"]["type"],

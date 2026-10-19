@@ -115,7 +115,9 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         
         #sending to cuda or cpu
         if(self.phase == 1): privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
-        else: privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
+        else: 
+            #print("Custom feature ext, using phase = 2, ", self.most_recent_pred_privledged_info_encoded[0][0], " true: ", self.ann(prv_obs)[0][0])
+            privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
         return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         
     

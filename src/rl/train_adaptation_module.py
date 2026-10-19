@@ -20,23 +20,26 @@ import os, pathlib, argparse
 import matplotlib.pyplot as plt
 
 
-history_length = 10
+history_length = 100
 state_and_action_dim = 13 #4 actions + 9 states
+state_and_action_dim = 3+2+2
 training_time_step = 1000000 #1 mill
-max_iter = 200 #How often should we reset. This number is only effective if <500
-update_steps = 10 #how many SGD steps to do each update?
-add_to_replay_buffer_freq = 51 #How often (time steps) should we add new entry to the replay buffer? To avoid two consecutive datapoints to be almost exactly alike. 
+max_iter = 500 #How often should we reset. This number is only effective if <500
+update_steps = 1000 #how many SGD steps to do each update?
+add_to_replay_buffer_freq = 101 #How often (time steps) should we add new entry to the replay buffer? To avoid two consecutive datapoints to be almost exactly alike. 
 buffer_size = 128 #Only train on the 
-batch_size = 128
-time_to_update = 1*buffer_size #How many new entries (out of rb_size) before updating. 10% new data => update
+batch_size = 16
+time_to_update = 0.25*buffer_size #How many new entries (out of rb_size) before updating. 10% new data => update
 
 lr = 0.001
 momentum = 0.9
-kernel_size = [(1, 3), (13,5)]   #CNN structure
-mlp_net_size = [64, 32]     #MLP structure
+kernel_size = [(1, 4), (7, 4), (1, 4)]   #CNN structure
+stride_size = [(1, 5), (1, 5), (1, 5)]
+mlp_net_size = [64, 64]     #MLP structure
 cnn_inn_channel = 1             #For 2d is this always 1
-latent_space_dim = 10
-loss_function = "cos"           #cos or mse
+latent_space_dim = 10            #Normal to be 10, now 7
+loss_function = "mse"           #cos or mse or l1
+action_repeat = 5 #5 or 1. MUST BE DIVISABLE on 5. 
 
 
 
@@ -83,17 +86,19 @@ if(bool(combo)):
 
 
 
-path_to_weights = "models/damping/SAC/2026_10_13_12_14_02_task1/damping.zip"
+path_to_weights = "models/models_13_okt/models/coriolis_mass/SAC/2026_10_13_12_14_02_task0/coriolis_mass.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
-#path_to_cfg_override = "configs/bench/benchmark_hydro.yaml"
+path_to_cfg_override = "configs/bench/benchmark_dummy.yaml"
 
 
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
-#override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
+override_config = EnvCfg.from_yaml(path_to_cfg_override).as_dict()
 cfg = original_config
-#cfg = original_config | override_config
-cfg["action_repeat"] = 1 #default
-cfg["wpts_space_multiplicator"] *= 5 #This is to remain the same look ahead distance for the way points.
+
+cfg = original_config | override_config
+cfg["action_repeat"] = action_repeat #default
+
+cfg["wpts_space_multiplicator"] *= int(5/action_repeat) #This is to remain the same look ahead distance for the way points.
 
 env = TrajTrackingEnv(
     cfg,
@@ -112,7 +117,7 @@ feature_extractor.phase = 2 #Set the phase to 2. i.e the controller use the pred
 adaptation_net = Nett(
         #cnn_channel_size = cnn_channel_size,
         cnn_kernel_size = kernel_size,
-        #cnn_stride_size = cnn_stride_size,
+        cnn_stride_size = stride_size,
         cnn_inn_channel = cnn_inn_channel,
         mlp_net_size=mlp_net_size,
         #cnn_1d_or_2d=cnn_1d_or_2d, 
@@ -126,7 +131,8 @@ adaptation_net.to(device)
 criterion_mse = nn.MSELoss()
 criterion_cosine = nn.CosineEmbeddingLoss()
 criterion_l1 = nn.L1Loss()
-optimizer = optim.SGD(adaptation_net.parameters(), lr=lr, momentum=momentum)
+# optimizer = optim.SGD(adaptation_net.parameters(), lr=lr, momentum=momentum)
+optimizer = optim.Adam(adaptation_net.parameters(), lr=lr)
 optimizer.zero_grad()
 
  
@@ -162,22 +168,22 @@ def update():
         loss.backward()
         loss_curve.append(loss.item())
         acc_loss_curve.append(loss.item())
-        print(loss.item())
         optimizer.step()
         
-
+plt.ion()
         
 
 print("You are now starting training, you will have ", training_time_step // max_iter, " different models, to few?")
 a_time = datetime.datetime.now()
 first_pass = True
 unseen_sample_index = 0
+num_updates = 0
 for i in range(training_time_step):
-    if((i+1)%100000):
-        with open('logger/phase_2_loss/intermediate/' + str(i) + '.pkl', 'wb') as file:
-            pickle.dump(loss_curve, file)
+    # if((i+1)%100000):
+    #     with open('logger/phase_2_loss/intermediate/' + str(i) + '.pkl', 'wb') as file:
+    #         pickle.dump(loss_curve, file)
     if((i+1)%500==0):
-        print(i+1, " out of ", training_time_step, " loss: ", np.mean(acc_loss_curve))
+        #print(i+1, " out of ", training_time_step, " loss: ", np.mean(acc_loss_curve))
         acc_loss_curve = []
         if(first_pass == True):
             first_pass = False
@@ -186,6 +192,16 @@ for i in range(training_time_step):
             millisec = int(delta_time.total_seconds() * 1000)
             print("Estimated total time: ", training_time_step/500 * millisec / 1000, " sec, ", training_time_step/500 * millisec / 1000 / 60, "mins")
     
+    if(acc_loss_curve != []):
+        print(i, "out of ", training_time_step, " loss: ", np.mean(loss_curve))
+        y = loss_curve
+        x = range(len(y))
+        plt.gca().cla() # optionally clear axes
+        plt.plot(x, y)
+        plt.title(str(i))
+        plt.draw()
+        plt.pause(0.1)
+        acc_loss_curve = []
 
     obs_tensor = th.tensor(np.array([obs])).to(device)
     #Important to detach! We don't want backward pass from the feature extractor model!
@@ -200,10 +216,11 @@ for i in range(training_time_step):
     y_hat = adaptation_net.forward(t).detach()
 
     if((i+1)%add_to_replay_buffer_freq == 0):
-        replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu
+        # replay_buffer.add(y_true=y_true.numpy(force=True), x=stacked) #Force => true b.c cuda => cpu
+        replay_buffer.add(np.array([*info["OBS"]["mass_matrix"], *info["OBS"]["coriolis_matrix_no_munk_moment"], *info["OBS"]["munk_moment"]]), x=stacked)
         unseen_sample_index += 1
 
-        
+    print("shape y_hat", y_hat.shape)  
     #Use this predicted encoded information in the control system
     feature_extractor.set_predicted_enc_prv_info(y_hat)
     del y_hat #Delete from the computational graph - not neccesary
@@ -211,7 +228,11 @@ for i in range(training_time_step):
 
 
     if(unseen_sample_index > time_to_update): #RB has now exceeded the given percentage => time to update
+        num_updates += 1
         update()
+        if(num_updates>2):
+            print("Now doing a brand new dataset!")
+            time_to_update = buffer_size
         unseen_sample_index = 0
         
         
@@ -226,7 +247,8 @@ for i in range(training_time_step):
     
     #uvr = np.take(np.array(info["Est_NU"]), (0, 1, 5)) #this should do the trick, napps u,v,r
     history[1:, :] = history[0:history_length - 1, :]
-    history[0, :] = np.array([*uvr, *action, *rel_current_uv, *azimuth_angles, *thruster_speeds])
+    #history[0, :] = np.array([*uvr, *action, *rel_current_uv, *azimuth_angles, *thruster_speeds])
+    history[0, :] = np.array([*uvr, *azimuth_angles, *thruster_speeds])
     index += 1
     #env.render()
     if terminated or truncated or index > max_iter:

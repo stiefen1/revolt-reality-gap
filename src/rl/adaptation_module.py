@@ -9,7 +9,7 @@ class Nett(nn.Module):
         mlp_net_size: Dict[str, Any] = [64, 64],
         #cnn_channel_size: Dict[str, Any] = [1, 1],
         cnn_kernel_size: Dict[str, Any] = [2, 2],
-        #cnn_stride_size: Dict[str, Any] = [1, 1],
+        cnn_stride_size: Dict[str, Any] = [1, 1],
         cnn_inn_channel: int = 1, #Number of channels into the model
         latent_space_dim: int = 10, #Output of this whole module
         history_length: int = 10,
@@ -21,7 +21,7 @@ class Nett(nn.Module):
         #########################    CNN
         layers = []
         layer_0 = nn.Sequential(
-            nn.Conv2d(cnn_inn_channel, cnn_inn_channel, kernel_size=cnn_kernel_size[0], stride=1, padding=0),
+            nn.Conv2d(cnn_inn_channel, cnn_inn_channel, kernel_size=cnn_kernel_size[0], stride=cnn_stride_size[0], padding=0),
             nn.LeakyReLU(),
         )
         
@@ -31,7 +31,7 @@ class Nett(nn.Module):
         for n_ in cnn_kernel_size[1:]:
             n_in, n_out = n_out, n_
             layer_ = nn.Sequential(
-                        nn.Conv2d(cnn_inn_channel, cnn_inn_channel, kernel_size = cnn_kernel_size[i], stride = 1, padding=0),
+                        nn.Conv2d(cnn_inn_channel, cnn_inn_channel, kernel_size = cnn_kernel_size[i], stride = cnn_stride_size[i], padding=0),
                         nn.LeakyReLU()
                     )
             layers.append(layer_)
