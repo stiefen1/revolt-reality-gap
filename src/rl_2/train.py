@@ -80,7 +80,7 @@ model.set_logger(new_logger)
 
 
 model.learn(
-        total_timesteps=1000,
+        total_timesteps=total_timesteps,
         tb_log_name = str(time_stamp),
         callback=checkpoint_callback,
         log_interval=1
