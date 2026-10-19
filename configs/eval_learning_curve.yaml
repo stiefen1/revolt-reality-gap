@@ -1,0 +1,35 @@
+# Learning curves (RARL paper, Fig. 2): test the checkpoint of every iteration (RARL round,
+# or the same number of PPO steps) of the long_02 runs (50 PPO + 50 RARL) on the fixed
+# test episodes, without adversary. 100 iterations x 100 runs = 10,000 evaluations;
+# 20 episodes each (the first 20 of the 100 nominal test episodes), about 120 core-hours.
+# Finished checkpoints are skipped, so a resubmitted job continues where it stopped.
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2-00:00:00"       # ~4 h expected with 20 episodes (~19 h with 100); 48 h leaves margin.
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve/
+    job_name: eval_learning_curve
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --job-ids 25620786 25620787 --workers ${hpc.cpus_per_task}
+      --set evaluation.n_episodes=20
+      --out results/long_02/learning_curve
