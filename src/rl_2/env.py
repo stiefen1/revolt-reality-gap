@@ -12,7 +12,7 @@ class CustomEnv(gym.Env):
     """Custom Environment that follows gym interface."""
     max_steps: int = 500
     N_DISCRETE_ACTIONS = 30
-    path_to_weights = "models/models_13_okt/models/coriolis_mass/SAC/2026_10_13_12_14_02_task0/coriolis_mass.zip"
+    path_to_weights = "models/coriolis_mass/SAC/2026_10_13_12_14_02_task0/coriolis_mass.zip"
     path_to_cfg_override = "configs/bench/benchmark_dummy.yaml"
     
     metadata = {"render_modes": ["human"], "render_fps": 30}
