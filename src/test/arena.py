@@ -30,6 +30,12 @@ def build_agent(agent_cfg: Dict) -> IControl:
             if kwargs.get("psf") is not None:
                 from src.rl.psf import PredictiveSafetyFilter
                 kwargs["psf"] = PredictiveSafetyFilter(**kwargs["psf"])
+            elif kwargs.get("cbf") is not None:
+                from src.rl.cbf import DiscreteControlBarrierFunction
+                kwargs["psf"] = DiscreteControlBarrierFunction(**kwargs.pop("cbf"))
+            elif kwargs.get("hocbf") is not None:
+                from src.rl.cbf import HigherOrderControlBarrierFunction
+                kwargs["psf"] = HigherOrderControlBarrierFunction(**kwargs.pop("hocbf"))
             match kwargs.pop("alg"):
                 case "SAC":
                     from src.rl.sac_controller import SACTrajTrackingController
