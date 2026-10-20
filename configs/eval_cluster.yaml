@@ -1,8 +1,9 @@
 # Test every long_02 model (50 PPO + 50 RARL) on the fixed test episodes of
-# configs/test.yaml: nominal, then the current and wind sweeps of
-# scripts/run_robustness.py, then the nominal plots of scripts/plot_eval.py.
-# Evaluation runs on CPU, one model per worker. One episode takes about 2.3 s on
-# one core, so 9 conditions x 100 models x 100 episodes is about 60 core-hours.
+# configs/test.yaml: nominal, then the current, wind, mass, damping and thruster
+# efficiency sweeps of scripts/run_robustness.py, then the nominal plots of
+# scripts/plot_eval.py. Evaluation runs on CPU, one model per worker. One episode
+# takes about 2.3 s on one core, so 21 conditions x 100 models x 100 episodes is
+# about 135 core-hours (about 4-5 h on 32 cores).
 # Finished conditions and models are skipped, so resubmitting continues a run
 # that hit the time limit.
 #   python scripts/launch_slurm.py -c configs/eval_cluster.yaml --submit
@@ -32,6 +33,6 @@ hpc:
   launcher:
     kind: python
     command: >-
-      python scripts/run_robustness.py --job-ids 25620786 25620787 --workers ${hpc.cpus_per_task}
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust --job-ids 25620786 25620787 --workers ${hpc.cpus_per_task}
       --results results/long_02 --plots plots/long_02
       && python scripts/plot_eval.py results/long_02/nominal --out plots/long_02/nominal

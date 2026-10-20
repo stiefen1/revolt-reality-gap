@@ -5,7 +5,7 @@ from python_vehicle_simulator.utils.math_fn import Rzyx
 from python_vehicle_simulator.lib.thruster import ROTATION_MATRIX
 from python_vehicle_simulator.lib.path import PWLPath
 
-from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters, RevoltParameters3DOF
 
 from src.utils.normalize import normalize
 import matplotlib.pyplot as plt
@@ -96,7 +96,13 @@ class TrajTrackingDynamics(RLWrapper):
         wind_cfg = odm["wind"]
 
         # Reset own vessel
-        self.own_vessel = ReVolt3(self.dt)
+        mass_scale = odm["vessel"].get("mass_scale", {"value": 1.0})["value"]
+        damping_scale = odm["vessel"].get("damping_scale", {"value": 1.0})["value"]
+        vessel_params = RevoltParameters3DOF(m=157 * mass_scale, mp=100*mass_scale, damping_scale=damping_scale)
+        self.own_vessel = ReVolt3(self.dt, dp_mode=self.dp_mode, vessel_params=vessel_params)
+        thrust_scale = odm["vessel"].get("thrust_scale", {"value": 1.0})["value"]
+        self.fault_params = np.array([1.0, 1.0, 1.0, thrust_scale, thrust_scale, thrust_scale])
+
         
         # Reset external force from adversary
         self.external_force = None

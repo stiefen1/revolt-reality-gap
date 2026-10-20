@@ -30,8 +30,16 @@ from src.utils.configs import load_config
 SCRIPTS = Path(__file__).resolve().parent
 # name: (config key, default strengths, x-axis label)
 SWEEPS = {
-    "current": ("env.odm.current.speed.max", [0.1, 0.2, 0.3, 0.4, 0.5], "Maximum current speed (m/s)"),
-    "wind": ("env.odm.wind.speed.max", [5.0, 7.5, 10.0, 12.5, 15.0], "Maximum wind speed (m/s)"),
+    "current": (["env.odm.current.speed.max"], [0.1, 0.2, 0.3, 0.4, 0.5], "Maximum current speed (m/s)"),
+    "wind": (["env.odm.wind.speed.max"], [5.0, 7.5, 10.0, 12.5, 15.0], "Maximum wind speed (m/s)"),
+    "mass": (["env.odm.vessel.mass_scale.min", "env.odm.vessel.mass_scale.max"],
+             [0.5, 0.75, 1.0, 1.25, 1.5], "Mass scale"),
+    "damping": (["env.odm.vessel.damping_scale.min", "env.odm.vessel.damping_scale.max"],
+                [0.5, 0.75, 1.0, 1.25, 1.5], "Damping scale"),
+    "thrust": (["env.odm.vessel.thrust_scale.min", "env.odm.vessel.thrust_scale.max"],
+        [0.5, 0.625, 0.75, 0.875, 1.0], "Thruster efficiency"),
+
+
 }
 
 
@@ -71,8 +79,8 @@ if __name__ == "__main__":
     results = Path(args.results)
 
     for name in args.sweeps:
-        key, _, xlabel = SWEEPS[name]
-        nominal = config_value(test_cfg, key)
+        keys, _, xlabel = SWEEPS[name]
+        nominal = config_value(test_cfg, keys[0])
         folders = []
         for value in sorted(getattr(args, name)):
             if value == nominal:
@@ -80,7 +88,8 @@ if __name__ == "__main__":
                 overrides = list(args.set)
             else:
                 folder = results / f"{name}_{value:g}"
-                overrides = [f"{key}={value:g}", *args.set]
+                overrides = [*(f"{key}={value:g}" for key in keys), *args.set]
+
             if (folder / "summary_groups.csv").is_file():
                 print(f"\n{folder} already evaluated; skipping")
             else:
