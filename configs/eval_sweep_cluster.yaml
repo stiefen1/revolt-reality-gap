@@ -1,0 +1,38 @@
+# Test the RARL force sweep (job 25696878: 0-40 N, 10 seeds each, 90 models) and
+# the long_02 PPO models (job 25620786, 50 models) on the fixed test episodes of
+# configs/test.yaml: nominal, then the current, wind, mass, damping and thruster
+# efficiency sweeps of scripts/run_robustness.py, then the nominal plots of
+# scripts/plot_eval.py. One episode takes about 2.3 s on one core, so
+# 21 conditions x 140 models x 100 episodes is about 190 core-hours (about 6 h on
+# 32 cores). Finished conditions and models are skipped, so resubmitting
+# continues a run that hit the time limit.
+#   python scripts/launch_slurm.py -c configs/eval_sweep_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "16:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_sweep/
+    job_name: eval_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust --job-ids 25620786 25696878 --workers ${hpc.cpus_per_task}
+      --results results/sweep --plots plots/sweep
+      && python scripts/plot_eval.py results/sweep/nominal --out plots/sweep/nominal
