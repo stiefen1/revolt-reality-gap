@@ -75,7 +75,7 @@ def run_round(task: Dict) -> Dict:
     agent_cfg, scenario, seed, env_cfg = task["agent"], task["scenario"], task["seed"], task["env"]
     odm = scenario["odm"]
     dt = env_cfg["dt"]
-    n_steps = env_cfg["max_steps"] * env_cfg["action_repeat"]
+    n_steps = env_cfg["max_steps"] # Keep number of simulation steps the same no matter what the action repeat is
     v_des = float(odm["vessel"]["target_speed"]["value"])
     v_max = float(env_cfg["odm"]["vessel"]["target_speed"]["max"])
     out = {"agent_id": agent_cfg["id"], "round": task["round"]}
@@ -89,7 +89,7 @@ def run_round(task: Dict) -> Dict:
             dt,
             dp_mode=dp_mode,
             control=agent,
-            guidance=TrajectoryTrackingGuidance(path, v_des, dt, agent_cfg.get("horizon", 1)),
+            guidance=TrajectoryTrackingGuidance(path, v_des, agent_cfg.get("dt", dt), agent_cfg.get("horizon", 1)),
             navigation=NavigationRevolt(np.zeros(18), dt, dp_mode=dp_mode, seed=seed,
                                         R_se=np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])),
         )

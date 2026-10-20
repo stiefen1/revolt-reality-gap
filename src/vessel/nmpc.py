@@ -1,11 +1,16 @@
 from python_vehicle_simulator.nmpc.tracker import NMPCTracker
 from python_vehicle_simulator.vehicles.revolt3 import RevoltParameters3DOF, RevoltThrusterParameters, ReVolt3Dynamics
 
-from typing import Literal, Optional, Dict
+from typing import Literal, Optional, Dict, Tuple
 
 import numpy as np, numpy.typing as npt, casadi as cs
 
 class NMPCTrajectoryTrackerRevolt(NMPCTracker):
+    """
+    Solve every action_repeat calls, holding the command between solves.
+    dt is the prediction-stage duration; pass the simulation step times
+    action_repeat, and use the same duration for trajectory guidance.
+    """
     NX = 18
     NU = 6
     NTHETA = 6 # LOE + Azimuth stucked
@@ -29,8 +34,12 @@ class NMPCTrajectoryTrackerRevolt(NMPCTracker):
             QN: Optional[npt.NDArray] = None, # Equal to Q if None
             singularity_eps: float = 1e-6,
             singularity_weight: float = 1e-5,
+            action_repeat: int = 1,
             **kwargs
     ):
+        if isinstance(action_repeat, bool) or not isinstance(action_repeat, (int, np.integer)) or action_repeat < 1:
+            raise ValueError("action_repeat must be a positive integer")
+        self.action_repeat = int(action_repeat)
         self.dp_mode = dp_mode
         alpha_lb = self.thruster_params.alpha_min.copy()
         alpha_ub = self.thruster_params.alpha_max.copy()
@@ -63,6 +72,19 @@ class NMPCTrajectoryTrackerRevolt(NMPCTracker):
             R=R,
             QN=QN
         )
+
+    def __get__(self, *args, **kwargs) -> Tuple[npt.NDArray, Dict]:
+        if self._hold_remaining > 0:
+            self._hold_remaining -= 1
+            return self.prev["u"], {**self.prev["info"], "reused": True}
+
+        u, info = super().__get__(*args, **kwargs)
+        self._hold_remaining = self.action_repeat - 1
+        return u, {**info, "reused": False}
+
+    def reset(self, initial_commands: npt.NDArray, seed: Optional[int] = None):
+        super().reset(initial_commands, seed=seed)
+        self._hold_remaining = 0
 
     def lagrange(self, xk: cs.SX, uk: cs.SX, x_ref_k: cs.SX, k: int) -> cs.SX:
         e = self._tracking_error(xk, x_ref_k)
