@@ -4,7 +4,7 @@ import os
 import numpy as np
 import pandas as pd
 
-path = "logger/phase2/testing/1792414053/progress.csv"
+path = "logger/phase2/testing/1792429515/progress.csv"
 df = pd.read_csv(path)
 print(df.columns)
 fig1, ax1 = plt.subplots()
