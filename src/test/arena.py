@@ -8,8 +8,9 @@ from src.test.configs import ArenaCfg
 from src.rl.configs import EnvCfg
 from src.vessel.guidance import TrajectoryTrackingGuidance
 from src.vessel.navigation import NavigationRevolt
+from src.vessel.randomization import get_randomized_revolt_params
 
-from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters, RevoltParameters3DOF, RevoltSternThrusterParams, RevoltBowThrusterParams
 from python_vehicle_simulator.lib.control import IControl
 from python_vehicle_simulator.lib.weather import Wind, Current
 from python_vehicle_simulator.lib.path import PWLPath
@@ -85,6 +86,10 @@ def run_round(task: Dict) -> Dict:
         dp_mode = getattr(agent, "dp_mode", odm["vessel"]["dp_mode"])
         path = sample_path(odm["guidance"], env_cfg.get("simple_path", True), seed)
 
+        # Apply domain randomization to ReVolt's parameters
+        randomization = odm["vessel"].get("randomization", {})
+        hull_params, (port_params, starboard_params, bow_params) = get_randomized_revolt_params(randomization)
+
         vessel = ReVolt3(
             dt,
             dp_mode=dp_mode,
@@ -92,6 +97,8 @@ def run_round(task: Dict) -> Dict:
             guidance=TrajectoryTrackingGuidance(path, v_des, agent_cfg.get("dt", dt), agent_cfg.get("horizon", 1)),
             navigation=NavigationRevolt(np.zeros(18), dt, dp_mode=dp_mode, seed=seed,
                                         R_se=np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])),
+            actuator_params=RevoltThrusterParameters(port=port_params, starboard=starboard_params, bow=bow_params),
+            vessel_params=hull_params
         )
 
         # Same initial state distribution as TrajTrackingEnv._build_env, optionally with the heading close to the path direction

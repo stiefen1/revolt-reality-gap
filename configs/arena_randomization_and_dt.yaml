@@ -1,0 +1,188 @@
+# Arena overlay config: compare agents over n_rounds scenarios sampled from env.odm.
+#
+# Merge order: base.yaml -> arena.yaml
+# Run: python -m src.test.arena -c configs/arena.yaml
+
+config:
+  base: configs/base.yaml
+
+project:
+  mode: arena
+  experiment_name: dr_and_dt
+  output_root: "runs"
+  n_rounds: 100
+  n_workers: 4
+  skip_seconds: 20.0  # initial transient [s] ignored when computing metrics (duration excluded)
+  max_heading_error_deg: 5.0  # initial heading sampled within +/- this angle of the path direction (remove for [-180, 180] as in training)
+
+# List of competing agents. Each entry needs a unique `id` and a `type` (rl | nmpc).
+# `name` is optional (used for display). Remaining keys are passed to the agent constructor.
+agents:
+  - id: 0
+    type: nmpc
+    name: NMPC-02
+    horizon: 30
+    dt: 0.2
+    action_repeat: 1
+    dp_mode: false
+  - id: 1
+    type: nmpc
+    name: NMPC-04
+    horizon: 15
+    dt: 0.4
+    action_repeat: 2
+    dp_mode: false
+  - id: 2
+    type: nmpc
+    name: NMPC-06
+    horizon: 10
+    dt: 0.6
+    action_repeat: 3
+    dp_mode: false
+  - id: 3
+    type: nmpc
+    name: NMPC-1
+    horizon: 6
+    dt: 1.0
+    action_repeat: 5
+    dp_mode: false
+  - id: 4
+    type: rl
+    name: SAC-4wpts
+    alg: SAC            # SAC | PPO
+    path_to_params: "Z:/dev/revolt-reality-gap/models/SAC/2026_10_15_13_10_19"
+
+hpc:
+  partition: CPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/
+    job_name: demo_array
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+      - CUDA/12.2.0
+    conda_env: revolt-reality-gap
+
+  launcher:
+    kind: python
+    command: python -m src.test.arena -c configs/arena.yaml
+
+env: # Configuration of training environment
+  dt: 0.2
+  max_steps: 600 # 2 minutes
+  simple_path: true
+
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.3
+        max: 0.6
+      randomization:
+        hull:
+          m:
+            min: -10
+            max: 10
+            mean: 0
+            std: 2
+            percent: true
+          cx:
+            min: -10
+            max: 10
+            percent: true
+          cy:
+            min: -10
+            max: 10
+            percent: true
+          cn:
+            min: -10
+            max: 10
+            percent: true
+        thrusters:
+          port:
+            T_n:
+              min: 1.0
+              max: 3.0
+              percent: false
+            T_a:
+              min: 3.0
+              max: 5.0
+              percent: false
+          starboard:
+            T_n:
+              min: 1.0
+              max: 3.0
+              percent: false
+            T_a:
+              min: 3.0
+              max: 5.0
+              percent: false
+            
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          min:
+            - 1e-3
+            - 1e-3
+            - 0.00035
+            - 5e-3
+            - 5e-3
+            - 5e-3
+            - 0.00314159
+            - 0.00314159
+            - 0.00314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.05
+      speed:
+        min: 0.0
+        max: 5.0
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.1
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.1
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.02

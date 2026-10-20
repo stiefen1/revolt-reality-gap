@@ -12,8 +12,10 @@ from src.utils.normalize import normalize
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from src.vessel.navigation import NavigationRevolt
+from src.vessel.randomization import get_randomized_revolt_params
 from src.rl.configs import EnvCfg
 from src.rl.wrapper import RLWrapper
+
 
 DEFAULT_CENTER_NE = (0, 0)
 
@@ -106,8 +108,16 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         current_cfg = odm["current"]
         wind_cfg = odm["wind"]
 
+        # Apply domain randomization to ReVolt's parameters
+        randomization = odm["vessel"].get("randomization", {})
+        hull_params, (port_params, starboard_params, bow_params) = get_randomized_revolt_params(randomization)
+
         # Reset own vessel
-        self.own_vessel = ReVolt3(self.dt)
+        self.own_vessel = ReVolt3(
+            self.dt,
+            actuator_params=RevoltThrusterParameters(port=port_params, starboard=starboard_params, bow=bow_params),
+            vessel_params=hull_params
+        )
 
         # self.map_bounds
         x_init_min = np.array([-1+DEFAULT_CENTER_NE[0], -1+DEFAULT_CENTER_NE[1], 0, 0, 0, -np.pi, 
