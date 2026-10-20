@@ -21,7 +21,7 @@ from stable_baselines3.common.env_checker import check_env
 
 
 
-total_timesteps = 10500 # 3. million
+total_timesteps = 3e10 # 3. million
 policy_kwargs = dict(net_arch=dict(pi=[64, 32], qf=[256, 256]))
 # policy_kwargs = dict(net_arch=dict(pi=[256, 256], qf=[256, 256]))
 
