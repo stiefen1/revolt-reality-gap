@@ -13,7 +13,9 @@ from src.vessel.nmpc import NMPCTrajectoryTrackerRevolt
 import numpy as np, matplotlib.pyplot as plt
 
 dt = 0.2
-horizon = 30
+action_repeat = 5  # NMPC solves every action_repeat simulation steps
+control_dt = dt * action_repeat
+horizon = 6 # 30
 dp_mode = False
 
 vessel = ReVolt3(
@@ -21,14 +23,15 @@ vessel = ReVolt3(
         dp_mode=dp_mode,
         control=NMPCTrajectoryTrackerRevolt(
             horizon,
-            dt,
+            control_dt,
+            action_repeat=action_repeat,
             dp_mode=dp_mode,
-            singularity_weight=1e-4
+            singularity_weight=0 # 1e-4
         ),
         guidance=TrajectoryTrackingGuidance(
             PWLPath.sample(d_tot=500, max_turn_deg=80, seg_len_range=(10, 15), seed=42).smooth(3),
             0.5,
-            dt,
+            control_dt,
             horizon            
         ),
         navigation=NavigationRevolt(np.array(18*[0]), dt, dp_mode=dp_mode),
@@ -39,8 +42,8 @@ env = NavEnv(
     target_vessels=[],
     obstacles=[],
     dt=dt,
-    current=Current(beta=-30.0*DEG2RAD, v=0.0),
-    wind=Wind(beta=60.0*DEG2RAD, v=0.0)
+    current=Current(beta=-30.0*DEG2RAD, v=0.1, attraction_beta=0.03, amplitude_beta=0.01, attraction_norm=0.01, amplitude_norm=0.01, dt=dt),
+    wind=Wind(beta=60.0*DEG2RAD, v=3.0, attraction_beta=0.03, amplitude_beta=0.1, attraction_norm=0.1, amplitude_norm=0.5, dt=dt)
 )
 
 sim = Simulator(
@@ -75,18 +78,18 @@ fig6 = sim.plot_gnc_data_multi([
     'navigation.actual_states[17]'
 ])
 
-fig7 = sim.plot_gnc_data_multi([
-    'diagnosis.diagnosis.diagnosis_theta[0]',
-    'diagnosis.diagnosis.diagnosis_theta[1]',
-    'diagnosis.diagnosis.diagnosis_theta[3]',
-    'diagnosis.diagnosis.diagnosis_theta[4]',
-])
+# fig7 = sim.plot_gnc_data_multi([
+#     'diagnosis.diagnosis.diagnosis_theta[0]',
+#     'diagnosis.diagnosis.diagnosis_theta[1]',
+#     'diagnosis.diagnosis.diagnosis_theta[3]',
+#     'diagnosis.diagnosis.diagnosis_theta[4]',
+# ])
 
-fig8 = sim.plot_gnc_data_multi([
-    'diagnosis.diagnosis.diagnosis_theta_cov[0]',
-    'diagnosis.diagnosis.diagnosis_theta_cov[1]',
-    'diagnosis.diagnosis.diagnosis_theta_cov[3]',
-    'diagnosis.diagnosis.diagnosis_theta_cov[4]',
-])
+# fig8 = sim.plot_gnc_data_multi([
+#     'diagnosis.diagnosis.diagnosis_theta_cov[0]',
+#     'diagnosis.diagnosis.diagnosis_theta_cov[1]',
+#     'diagnosis.diagnosis.diagnosis_theta_cov[3]',
+#     'diagnosis.diagnosis.diagnosis_theta_cov[4]',
+# ])
 
 plt.show(block=True)
