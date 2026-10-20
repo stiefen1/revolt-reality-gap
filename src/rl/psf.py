@@ -5,7 +5,7 @@ from python_vehicle_simulator.vehicles.revolt3 import ReVolt3Dynamics, RevoltPar
 from typing import Dict, Optional, Tuple
 import numpy as np, casadi as cs, shapely, shapely.ops
 
-from src.rl.safety import ISafetyFilter
+from src.rl.safety import ISafetyFilter, vessel_disturbance
 
 class PredictiveSafetyFilter(ISafetyFilter):
     """
@@ -195,19 +195,4 @@ class PredictiveSafetyFilter(ISafetyFilter):
 
     def disturbance(self, x: np.ndarray, current: Optional[Current], wind: Optional[Wind]) -> np.ndarray:
         """Generalized wind + current forces in body frame (same model as NMPCBase)."""
-        tau = np.zeros(self.ND)
-        psi, vp = x[5], self.vessel
-        if wind is not None:
-            u_rw, v_rw = wind.u(psi) - x[6], wind.v(psi) - x[7]
-            gamma_w = wind.gamma_w(psi)
-            q = 0.5 * wind.get_air_density() * (u_rw**2 + v_rw**2)
-            tau += q * np.array([
-                -vp.cx * np.cos(gamma_w) * vp.proj_area_f,
-                vp.cy * np.sin(gamma_w) * vp.proj_area_l,
-                vp.cn * np.sin(2 * gamma_w) * vp.proj_area_l * vp.loa,
-            ])
-        if current is not None:
-            nu = np.take(x, [6, 7, 11])
-            nu_r = nu - np.array([current.u(psi), current.v(psi), 0.0])
-            tau += vp.CA(nu) @ nu - vp.CA(nu_r) @ nu_r + vp.D @ (nu - nu_r)
-        return np.asarray(tau, dtype=float).reshape(-1)
+        return vessel_disturbance(x, current, wind, self.vessel)
