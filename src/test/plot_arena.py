@@ -4,8 +4,10 @@ Visualize arena results produced by src/test/arena.py.
 Usage:
     python -m src.test.plot_arena -r runs/arena/test                      # latest run in folder
     python -m src.test.plot_arena -r runs/arena/test/<timestamp>/results.npz --save
+    python -m src.test.plot_arena -r runs/arena/test --exclude-agents NMPC-02 NMPC-04
+    python -m src.test.plot_arena -r runs/arena/test --exclude-agents 0 1  # agent IDs also accepted
 """
-from typing import Dict, Tuple
+from typing import Dict, Optional, Sequence, Tuple
 import numpy as np, matplotlib.pyplot as plt, pathlib, argparse
 
 METRICS: Dict[str, Tuple[str, bool]] = { # name -> (label, lower is better)
@@ -39,6 +41,23 @@ def load(path: pathlib.Path) -> Dict[str, np.ndarray]:
     for m in METRICS:
         data[m] = np.where(failed, np.nan, data[m])
     return data
+
+
+def exclude_agents(data: Dict[str, np.ndarray], agents: Sequence[str]) -> Dict[str, np.ndarray]:
+    """Exclude exact agent names or IDs, preserving all rounds and their conditions."""
+    names = data["agent_names"]
+    ids = data["agent_ids"].astype(str)
+    keep = np.ones(len(names), dtype=bool)
+    for agent in agents:
+        matches = (names == agent) | (ids == agent)
+        if not np.any(matches):
+            available = ", ".join(f"{name} (id={agent_id})" for name, agent_id in zip(names, ids))
+            raise ValueError(f"Unknown agent {agent!r}. Available agents: {available}")
+        keep &= ~matches
+    if not np.any(keep):
+        raise ValueError("Cannot exclude all agents; keep at least one agent to plot.")
+    agent_keys = (*METRICS, "duration", "psf_intervention", "failed", "agent_ids", "agent_names")
+    return {key: value[keep] if key in agent_keys else value for key, value in data.items()}
 
 
 def print_summary(data: Dict[str, np.ndarray]) -> None:
@@ -157,10 +176,13 @@ def plot_per_round(data: Dict[str, np.ndarray], colors) -> plt.Figure:
     return fig
 
 
-def main(results: str, save: bool = False, show: bool = True) -> None:
+def main(results: str, save: bool = False, show: bool = True,
+         exclude: Optional[Sequence[str]] = None) -> None:
     path = find_results(results)
     print(f"Loading {path}")
     data = load(path)
+    if exclude:
+        data = exclude_agents(data, exclude)
     print_summary(data)
 
     colors = plt.get_cmap("tab10").colors # type: ignore
@@ -185,5 +207,7 @@ if __name__ == "__main__":
     parser.add_argument("-r", "--results", type=str, default="runs/arena", help="results.npz file or folder (latest results.npz is used)")
     parser.add_argument("--save", action="store_true", help="save figures as .png next to results.npz")
     parser.add_argument("--no-show", action="store_true", help="do not open figure windows")
+    parser.add_argument("--exclude-agents", nargs="+", default=[],
+                        help="agent names or IDs to exclude from summaries and all plots (exact matches)")
     args = parser.parse_args()
-    main(args.results, save=args.save, show=not args.no_show)
+    main(args.results, save=args.save, show=not args.no_show, exclude=args.exclude_agents)
