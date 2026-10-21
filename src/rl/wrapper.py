@@ -28,7 +28,7 @@ class RLWrapper:
         return states[12:12+n_active_thrusters]
 
     def get_thruster_speeds(self, states: npt.NDArray, n_active_thrusters: int, **kwargs) -> npt.NDArray:
-        return states[12+n_active_thrusters:12+2*n_active_thrusters]
+        return states[15:15+n_active_thrusters]
 
     def get_rel_current_uv(self, states: npt.NDArray, current: Current, **kwargs) -> npt.NDArray:
         u_current_0, v_current_0 = current.uv0(states[5])
