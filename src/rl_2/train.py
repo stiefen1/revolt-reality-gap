@@ -62,7 +62,7 @@ new_logger = configure(log_dir, ["stdout", "csv", "tensorboard"])
 print("Training model")
 device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
 
-model = SAC("MlpPolicy", env, verbose=1, tensorboard_log=tensorboard_path, policy_kwargs=policy_kwargs, device=device)
+model = SAC("MlpPolicy", env, verbose=1, tensorboard_log=tensorboard_path, policy_kwargs=policy_kwargs, stats_window_size=1, device=device)
 model.set_logger(new_logger)
 
 # hyper_params = {

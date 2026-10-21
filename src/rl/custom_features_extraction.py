@@ -34,6 +34,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         
         #The flatten observation space is sorted. That is why we have to do it like this.
         self.observation_space_names_and_dim = {k: v for k, v in sorted(observation_space_names_and_dim.items(), key=lambda item: item[0])}
+        print("sorted obs space ", self.observation_space_names_and_dim)
+        
         self.prv_info_bucket = prv_info_bucket
         ###################################################
         #

@@ -478,7 +478,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         estimated_nu = self.own_vessel.navigation.prev["nu"] #u, v, r, roll_rate, pitch_rate, yaw_rate
         
         obs = self._get_obs()
-        
         return {
             "AE" : {"d": d, "se":se, "p":p}, # Absolute error, distance and speed
             "NEY" : ney,
