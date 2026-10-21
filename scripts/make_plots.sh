@@ -8,6 +8,16 @@ NAME=${1:-long_02}
 R=results/$NAME
 P=plots/$NAME
 
+# Force-limit grid (many "RARL <surge>/<sway>/<yaw>" groups): heatmaps, the effect of each
+# limit and cost vs benefit, for the expected return and CVaR 10%. The per-group plots below
+# would be unreadable with 27 groups, so they are skipped (the nominal heatmap replaces them).
+if [ "$(grep -c '^RARL [0-9.]*/' $R/nominal/summary_groups.csv)" -ge 9 ]; then
+    python scripts/plot_grid.py $R --out $P
+    python scripts/plot_grid.py $R --metric cvar10 --out $P
+    echo "All plots in $P"
+    exit 0
+fi
+
 # Nominal test: expected return, IQM, CVaR per group; episode distribution.
 python scripts/plot_eval.py $R/nominal --out $P/nominal
 # Percentile plot without disturbance (RARL paper, Fig. 3).

@@ -31,18 +31,15 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from plot_style import INK_SECONDARY, apply_style, group_limits
+from plot_style import INK_SECONDARY, apply_style, force_limits
 
-CONDITION_COLORS = ["#1c5cab", "#1f9e89", "#c2410c", "#7c3aed", "#52514e", "#b45309"]
+CONDITION_COLORS = ["#1c5cab", "#1f9e89", "#c2410c", "#7c3aed", "#52514e", "#ca8a04"]
 AXES = {"surge": (0, "surge (N)"), "sway": (1, "sway (N)"), "yaw": (2, "yaw (Nm)")}
 
 
 def axis_limit(label: str, axis: str) -> float:
-    """Force limit of a RARL group on one axis; "RARL <f> N" means [f, f, 0.4 f]."""
-    limits = group_limits(label)
-    if len(limits) == 1:
-        limits = (limits[0], limits[0], 0.4 * limits[0])
-    return limits[AXES[axis][0]]
+    """Force limit of a RARL group on one axis."""
+    return force_limits(label)[AXES[axis][0]]
 
 
 def improvements(result_dir: Path, column: str, axis: str = "surge") -> pd.DataFrame:

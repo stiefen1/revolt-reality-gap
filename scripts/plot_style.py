@@ -67,6 +67,12 @@ def group_limits(label: str) -> tuple[float, ...]:
     return tuple(float(f) for f in parts[1].split("/"))
 
 
+def force_limits(label: str) -> tuple[float, float, float]:
+    """[surge, sway, yaw] limits of a RARL group label; "RARL <f> N" means [f, f, 0.4 f]."""
+    limits = group_limits(label)
+    return limits if len(limits) == 3 else (limits[0], limits[0], 0.4 * limits[0])
+
+
 def group_force(label: str) -> float:
     """Surge force limit of a group label; PPO counts as zero force."""
     return group_limits(label)[0]
