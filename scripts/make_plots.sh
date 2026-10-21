@@ -45,6 +45,28 @@ python scripts/plot_robustness.py $R/thrust_0.5=0.5 $R/thrust_0.625=0.625 $R/thr
     $R/thrust_0.875=0.875 $R/nominal=1 \
     --xlabel "Thruster efficiency" --out $P/robustness_thrust
 
+# Improvement over PPO against the adversary limit, if there are several RARL groups:
+# yaw on the x-axis for the yaw sweep ("RARL 10/10/5"), surge for the force sweep ("RARL 10 N").
+# One plot per test sweep (one line per strength) and one overview of the hardest conditions.
+if [ "$(grep -c '^RARL' $R/nominal/summary_groups.csv)" -ge 2 ]; then
+    AXIS=surge
+    grep -q '^RARL [0-9.]*/' $R/nominal/summary_groups.csv && AXIS=yaw
+    IMPROVE="python scripts/plot_force_sweep.py --axis $AXIS"
+    $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.875=Thrust 0.875" "$R/thrust_0.75=Thrust 0.75" \
+        "$R/thrust_0.625=Thrust 0.625" "$R/thrust_0.5=Thrust 0.5" --out $P/improvement_thrust
+    $IMPROVE "$R/damping_0.5=Damping 0.5" "$R/damping_0.75=Damping 0.75" "$R/nominal=Nominal" \
+        "$R/damping_1.25=Damping 1.25" "$R/damping_1.5=Damping 1.5" --out $P/improvement_damping
+    $IMPROVE "$R/mass_0.5=Mass 0.5" "$R/mass_0.75=Mass 0.75" "$R/nominal=Nominal" \
+        "$R/mass_1.25=Mass 1.25" "$R/mass_1.5=Mass 1.5" --out $P/improvement_mass
+    $IMPROVE "$R/nominal=Nominal" "$R/current_0.2=Current 0.2 m/s" "$R/current_0.3=Current 0.3 m/s" \
+        "$R/current_0.4=Current 0.4 m/s" "$R/current_0.5=Current 0.5 m/s" --out $P/improvement_current
+    $IMPROVE "$R/nominal=Nominal" "$R/wind_7.5=Wind 7.5 m/s" "$R/wind_10=Wind 10 m/s" \
+        "$R/wind_12.5=Wind 12.5 m/s" "$R/wind_15=Wind 15 m/s" --out $P/improvement_wind
+    $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.5=Thrust 0.5" "$R/damping_1.5=Damping 1.5" \
+        "$R/mass_1.5=Mass 1.5" "$R/current_0.5=Current 0.5 m/s" "$R/wind_15=Wind 15 m/s" \
+        --out $P/improvement_overview
+fi
+
 # Training curves, if the TensorBoard logs are here (RARL logs: rarl_ppo_<exp> or rarl_<exp>).
 RARL_TB=tb_logs/rarl_ppo_$NAME
 [ -d $RARL_TB ] || RARL_TB=tb_logs/rarl_$NAME
