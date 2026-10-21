@@ -76,7 +76,7 @@ hpc:
     enabled: true
     params: # Launch one training for each combination of parameters
       rl.alg.hyperparams.learning_rate: [0.004]
-      env.wpts_space_multiplicator: [3, 5, 7]
+      env.wpts_space_multiplicator: [3]
 
   launcher:
     kind: python
