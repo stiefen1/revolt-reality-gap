@@ -8,7 +8,7 @@ Usage:
     python -m src.test.plot_arena -r runs/arena/test --exclude-agents 0 1  # agent IDs also accepted
 """
 from typing import Dict, Optional, Sequence, Tuple
-import numpy as np, matplotlib.pyplot as plt, pathlib, argparse
+import numpy as np, matplotlib.pyplot as plt, pathlib, argparse, math
 
 METRICS: Dict[str, Tuple[str, bool]] = { # name -> (label, lower is better)
     "path_rmse": ("Path RMSE [m]", True),
@@ -185,7 +185,9 @@ def main(results: str, save: bool = False, show: bool = True,
         data = exclude_agents(data, exclude)
     print_summary(data)
 
-    colors = plt.get_cmap("tab10").colors # type: ignore
+    n_agents = len(data['agent_names'])
+    n_colors = math.ceil(n_agents / 10) * 10 # nearest larger multiple of 10
+    colors = plt.get_cmap(f"tab{n_colors}").colors # type: ignore
     figs = {
         "distributions": plot_distributions(data, colors),
         "tradeoff": plot_tradeoff(data, colors),
