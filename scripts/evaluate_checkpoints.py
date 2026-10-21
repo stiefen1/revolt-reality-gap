@@ -38,8 +38,9 @@ from plot_style import group_label
 from src.utils.configs import apply_overrides, load_config, load_model_config
 
 
-def find_checkpoints(checkpoints_dir: Path, job_ids: set[str] | None, every: int) -> list[dict]:
-    """One entry per checkpoint to evaluate."""
+def find_checkpoints(checkpoints_dir: Path, job_ids: set[str] | None, every: int,
+                     experiments: set[str] | None = None) -> list[dict]:
+    """One entry per checkpoint to evaluate; job_ids / experiments select runs as in evaluate_runs.py."""
     checkpoints = []
     for info_path in sorted(checkpoints_dir.rglob("run_info.json")):
         info = json.loads(info_path.read_text())
@@ -56,7 +57,10 @@ def find_checkpoints(checkpoints_dir: Path, job_ids: set[str] | None, every: int
             found = [(int(re.search(r"_(\d+)_steps", p.name)[1]), p) for p in run_dir.glob("*_steps.zip")]
             if not found:
                 continue
-            method = algorithm = load_model_config(found[0][1])["rl"]["alg"]["name"]
+            config = load_model_config(found[0][1])
+            method = algorithm = config["rl"]["alg"]["name"]
+        if experiments and config.get("project", {}).get("experiment_name") not in experiments:
+            continue
         found.sort()
         run = "_".join(run_dir.relative_to(checkpoints_dir).parts)
         for step, path in found[every - 1::every]:  # Every n-th checkpoint, ending with the last one.
@@ -70,6 +74,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoints", default="checkpoints", help="Folder searched for run_info.json")
     parser.add_argument("--job-ids", nargs="*", help="Only runs from these SLURM array job IDs")
+    parser.add_argument("--experiments", nargs="*",
+                        help="Only runs with these experiment names (project.experiment_name), e.g. ppo_yaw_sweep")
     parser.add_argument("--every", type=int, default=1, help="Evaluate every n-th checkpoint (1: every iteration)")
     parser.add_argument("--test-config", default="configs/test.yaml")
     parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="Override test settings")
@@ -78,7 +84,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     test_cfg = apply_overrides(load_config(Path(args.test_config)), args.set)
-    checkpoints = find_checkpoints(Path(args.checkpoints), set(args.job_ids) if args.job_ids else None, args.every)
+    checkpoints = find_checkpoints(Path(args.checkpoints), set(args.job_ids) if args.job_ids else None, args.every,
+                                   set(args.experiments) if args.experiments else None)
     if not checkpoints:
         sys.exit(f"No checkpoints found under {args.checkpoints}")
     out = Path(args.out)

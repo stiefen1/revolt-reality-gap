@@ -1,0 +1,39 @@
+# Learning curves of the yaw sweep (RARL paper, Fig. 2): test the checkpoint of every
+# iteration (RARL round, or the same number of PPO steps) of rarl_yaw_sweep (30 runs)
+# and ppo_yaw_sweep (10 runs) on the fixed test episodes, without adversary, as
+# configs/eval_learning_curve.yaml does for long_02. Runs are found by experiment
+# name, so no job IDs are needed. 100 iterations x 40 runs = 4,000 evaluations;
+# 20 episodes each (the first 20 of the 100 nominal test episodes), about 50
+# core-hours (about 2 h on 32 cores). Finished checkpoints are skipped, so a
+# resubmitted job continues where it stopped. Submit it only once: two jobs on the
+# same folder collide.
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve_yaw_sweep.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "08:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve_yaw_sweep/
+    job_name: eval_learning_curve_yaw_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --experiments ppo_yaw_sweep rarl_yaw_sweep --workers ${hpc.cpus_per_task}
+      --set evaluation.n_episodes=20
+      --out results/yaw_sweep/learning_curve
