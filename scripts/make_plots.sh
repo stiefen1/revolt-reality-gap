@@ -45,9 +45,11 @@ python scripts/plot_robustness.py $R/thrust_0.5=0.5 $R/thrust_0.625=0.625 $R/thr
     $R/thrust_0.875=0.875 $R/nominal=1 \
     --xlabel "Thruster efficiency" --out $P/robustness_thrust
 
-# Training curves, if the TensorBoard logs are here.
-if [ -d tb_logs/ppo_$NAME ]; then
-    python scripts/plot_tensorboard.py tb_logs/ppo_$NAME tb_logs/rarl_ppo_$NAME \
+# Training curves, if the TensorBoard logs are here (RARL logs: rarl_ppo_<exp> or rarl_<exp>).
+RARL_TB=tb_logs/rarl_ppo_$NAME
+[ -d $RARL_TB ] || RARL_TB=tb_logs/rarl_$NAME
+if [ -d tb_logs/ppo_$NAME ] && [ -d $RARL_TB ]; then
+    python scripts/plot_tensorboard.py tb_logs/ppo_$NAME $RARL_TB \
         --tags rollout/ep_rew_mean train/value_loss train/approx_kl train/std --out $P/training
 fi
 

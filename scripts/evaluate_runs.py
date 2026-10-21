@@ -48,25 +48,32 @@ CVAR_FRACTIONS = (0.1, 0.2)  # CVaR: mean episode reward of the worst 10% and 20
 IQM_TRIM = 0.25              # IQM: mean after dropping the lowest and highest 25%.
 
 
-def find_runs(models_dir: Path, job_ids: set[str] | None) -> list[dict]:
-    """Return one entry per run folder that has a run_info.json and a final model."""
+def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] | None = None) -> list[dict]:
+    """Return one entry per run folder that has a run_info.json and a final model.
+
+    job_ids / experiments: keep only runs from these SLURM array jobs / with these
+    project.experiment_name values in their training config.
+    """
     runs = []
     for info_path in sorted(models_dir.rglob("run_info.json")):
         info = json.loads(info_path.read_text())
         if job_ids and str(info.get("slurm_array_job_id")) not in job_ids:
             continue
         run_dir = info_path.parent
-        if (run_dir / "protagonist.zip").is_file():
-            model_path = run_dir / "protagonist.zip"
-            algorithm = load_model_config(model_path)["rl"]["protagonist"]["alg"]["name"]
+        rarl = (run_dir / "protagonist.zip").is_file()
+        zips = [run_dir / "protagonist.zip"] if rarl else sorted(run_dir.glob("*.zip"))
+        if not zips:
+            print(f"Skipping {run_dir}: no final model yet")
+            continue
+        model_path = zips[0]
+        config = load_model_config(model_path)
+        if experiments and config.get("project", {}).get("experiment_name") not in experiments:
+            continue
+        if rarl:
+            algorithm = config["rl"]["protagonist"]["alg"]["name"]
             method, force = "RARL", info.get("force_limits")
         else:
-            zips = sorted(run_dir.glob("*.zip"))
-            if not zips:
-                print(f"Skipping {run_dir}: no final model yet")
-                continue
-            model_path = zips[0]
-            algorithm = load_model_config(model_path)["rl"]["alg"]["name"]
+            algorithm = config["rl"]["alg"]["name"]
             method, force = algorithm, None
         runs.append({
             # models/RARL_PPO/<id> -> RARL_PPO_<id>; also unique for older flat folders.
@@ -182,12 +189,15 @@ if __name__ == "__main__":
     parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
                         help="Override test settings, e.g. env.odm.current.speed.max=0.3")
     parser.add_argument("--job-ids", nargs="*", help="Only runs from these SLURM array job IDs")
+    parser.add_argument("--experiments", nargs="*",
+                        help="Only runs with these experiment names (project.experiment_name), e.g. ppo_yaw_sweep")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     parser.add_argument("--adversaries", help="Folder with one adversary per run (<run>.zip) from train_attackers.py")
     args = parser.parse_args()
 
     test_cfg = apply_overrides(load_config(Path(args.test_config)), args.set)
-    runs = find_runs(Path(args.models), set(args.job_ids) if args.job_ids else None)
+    runs = find_runs(Path(args.models), set(args.job_ids) if args.job_ids else None,
+                     set(args.experiments) if args.experiments else None)
     if not runs:
         sys.exit(f"No finished runs with run_info.json found under {args.models}")
     out = Path(args.out)
