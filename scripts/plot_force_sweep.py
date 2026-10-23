@@ -8,10 +8,12 @@ group's expected return improvement over PPO at its force limit on --axis
     improvement = 100 * (RARL expected return - PPO expected return) / PPO expected return   (%)
 
 where a group's expected return is the mean over its seeds of each model's mean
-episode reward. One line per test condition. Every folder must contain the PPO
-models (evaluate them together with the sweep via --job-ids).
+episode reward. One line per test condition; the band is the 95% bootstrap
+confidence interval of the improvement (PPO and RARL seeds resampled
+independently). Every folder must contain the PPO models (evaluate them together
+with the sweep via --job-ids).
 
-Writes <out>.png and <out>.csv (the improvement of each group with its force).
+Writes <out>.png and <out>.csv (the improvement of each group with its force and CI).
 
 Usage (each argument is <result folder>=<condition label>):
     python scripts/plot_force_sweep.py results/sweep/nominal=Nominal --out plots/sweep/force_nominal
@@ -27,6 +29,7 @@ import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,24 +45,39 @@ def axis_limit(label: str, axis: str) -> float:
     return force_limits(label)[AXES[axis][0]]
 
 
+def improvement_ci(rarl: np.ndarray, ppo: np.ndarray, statistic=np.mean, n_resamples: int = 10_000,
+                   seed: int = 0) -> tuple[float, float]:
+    """95% bootstrap CI of the improvement (%) of the RARL `statistic` over the seeds (mean by
+    default) over the PPO one, resampling the seeds of both groups independently."""
+    if len(rarl) < 2 or len(ppo) < 2:
+        return float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    rarl_stats = statistic(rng.choice(rarl, size=(n_resamples, len(rarl))), axis=1)
+    ppo_stats = statistic(rng.choice(ppo, size=(n_resamples, len(ppo))), axis=1)
+    low, high = np.percentile(100 * (rarl_stats - ppo_stats) / ppo_stats, [2.5, 97.5])
+    return float(low), float(high)
+
+
 def improvements(result_dir: Path, column: str, axis: str = "surge") -> pd.DataFrame:
-    """Improvement over PPO (%) of every RARL group in one evaluate_runs.py folder, for one column
-    of summary_groups.csv (e.g. mean_reward, cvar10)."""
-    summary = result_dir / "summary_groups.csv"
+    """Improvement over PPO (%) of every RARL group in one evaluate_runs.py folder, for one
+    per-model column of summary_models.csv (e.g. mean_reward, cvar10), averaged over seeds."""
+    summary = result_dir / "summary_models.csv"
     if not summary.is_file():
         sys.exit(f"{summary} not found; run scripts/evaluate_runs.py --out {result_dir} first")
-    groups = pd.read_csv(summary).set_index("group")
-    if "PPO" not in groups.index:
+    models = pd.read_csv(summary)
+    seeds = {group: rows[column].to_numpy() for group, rows in models.groupby("group")}
+    if "PPO" not in seeds:
         sys.exit(f"No PPO group in {summary}; evaluate the PPO job together with the sweep")
-    ppo = groups.loc["PPO", column]
-    rarl = groups[groups.index.str.startswith("RARL")]
-    return pd.DataFrame({
-        "group": rarl.index,
-        "force": [axis_limit(g, axis) for g in rarl.index],
-        "rarl": rarl[column].to_numpy(),
-        "ppo": ppo,
-        "improvement": (100 * (rarl[column] - ppo) / ppo).to_numpy(),
-    }).sort_values("force")
+    ppo = seeds["PPO"]
+    rows = []
+    for group, rarl in seeds.items():
+        if group.startswith("RARL"):
+            low, high = improvement_ci(rarl, ppo)
+            rows.append({"group": group, "force": axis_limit(group, axis), "rarl": rarl.mean(),
+                         "ppo": ppo.mean(), "improvement": 100 * (rarl.mean() - ppo.mean()) / ppo.mean(),
+                         "ci95_low": low, "ci95_high": high})
+    return pd.DataFrame(rows, columns=["group", "force", "rarl", "ppo", "improvement",
+                                       "ci95_low", "ci95_high"]).sort_values("force")
 
 
 if __name__ == "__main__":
@@ -91,8 +109,9 @@ if __name__ == "__main__":
     ax.axhline(0, color=INK_SECONDARY, linewidth=0.8)
     for i, condition in enumerate(conditions):
         rows = groups[groups["condition"] == condition]
-        ax.plot(rows["force"], rows["improvement"], color=CONDITION_COLORS[i % len(CONDITION_COLORS)],
-                marker="o", markersize=5, label=condition)
+        color = CONDITION_COLORS[i % len(CONDITION_COLORS)]
+        ax.fill_between(rows["force"], rows["ci95_low"], rows["ci95_high"], color=color, alpha=0.15, linewidth=0)
+        ax.plot(rows["force"], rows["improvement"], color=color, marker="o", markersize=5, label=condition)
     forces = sorted(groups["force"].unique())
     ax.set_xticks(forces, [f"{f:g}" for f in forces])
     title = args.title or f"RARL expected return improvement over PPO against adversary {args.axis} limit"
@@ -102,6 +121,8 @@ if __name__ == "__main__":
     ax.set_ylabel("Expected return improvement over PPO (%)")
     if len(conditions) > 1:
         ax.legend(title="Test condition", loc="upper left", bbox_to_anchor=(1.02, 1))
-    fig.tight_layout()
+    fig.text(0.01, 0.01, "Line: improvement of the seed means. Band: 95% bootstrap confidence interval.",
+             fontsize=8, color=INK_SECONDARY)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(out.with_suffix(".png"))
     print(f"Saved {out.with_suffix('.png')} and {out.with_suffix('.csv')}")

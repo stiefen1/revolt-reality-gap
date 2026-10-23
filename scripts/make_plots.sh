@@ -7,6 +7,10 @@ set -e
 NAME=${1:-long_02}
 R=results/$NAME
 P=plots/$NAME
+[ -d $R ] || { echo "$R not found: run the evaluation and copy its results here first"; exit 1; }
+
+# Table of every test condition and group: mean, IQM, CVaR 20%/10% with 95% CIs, P(RARL > PPO).
+python scripts/make_table.py $R --out $P/table
 
 # Force-limit grid (many "RARL <surge>/<sway>/<yaw>" groups): heatmaps, the effect of each
 # limit and cost vs benefit, for the expected return and CVaR 10%. The per-group plots below
@@ -37,23 +41,24 @@ if [ -d $R/learning_curve ]; then
     python scripts/plot_learning_curve.py $R/learning_curve --out $P/learning_curve.png
 fi
 
-# Robustness: performance against current, wind, mass, damping and thruster efficiency.
-python scripts/plot_robustness.py $R/nominal=0.1 $R/current_0.2=0.2 $R/current_0.3=0.3 \
-    $R/current_0.4=0.4 $R/current_0.5=0.5 \
-    --xlabel "Maximum current speed (m/s)" --out $P/robustness_current
-python scripts/plot_robustness.py $R/nominal=5 $R/wind_7.5=7.5 $R/wind_10=10 \
-    $R/wind_12.5=12.5 $R/wind_15=15 \
-    --xlabel "Maximum wind speed (m/s)" --out $P/robustness_wind
-
-python scripts/plot_robustness.py $R/mass_0.5=0.5 $R/mass_0.75=0.75 $R/nominal=1 \
-    $R/mass_1.25=1.25 $R/mass_1.5=1.5 \
-    --xlabel "Mass scale" --out $P/robustness_mass
-python scripts/plot_robustness.py $R/damping_0.5=0.5 $R/damping_0.75=0.75 $R/nominal=1 \
-    $R/damping_1.25=1.25 $R/damping_1.5=1.5 \
-    --xlabel "Damping scale" --out $P/robustness_damping
-python scripts/plot_robustness.py $R/thrust_0.5=0.5 $R/thrust_0.625=0.625 $R/thrust_0.75=0.75 \
-    $R/thrust_0.875=0.875 $R/nominal=1 \
-    --xlabel "Thruster efficiency" --out $P/robustness_thrust
+# Robustness: performance against current, wind, mass, damping and thruster efficiency
+# (robustness_<sweep>), and each RARL group's improvement over PPO with its 95% CI
+# (robustness_<sweep>_improvement). Arguments: <sweep> <x-axis label> <folder>=<value>...
+robustness() {
+    NAME_=$1; XLABEL=$2; shift 2
+    python scripts/plot_robustness.py "$@" --xlabel "$XLABEL" --out $P/robustness_$NAME_
+    python scripts/plot_improvement.py "$@" --xlabel "$XLABEL" --out $P/robustness_${NAME_}_improvement
+}
+robustness current "Maximum current speed (m/s)" $R/nominal=0.1 $R/current_0.2=0.2 $R/current_0.3=0.3 \
+    $R/current_0.4=0.4 $R/current_0.5=0.5
+robustness wind "Maximum wind speed (m/s)" $R/nominal=5 $R/wind_7.5=7.5 $R/wind_10=10 \
+    $R/wind_12.5=12.5 $R/wind_15=15
+robustness mass "Mass scale" $R/mass_0.5=0.5 $R/mass_0.75=0.75 $R/nominal=1 \
+    $R/mass_1.25=1.25 $R/mass_1.5=1.5
+robustness damping "Damping scale" $R/damping_0.5=0.5 $R/damping_0.75=0.75 $R/nominal=1 \
+    $R/damping_1.25=1.25 $R/damping_1.5=1.5
+robustness thrust "Thruster efficiency" $R/thrust_0.5=0.5 $R/thrust_0.625=0.625 $R/thrust_0.75=0.75 \
+    $R/thrust_0.875=0.875 $R/nominal=1
 
 # Improvement over PPO against the adversary limit, if there are several RARL groups:
 # yaw on the x-axis for the yaw sweep ("RARL 10/10/5"), surge for the force sweep ("RARL 10 N").
@@ -75,6 +80,8 @@ if [ "$(grep -c '^RARL' $R/nominal/summary_groups.csv)" -ge 2 ]; then
     $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.5=Thrust 0.5" "$R/damping_1.5=Damping 1.5" \
         "$R/mass_1.5=Mass 1.5" "$R/current_0.5=Current 0.5 m/s" "$R/wind_15=Wind 15 m/s" \
         --out $P/improvement_overview
+    # Worst-case (CVaR 20% and 10%) improvement against the adversary limit, without disturbance.
+    python scripts/plot_force_sweep_cvar.py $R/nominal --axis $AXIS --out $P/improvement_cvar_nominal.png
 fi
 
 # Training curves, if the TensorBoard logs are here (RARL logs: rarl_ppo_<exp> or rarl_<exp>).

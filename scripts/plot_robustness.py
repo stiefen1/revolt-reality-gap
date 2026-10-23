@@ -2,8 +2,8 @@
 
 Combines several result folders of scripts/evaluate_runs.py, each evaluated
 under a different condition (e.g. stronger current), into one figure with
-three panels: mean episode reward, CVaR 20% and CVaR 10%, each with its 95%
-bootstrap confidence band. This is the robustness comparison of the RARL
+four panels: mean episode reward, IQM over seeds, CVaR 20% and CVaR 10%, each
+with its 95% bootstrap confidence band. This is the robustness comparison of the RARL
 paper (reward against changed test conditions).
 
 Writes <out>.png and <out>.csv (the combined group summaries).
@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plot_style import INK_SECONDARY, apply_style, group_color, order_groups
 
 PANELS = [("mean_reward", "mean", "Mean episode reward"),
+          ("iqm_reward", "iqm", "IQM over seeds (middle 50% of seeds)"),
           ("cvar20", "cvar20", "CVaR 20%: mean of the worst 20% of episodes"),
           ("cvar10", "cvar10", "CVaR 10%: mean of the worst 10% of episodes")]
 
@@ -57,8 +58,8 @@ if __name__ == "__main__":
     out.parent.mkdir(parents=True, exist_ok=True)
     data.to_csv(out.with_suffix(".csv"), index=False)
 
-    fig, axes = plt.subplots(1, len(PANELS), figsize=(15, 4.4))
-    for ax, (column, stat, title) in zip(axes, PANELS):
+    fig, axes = plt.subplots(2, 2, figsize=(12, 8.4))
+    for ax, (column, stat, title) in zip(axes.flat, PANELS):
         for group in order_groups(data["group"]):
             rows = data[data["group"] == group]
             color = group_color(group)
@@ -69,9 +70,9 @@ if __name__ == "__main__":
         ax.set_xlabel(args.xlabel)
         ax.set_ylabel("Episode reward (sum over steps)")
         ax.set_xticks(sorted(data["condition"].unique()))
-    axes[-1].legend(loc="upper left", bbox_to_anchor=(1.02, 1))
+    axes[0, -1].legend(loc="upper left", bbox_to_anchor=(1.02, 1))
     fig.text(0.01, 0.01, "Line: group statistic over seeds. Band: 95% bootstrap confidence interval.",
              fontsize=8, color=INK_SECONDARY)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(out.with_suffix(".png"))
     print(f"Saved {out.with_suffix('.png')} and {out.with_suffix('.csv')}")
