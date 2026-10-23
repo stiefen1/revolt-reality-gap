@@ -64,6 +64,7 @@ if __name__ == "__main__":
     parser.add_argument("--plots", default="plots", help="Folder for the robustness figures")
     parser.add_argument("--job-ids", nargs="*", help="Passed to evaluate_runs.py")
     parser.add_argument("--experiments", nargs="*", help="Passed to evaluate_runs.py")
+    parser.add_argument("--seeds", nargs="*", help="Passed to evaluate_runs.py")
     parser.add_argument("--workers", type=int, help="Passed to evaluate_runs.py")
     parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
                         help="Extra overrides for every condition, e.g. evaluation.n_episodes=10")
@@ -75,6 +76,8 @@ if __name__ == "__main__":
         common += ["--job-ids", *args.job_ids]
     if args.experiments:
         common += ["--experiments", *args.experiments]
+    if args.seeds:
+        common += ["--seeds", *args.seeds]
     if args.workers:
         common += ["--workers", str(args.workers)]
     results = Path(args.results)

@@ -26,7 +26,7 @@ from plot_style import INK, INK_SECONDARY, apply_style, group_color, order_group
 
 
 def slug(group: str) -> str:
-    return group.lower().replace(" ", "_").replace(".", "p")
+    return group.lower().replace(" ", "_").replace(".", "p").replace("/", "_")
 
 
 def plot_reward_by_group(models: pd.DataFrame, groups: pd.DataFrame, order: list[str], path: Path) -> None:

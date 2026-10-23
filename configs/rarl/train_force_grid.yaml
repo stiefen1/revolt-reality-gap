@@ -1,8 +1,9 @@
 # RARL PPO force-limit grid: surge, sway and yaw limits each in {0, 5, 10}
-# (3 x 3 x 3 = 27 settings), ten seeds (0-9) per setting, the same seeds and
-# settings as the yaw sweep (configs/rarl/train_yaw_sweep.yaml). The yaw sweep
-# already trains [10, 10, 0], [10, 10, 5] and [10, 10, 10]; this config trains the
-# other 24 settings (240 runs). [0, 0, 0] is RARL with an adversary that has no
+# (3 x 3 x 3 = 27 settings), five seeds (0-4) per setting, the first five seeds
+# of the yaw sweep (configs/rarl/train_yaw_sweep.yaml). The yaw sweep already
+# trains [10, 10, 0], [10, 10, 5] and [10, 10, 10]; this config trains the other
+# 24 settings (120 runs). The grid is a screen: its best settings are confirmed
+# with 50 fresh seeds. [0, 0, 0] is RARL with an adversary that has no
 # effect: the RARL training loop without its disturbance. PPO baseline: ppo_yaw_sweep.
 # Force limits are body-frame [surge N, sway N, yaw Nm].
 # Each run trains the protagonist for 100 x 20,480 = 2,048,000 steps and the
@@ -41,7 +42,7 @@ hpc:
     enabled: true
     max_parallel: 25       # Idun allows 25 GPUs per user; SLURM queues the rest.
     # seed.global seeds the protagonist; the adversary uses seed.global + 1.
-    seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    seeds: [0, 1, 2, 3, 4]
     seed_paths: [seed.global]
     params:
       # Every [surge, sway, yaw] with each in {0, 5, 10}, except surge = sway = 10

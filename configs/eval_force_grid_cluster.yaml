@@ -1,10 +1,12 @@
 # Test the force-limit grid on the fixed test episodes of configs/test.yaml: all 27
-# [surge, sway, yaw] settings in {0, 5, 10} (rarl_force_grid: 24 settings, 240 models;
-# rarl_yaw_sweep: [10, 10, 0/5/10], 30 models) and the PPO baseline (ppo_yaw_sweep,
-# 10 models), on nominal and the current, wind, mass, damping and thruster efficiency
-# sweeps of scripts/run_robustness.py. Runs are found by experiment name. One episode
-# takes about 2.3 s on one core, so 21 conditions x 280 models x 100 episodes is about
-# 375 core-hours (about 12 h on 32 cores). Finished conditions and models are skipped,
+# [surge, sway, yaw] settings in {0, 5, 10} (rarl_force_grid: 24 settings, 120 models;
+# rarl_yaw_sweep: [10, 10, 0/5/10], 15 models) and the PPO baseline (ppo_yaw_sweep,
+# 5 models), on nominal and the current, wind, mass, damping and thruster efficiency
+# sweeps of scripts/run_robustness.py. Runs are found by experiment name, and only
+# seeds 0-4 are used, so every setting and PPO have the same seeds (the yaw sweep's
+# seeds 5-9 are in results/yaw_sweep). One episode takes about 2.3 s on one core, so
+# 21 conditions x 140 models x 100 episodes is about 190 core-hours (about 6 h on
+# 32 cores). Finished conditions and models are skipped,
 # so resubmitting continues a run that hit the time limit.
 # Plots: bash scripts/make_plots.sh force_grid (on the laptop, after copying results/force_grid).
 #   python scripts/launch_slurm.py -c configs/eval_force_grid_cluster.yaml --submit
@@ -35,5 +37,5 @@ hpc:
     kind: python
     command: >-
       python scripts/run_robustness.py --sweeps current wind mass damping thrust
-      --experiments ppo_yaw_sweep rarl_yaw_sweep rarl_force_grid --workers ${hpc.cpus_per_task}
+      --experiments ppo_yaw_sweep rarl_yaw_sweep rarl_force_grid --seeds 0 1 2 3 4 --workers ${hpc.cpus_per_task}
       --results results/force_grid --plots plots/force_grid

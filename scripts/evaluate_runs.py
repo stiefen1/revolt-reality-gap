@@ -48,16 +48,19 @@ CVAR_FRACTIONS = (0.1, 0.2)  # CVaR: mean episode reward of the worst 10% and 20
 IQM_TRIM = 0.25              # IQM: mean after dropping the lowest and highest 25%.
 
 
-def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] | None = None) -> list[dict]:
+def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] | None = None,
+              seeds: set[int] | None = None) -> list[dict]:
     """Return one entry per run folder that has a run_info.json and a final model.
 
-    job_ids / experiments: keep only runs from these SLURM array jobs / with these
-    project.experiment_name values in their training config.
+    job_ids / experiments / seeds: keep only runs from these SLURM array jobs / with
+    these project.experiment_name values in their training config / with these seeds.
     """
     runs = []
     for info_path in sorted(models_dir.rglob("run_info.json")):
         info = json.loads(info_path.read_text())
         if job_ids and str(info.get("slurm_array_job_id")) not in job_ids:
+            continue
+        if seeds and info.get("seed") not in seeds:
             continue
         run_dir = info_path.parent
         rarl = (run_dir / "protagonist.zip").is_file()
@@ -191,13 +194,14 @@ if __name__ == "__main__":
     parser.add_argument("--job-ids", nargs="*", help="Only runs from these SLURM array job IDs")
     parser.add_argument("--experiments", nargs="*",
                         help="Only runs with these experiment names (project.experiment_name), e.g. ppo_yaw_sweep")
+    parser.add_argument("--seeds", nargs="*", type=int, help="Only runs with these seeds (run_info.json)")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     parser.add_argument("--adversaries", help="Folder with one adversary per run (<run>.zip) from train_attackers.py")
     args = parser.parse_args()
 
     test_cfg = apply_overrides(load_config(Path(args.test_config)), args.set)
     runs = find_runs(Path(args.models), set(args.job_ids) if args.job_ids else None,
-                     set(args.experiments) if args.experiments else None)
+                     set(args.experiments) if args.experiments else None, set(args.seeds) if args.seeds else None)
     if not runs:
         sys.exit(f"No finished runs with run_info.json found under {args.models}")
     out = Path(args.out)
