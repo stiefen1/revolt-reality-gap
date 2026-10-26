@@ -1,0 +1,40 @@
+# Test the surge sweep (rarl_surge_sweep: [5, 5, 0], [10, 5, 0] and [15, 5, 0],
+# 150 models; configs/rarl/train_surge_sweep.yaml) and its PPO baseline (ppo_surge_sweep,
+# 50 models; configs/train_ppo_surge_sweep.yaml) on the fixed test episodes of
+# configs/test.yaml: nominal and the current, wind, mass, damping and thruster
+# efficiency sweeps of scripts/run_robustness.py. Runs are found by experiment name,
+# so no job IDs are needed. One episode takes about 2.3 s on one core, so
+# 21 conditions x 200 models x 100 episodes is about 270 core-hours (about 9 h on
+# 32 cores). Finished conditions and models are skipped, so resubmitting continues
+# a run that hit the time limit.
+# Plots: bash scripts/make_plots.sh surge_sweep (on the laptop, after copying results/surge_sweep).
+#   python scripts/launch_slurm.py -c configs/eval_surge_sweep_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_surge_sweep/
+    job_name: eval_surge_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust
+      --experiments ppo_surge_sweep rarl_surge_sweep --workers ${hpc.cpus_per_task}
+      --results results/surge_sweep --plots plots/surge_sweep

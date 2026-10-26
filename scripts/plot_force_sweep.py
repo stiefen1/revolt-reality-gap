@@ -116,7 +116,9 @@ if __name__ == "__main__":
     ax.set_xticks(forces, [f"{f:g}" for f in forces])
     title = args.title or f"RARL expected return improvement over PPO against adversary {args.axis} limit"
     ax.set_title(title, loc="left", fontsize=11)
-    ax.set_xlabel("Adversary force limit in training, surge/sway (N)" if args.axis == "surge"
+    # "RARL 10 N" groups have equal surge and sway limits; "RARL 10/5/0" groups name each limit.
+    equal_surge_sway = args.axis == "surge" and not groups["group"].str.contains("/").any()
+    ax.set_xlabel("Adversary force limit in training, surge/sway (N)" if equal_surge_sway
                   else f"Adversary limit in training, {AXES[args.axis][1]}")
     ax.set_ylabel("Expected return improvement over PPO (%)")
     if len(conditions) > 1:

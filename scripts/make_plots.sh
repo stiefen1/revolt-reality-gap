@@ -61,11 +61,12 @@ robustness thrust "Thruster efficiency" $R/thrust_0.5=0.5 $R/thrust_0.625=0.625 
     $R/thrust_0.875=0.875 $R/nominal=1
 
 # Improvement over PPO against the adversary limit, if there are several RARL groups:
-# yaw on the x-axis for the yaw sweep ("RARL 10/10/5"), surge for the force sweep ("RARL 10 N").
+# surge on the x-axis for the force sweep ("RARL 10 N") and the surge sweep ("RARL 10/5/0"),
+# yaw for the yaw sweep ("RARL 10/10/5", one surge limit).
 # One plot per test sweep (one line per strength) and one overview of the hardest conditions.
 if [ "$(grep -c '^RARL' $R/nominal/summary_groups.csv)" -ge 2 ]; then
     AXIS=surge
-    grep -q '^RARL [0-9.]*/' $R/nominal/summary_groups.csv && AXIS=yaw
+    [ "$(grep -o '^RARL [0-9.]*/' $R/nominal/summary_groups.csv | sort -u | wc -l)" -eq 1 ] && AXIS=yaw
     IMPROVE="python scripts/plot_force_sweep.py --axis $AXIS"
     $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.875=Thrust 0.875" "$R/thrust_0.75=Thrust 0.75" \
         "$R/thrust_0.625=Thrust 0.625" "$R/thrust_0.5=Thrust 0.5" --out $P/improvement_thrust

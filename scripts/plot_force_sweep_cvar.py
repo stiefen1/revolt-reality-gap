@@ -42,7 +42,9 @@ if __name__ == "__main__":
         ax.plot(rarl["force"], rarl["improvement"], color=color, marker="o", markersize=5, label=label)
     ax.set_xticks(rarl["force"], [f"{f:g}" for f in rarl["force"]])
     ax.set_title(f"RARL worst-case improvement over PPO against adversary {args.axis} limit", loc="left", fontsize=11)
-    ax.set_xlabel("Adversary force limit in training, surge/sway (N)" if args.axis == "surge"
+    # "RARL 10 N" groups have equal surge and sway limits; "RARL 10/5/0" groups name each limit.
+    equal_surge_sway = args.axis == "surge" and not rarl["group"].str.contains("/").any()
+    ax.set_xlabel("Adversary force limit in training, surge/sway (N)" if equal_surge_sway
                   else f"Adversary limit in training, {AXES[args.axis][1]}")
     ax.set_ylabel("CVaR improvement over PPO (%)")
     ax.legend(loc="lower left")

@@ -1,0 +1,207 @@
+# RARL PPO surge sweep, the 50-seed follow-up of the force-limit grid (configs/rarl/train_force_grid.yaml):
+# the grid showed that only the surge limit matters (sway had no significant effect,
+# yaw none or harmful, and surge = sway = 10 made runs fail more often), so this
+# trains three surge levels with sway 5 and yaw 0: [5, 5, 0], [10, 5, 0] (the best
+# supported grid cell) and [15, 5, 0] (whether more surge gives more robustness).
+# 50 fresh seeds (100-149, not used in the screen) per setting, 150 runs.
+# PPO baseline with the same seeds: configs/train_ppo_surge_sweep.yaml (ppo_surge_sweep).
+# Force limits are body-frame [surge N, sway N, yaw Nm].
+# Each run trains the protagonist for 100 x 20,480 = 2,048,000 steps and the
+# adversary for the same amount. One env per player.
+#   python scripts/launch_slurm.py -c configs/rarl/train_surge_sweep.yaml --submit
+
+config:
+  base: ../base.yaml
+
+project:
+  mode: train
+  experiment_name: rarl_surge_sweep
+
+device: cuda            # cuda | cpu
+
+hpc:
+  partition: GPUQ
+  time: "24:00:00"         # 1M steps per player took about 6 h, so 2M about 12 h.
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 2
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/rarl_surge_sweep/
+    job_name: rarl_surge_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    max_parallel: 25       # Idun allows 25 GPUs per user; SLURM queues the rest.
+    # seed.global seeds the protagonist; the adversary uses seed.global + 1.
+    seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149]
+    seed_paths: [seed.global]
+    params:
+      # Three surge levels with sway 5 and yaw 0. Tasks run setting by setting
+      # (task = 50 x setting + seed index).
+      rl.rarl.force_limits:
+        - [5.0, 5.0, 0.0]
+        - [10.0, 5.0, 0.0]
+        - [15.0, 5.0, 0.0]
+
+  launcher:
+    kind: python
+    command: python -m src.rl.rarl.train_rarl -c configs/rarl/train_surge_sweep.yaml
+
+io:
+  final_model_dir: models/
+  checkpoints:
+    dir: checkpoints/    # Save both players after every completed round.
+
+  # TensorBoard-only logging.
+  logging:
+    enabled: true
+    dir: tb_logs/rarl_surge_sweep
+
+rl:
+  # Same values as configs/train_ppo_local.yaml; anything not listed uses the
+  # Stable-Baselines3 default (gae_lambda 0.95, clip_range 0.2, ent_coef 0.0).
+  protagonist:
+    alg:
+      name: PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        gamma: 0.99
+        n_steps: 2048
+        n_epochs: 10
+    policy:
+      type: MlpPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 64]
+          vf: [64, 64]
+
+  adversary:
+    alg:
+      name: PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        gamma: 0.99
+        n_steps: 2048
+        n_epochs: 10
+    policy:
+      type: MlpPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 64]
+          vf: [64, 64]
+
+  rarl:
+    # One round = protagonist training, then adversary training.
+    # Phase lengths are whole rollouts of n_steps (2048). Both players get the
+    # same budget; the screen gave the adversary 8,192 and it did not learn.
+    rounds: 100            # 1,024,000 steps per player (rarl_ppo_long_01) had not converged.
+    protagonist_timesteps: 20480
+    adversary_timesteps: 20480
+    force_limits: [10.0, 5.0, 0.0]  # Overridden per task by array.params.
+
+seed:
+  global: 0
+
+env: # Configuration of training environment
+  dt: 0.2
+  n_wpts: 2
+  action_repeat: 5
+  wpts_space_multiplicator: 3
+  max_steps: 500
+  simple_path: true
+
+  reward_params:
+    mu_path: 1.0
+    mu_speed: 2.0
+    mu_power: 6.0
+    lambda_path: 0.2
+    lambda_speed: 2.0
+    lambda_power: 5.0
+
+  observation_space: # [min, max] 
+    uvr: [[-10, -10, -10], [10, 10, 10]]
+    rel_target: [[0.0, 0.0], [10.0, 10.0]]
+    rel_yaw: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    speed_error: [[-3.0, -3.0], [3.0, 3.0]]
+    azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    thruster_speeds: [[0, 0], [96.225, 96.225]]
+    rel_current_uv: [[-5, -5], [5, 5]]
+
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.1
+        max: 1.0
+      
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          min:
+            - 1e-3
+            - 1e-3
+            - 0.00035
+            - 5e-3
+            - 5e-3
+            - 5e-3
+            - 0.00314159
+            - 0.00314159
+            - 0.00314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.05
+      speed:
+        min: 0.0
+        max: 5.0
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.1
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.1
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.1
+

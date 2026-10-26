@@ -1,0 +1,38 @@
+# Learning curves of the surge sweep (RARL paper, Fig. 2): test the checkpoint of
+# every iteration (RARL round, or the same number of PPO steps) of rarl_surge_sweep
+# (150 runs) and ppo_surge_sweep (50 runs) on the fixed test episodes, without adversary,
+# as configs/eval_learning_curve_yaw_sweep.yaml does for the yaw sweep. Runs are found
+# by experiment name. 100 iterations x 200 runs = 20,000 evaluations; 20 episodes
+# each (the first 20 of the 100 nominal test episodes), about 260 core-hours (about
+# 8 h on 32 cores). Finished checkpoints are skipped, so a resubmitted job continues
+# where it stopped. Submit it only once: two jobs on the same folder collide.
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve_surge_sweep.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "1-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve_surge_sweep/
+    job_name: eval_learning_curve_surge_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --experiments ppo_surge_sweep rarl_surge_sweep --workers ${hpc.cpus_per_task}
+      --set evaluation.n_episodes=20
+      --out results/surge_sweep/learning_curve
