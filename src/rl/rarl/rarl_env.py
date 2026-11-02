@@ -22,11 +22,17 @@ class ProtagonistEnv(gym.Env):
         self, 
         dynamics: TrajTrackingDynamics,
         adversary: Optional[OpponentPolicy] = None,
+        adversary_prob: float = 1.0,
     ) -> None:
         super().__init__()
         
         self.dynamics = dynamics
         self.adversary = adversary
+        
+        # Probability that the adversary acts in an episode, drawn at every reset
+        # (1.0 = plain RARL). The policy is not told whether it is active.
+        self.adversary_prob = adversary_prob
+        self.adversary_active = True
         
         self.action_space = dynamics.action_space
         self.observation_space = dynamics.observation_space
@@ -40,6 +46,8 @@ class ProtagonistEnv(gym.Env):
         if seed is None:
             seed = int(self.np_random.integers(2**31 - 1))
         
+        self.adversary_active = bool(self.np_random.random() < self.adversary_prob)
+        
         observation, info = self.dynamics.reset(
             seed=seed, 
             options=options,
@@ -49,7 +57,7 @@ class ProtagonistEnv(gym.Env):
         return observation, info
     
     def step(self, protagonist_action: npt.NDArray) -> Tuple[Dict, float, bool, bool, Dict]:
-        if self.adversary is None:
+        if self.adversary is None or not self.adversary_active:
             adversary_action = np.zeros(3, dtype=np.float32)
         else:
             flat_observation = gym.spaces.flatten(self.observation_space, self.observation)

@@ -78,6 +78,9 @@ rl:
     # Body-frame [surge N, sway N, yaw Nm]. Up to 10 N a trained controller fully
     # compensates a constant backward push; 15 N is the weakest limit that matters.
     force_limits: [15.0, 15.0, 6.0]
+    # Probability that the adversary acts in a protagonist training episode,
+    # drawn per episode (1.0 = always, plain RARL).
+    adversary_prob: 1.0
 
 
 env: # Configuration of training environment

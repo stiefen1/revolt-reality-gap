@@ -48,15 +48,19 @@ def apply_style() -> None:
     })
 
 
-def group_label(method: str, force_limits=None) -> str:
+def group_label(method: str, force_limits=None, adversary_prob=None) -> str:
     """ "PPO", "RARL <surge> N" when sway = surge and yaw = 0.4 x surge (the force
-    sweep), otherwise "RARL <surge>/<sway>/<yaw>" (e.g. the yaw sweep)."""
+    sweep), otherwise "RARL <surge>/<sway>/<yaw>" (e.g. the yaw sweep). Runs that
+    recorded an adversary probability (run_info.json) get " p<prob>" appended,
+    e.g. "RARL 10/5/0 p0.5"; older runs always had the adversary on."""
     if method != "RARL" or force_limits is None:
         return method
     surge, sway, yaw = (float(f) for f in force_limits)
     if sway == surge and math.isclose(yaw, 0.4 * surge):
-        return f"RARL {surge:g} N"
-    return f"RARL {surge:g}/{sway:g}/{yaw:g}"
+        label = f"RARL {surge:g} N"
+    else:
+        label = f"RARL {surge:g}/{sway:g}/{yaw:g}"
+    return label if adversary_prob is None else f"{label} p{float(adversary_prob):g}"
 
 
 def group_limits(label: str) -> tuple[float, ...]:
@@ -73,6 +77,12 @@ def force_limits(label: str) -> tuple[float, float, float]:
     return limits if len(limits) == 3 else (limits[0], limits[0], 0.4 * limits[0])
 
 
+def adversary_prob(label: str) -> float:
+    """Adversary probability of a group label ("... p0.5"); 1.0 without one."""
+    probs = [float(part[1:]) for part in label.split()[2:] if part.startswith("p")]
+    return probs[0] if probs else 1.0
+
+
 def group_force(label: str) -> float:
     """Surge force limit of a group label; PPO counts as zero force."""
     return group_limits(label)[0]
@@ -87,7 +97,9 @@ def group_color(label: str) -> str:
     if not label.startswith("RARL"):
         return PPO_COLOR
     limits = group_limits(label)
-    if len(limits) == 3:  # Yaw sweep: groups differ in yaw, so the shade follows yaw (0-10 Nm).
+    if " p" in label:  # Adversary probability sweep: the shade follows the probability.
+        position = adversary_prob(label)
+    elif len(limits) == 3:  # Yaw sweep: groups differ in yaw, so the shade follows yaw (0-10 Nm).
         position = min(max(limits[2] / 10.0, 0.0), 1.0)
     else:
         force = min(max(limits[0], RAMP_FORCE_RANGE[0]), RAMP_FORCE_RANGE[1])

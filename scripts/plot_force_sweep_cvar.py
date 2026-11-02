@@ -29,7 +29,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("result_dir", help="Output folder of evaluate_runs.py")
     parser.add_argument("--axis", choices=list(AXES), default="surge",
-                        help="Limit on the x-axis: surge (force sweep) or yaw (yaw sweep)")
+                        help="Limit on the x-axis: surge (force sweep), yaw (yaw sweep) or prob (adversary probability)")
     parser.add_argument("--out", default="plots/force_sweep_cvar.png")
     args = parser.parse_args()
 
@@ -41,11 +41,15 @@ if __name__ == "__main__":
         ax.fill_between(rarl["force"], rarl["ci95_low"], rarl["ci95_high"], color=color, alpha=0.15, linewidth=0)
         ax.plot(rarl["force"], rarl["improvement"], color=color, marker="o", markersize=5, label=label)
     ax.set_xticks(rarl["force"], [f"{f:g}" for f in rarl["force"]])
-    ax.set_title(f"RARL worst-case improvement over PPO against adversary {args.axis} limit", loc="left", fontsize=11)
+    ax.set_title("RARL worst-case improvement over PPO against " + (
+        "adversary probability" if args.axis == "prob" else f"adversary {args.axis} limit"), loc="left", fontsize=11)
     # "RARL 10 N" groups have equal surge and sway limits; "RARL 10/5/0" groups name each limit.
     equal_surge_sway = args.axis == "surge" and not rarl["group"].str.contains("/").any()
-    ax.set_xlabel("Adversary force limit in training, surge/sway (N)" if equal_surge_sway
-                  else f"Adversary limit in training, {AXES[args.axis][1]}")
+    if args.axis == "prob":
+        ax.set_xlabel("Probability that the adversary acts in a training episode")
+    else:
+        ax.set_xlabel("Adversary force limit in training, surge/sway (N)" if equal_surge_sway
+                      else f"Adversary limit in training, {AXES[args.axis][1]}")
     ax.set_ylabel("CVaR improvement over PPO (%)")
     ax.legend(loc="lower left")
     fig.text(0.01, 0.01, "Line: improvement of the seed means. Band: 95% bootstrap confidence interval.",

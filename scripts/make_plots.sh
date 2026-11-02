@@ -40,6 +40,10 @@ fi
 # one at a time), if evaluated.
 if [ -d $R/domain_random ]; then
     python scripts/plot_eval.py $R/domain_random --out $P/domain_random
+    python scripts/plot_attack.py $R/nominal $R/domain_random --title "Domain randomization test" \
+        --labels Nominal Randomized --out $P/domain_random/nominal_vs_domain_random.png
+    python scripts/plot_percentile.py $R/domain_random --title "With randomized disturbance" \
+        --out $P/domain_random/percentile.png
 fi
 
 # Learning curve (RARL paper, Fig. 2): test performance of the training checkpoints, if evaluated.
@@ -68,11 +72,13 @@ robustness thrust "Thruster efficiency" $R/thrust_0.5=0.5 $R/thrust_0.625=0.625 
 
 # Improvement over PPO against the adversary limit, if there are several RARL groups:
 # surge on the x-axis for the force sweep ("RARL 10 N") and the surge sweep ("RARL 10/5/0"),
-# yaw for the yaw sweep ("RARL 10/10/5", one surge limit).
+# yaw for the yaw sweep ("RARL 10/10/5", one surge limit), the adversary probability for
+# the alpha sweep ("RARL 10/5/0 p0.5").
 # One plot per test sweep (one line per strength) and one overview of the hardest conditions.
 if [ "$(grep -c '^RARL' $R/nominal/summary_groups.csv)" -ge 2 ]; then
     AXIS=surge
     [ "$(grep -o '^RARL [0-9.]*/' $R/nominal/summary_groups.csv | sort -u | wc -l)" -eq 1 ] && AXIS=yaw
+    [ "$(grep -o '^RARL [^,]* p[0-9.]*' $R/nominal/summary_groups.csv | sort -u | wc -l)" -ge 2 ] && AXIS=prob
     IMPROVE="python scripts/plot_force_sweep.py --axis $AXIS"
     $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.875=Thrust 0.875" "$R/thrust_0.75=Thrust 0.75" \
         "$R/thrust_0.625=Thrust 0.625" "$R/thrust_0.5=Thrust 0.5" --out $P/improvement_thrust

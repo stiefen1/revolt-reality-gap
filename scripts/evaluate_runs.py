@@ -81,7 +81,7 @@ def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] 
         runs.append({
             # models/RARL_PPO/<id> -> RARL_PPO_<id>; also unique for older flat folders.
             "run": "_".join(run_dir.relative_to(models_dir).parts),
-            "group": group_label(method, force),
+            "group": group_label(method, force, info.get("adversary_prob")),
             "method": method,
             "force_surge": float(force[0]) if force else 0.0,
             "seed": info.get("seed"),
@@ -91,18 +91,26 @@ def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] 
     return runs
 
 
+def make_env(env_cfg: dict, adversary=None, force_limits=(0.0, 0.0, 0.0)):
+    """The test env of every evaluation; returns (dynamics, flattened ProtagonistEnv)."""
+    import gymnasium as gym
+
+    from src.rl.rarl.dynamics import TrajTrackingDynamics
+    from src.rl.rarl.rarl_env import ProtagonistEnv
+
+    dynamics = TrajTrackingDynamics(env_cfg, force_limits=force_limits)
+    return dynamics, gym.wrappers.FlattenObservation(ProtagonistEnv(dynamics, adversary=adversary))
+
+
 def evaluate_run(run: dict, test_cfg: dict, steps_path: Path, adversary_path: str | None = None) -> Path:
     """Evaluate one model; runs in a worker process."""
     import warnings
     # Harmless float32 precision warnings from every worker's env would bury the progress lines.
     warnings.filterwarnings("ignore", category=UserWarning, module="gymnasium")
-    import gymnasium as gym
     import torch
     from stable_baselines3 import PPO, SAC
 
     from src.rl.evaluation import evaluate
-    from src.rl.rarl.dynamics import TrajTrackingDynamics
-    from src.rl.rarl.rarl_env import ProtagonistEnv
 
     torch.set_num_threads(1)  # One core per worker; parallelism comes from the pool.
     model = {"PPO": PPO, "SAC": SAC}[run["algorithm"]].load(run["model_path"], device="cpu")
@@ -112,8 +120,7 @@ def evaluate_run(run: dict, test_cfg: dict, steps_path: Path, adversary_path: st
         from check_adversary import Deterministic
         adversary = Deterministic(PPO.load(adversary_path, device="cpu"))
         force_limits = test_cfg["force_limits"]
-    dynamics = TrajTrackingDynamics(test_cfg["env"], force_limits=force_limits)
-    env = gym.wrappers.FlattenObservation(ProtagonistEnv(dynamics, adversary=adversary))
+    _, env = make_env(test_cfg["env"], adversary, force_limits)
     evaluation = test_cfg["evaluation"]
     tmp_path = steps_path.with_suffix(".partial")
     tmp_path.unlink(missing_ok=True)
