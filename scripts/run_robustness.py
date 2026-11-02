@@ -1,5 +1,7 @@
 """Run the robustness tests: evaluate all models under stronger current and wind, then plot.
 
+The port/starboard sweeps (one stern thruster weakened) run only when named in --sweeps.
+
 For every sweep (current, wind) and every strength, runs scripts/evaluate_runs.py
 with that condition, then scripts/plot_robustness.py to combine the strengths into
 one figure per sweep. The strength equal to the test config's own value is the
@@ -38,7 +40,13 @@ SWEEPS = {
                 [0.5, 0.75, 1.0, 1.25, 1.5], "Damping scale"),
     "thrust": (["env.odm.vessel.thrust_scale.min", "env.odm.vessel.thrust_scale.max"],
         [0.5, 0.625, 0.75, 0.875, 1.0], "Thruster efficiency"),
+    # One stern thruster weakened, the other at full efficiency (not in the default --sweeps).
+    "port": (["env.odm.vessel.port_thrust_scale.min", "env.odm.vessel.port_thrust_scale.max"],
+             [0.5, 0.625, 0.75, 0.875, 1.0], "Port thruster efficiency"),
+    "starboard": (["env.odm.vessel.starboard_thrust_scale.min", "env.odm.vessel.starboard_thrust_scale.max"],
+                  [0.5, 0.625, 0.75, 0.875, 1.0], "Starboard thruster efficiency"),
 }
+DEFAULT_SWEEPS = ["current", "wind", "mass", "damping", "thrust"]
 
 
 def config_value(cfg: dict, key: str) -> float:
@@ -54,7 +62,7 @@ def run(cmd: list[str]) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--sweeps", nargs="+", choices=list(SWEEPS), default=list(SWEEPS))
+    parser.add_argument("--sweeps", nargs="+", choices=list(SWEEPS), default=DEFAULT_SWEEPS)
     for name, (_, values, _) in SWEEPS.items():
         parser.add_argument(f"--{name}", nargs="+", type=float, default=values,
                             help=f"Strengths for the {name} sweep (default: {values})")

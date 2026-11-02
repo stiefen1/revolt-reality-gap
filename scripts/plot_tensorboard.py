@@ -26,7 +26,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from plot_style import INK_SECONDARY, apply_style, group_color, group_label, order_groups
+from plot_style import INK_SECONDARY, apply_style, group_color, order_groups, run_label
 
 
 TAG_LABELS = {
@@ -51,7 +51,7 @@ def find_series(log_dirs: list[Path], models_dir: Path, tags: list[str]) -> list
             info_path = next(models_dir.glob(f"**/{run_name}/run_info.json"), models_dir / run_name / "run_info.json")
             if info_path.is_file():  # RARL: <exp>/<run>/{protagonist,adversary}_1
                 info = json.loads(info_path.read_text())
-                group = group_label("RARL", info.get("force_limits"), info.get("adversary_prob"))
+                group = run_label("RARL", info)
             elif event_dir.name.startswith(("protagonist", "adversary")):
                 group = "RARL"
                 print(f"Warning: {info_path} not found; {run_name} is plotted as plain 'RARL' "

@@ -41,7 +41,7 @@ from scipy.stats import trim_mean
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from plot_style import group_label, order_groups
+from plot_style import order_groups, run_label
 from src.utils.configs import apply_overrides, load_config, load_model_config
 
 CVAR_FRACTIONS = (0.1, 0.2)  # CVaR: mean episode reward of the worst 10% and 20% of episodes.
@@ -81,7 +81,7 @@ def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] 
         runs.append({
             # models/RARL_PPO/<id> -> RARL_PPO_<id>; also unique for older flat folders.
             "run": "_".join(run_dir.relative_to(models_dir).parts),
-            "group": group_label(method, force, info.get("adversary_prob")),
+            "group": run_label(method, info),
             "method": method,
             "force_surge": float(force[0]) if force else 0.0,
             "seed": info.get("seed"),

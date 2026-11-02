@@ -1,0 +1,43 @@
+# One stern thruster weakened (port or starboard efficiency 0.5-0.875, the other at
+# 1.0) on already trained models, no training needed:
+#   1. the surge sweep (ppo_surge_sweep, rarl_surge_sweep; 200 models) -> results/surge_sweep
+#   2. the force grid with the yaw sweep and its PPO (seeds 0-4; 140 models) ->
+#      results/force_grid, to see whether yaw-trained adversaries help against a
+#      one-sided fault (plot_grid.py: grid_effects_<metric>_one_sided.png).
+# Nominal is reused from each results folder. About 8 x 340 x 100 x 2.3 s = 175
+# core-hours (about 6 h on 32 cores). Finished conditions are skipped, so
+# resubmitting continues a run that hit the time limit.
+# Plots: bash scripts/make_plots.sh surge_sweep / force_grid (after copying the results).
+#   python scripts/launch_slurm.py -c configs/eval_one_sided_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "12:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_one_sided/
+    job_name: eval_one_sided
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps port starboard
+      --experiments ppo_surge_sweep rarl_surge_sweep --workers ${hpc.cpus_per_task}
+      --results results/surge_sweep --plots plots/surge_sweep
+      && python scripts/run_robustness.py --sweeps port starboard
+      --experiments ppo_yaw_sweep rarl_yaw_sweep rarl_force_grid --seeds 0 1 2 3 4 --workers ${hpc.cpus_per_task}
+      --results results/force_grid --plots plots/force_grid

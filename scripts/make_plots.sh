@@ -69,6 +69,13 @@ robustness damping "Damping scale" $R/damping_0.5=0.5 $R/damping_0.75=0.75 $R/no
     $R/damping_1.25=1.25 $R/damping_1.5=1.5
 robustness thrust "Thruster efficiency" $R/thrust_0.5=0.5 $R/thrust_0.625=0.625 $R/thrust_0.75=0.75 \
     $R/thrust_0.875=0.875 $R/nominal=1
+# One stern thruster weakened, the other at full efficiency, if evaluated.
+for SIDE in port starboard; do
+    if [ -d $R/${SIDE}_0.5 ]; then
+        robustness $SIDE "${SIDE^} thruster efficiency" $R/${SIDE}_0.5=0.5 $R/${SIDE}_0.625=0.625 \
+            $R/${SIDE}_0.75=0.75 $R/${SIDE}_0.875=0.875 $R/nominal=1
+    fi
+done
 
 # Improvement over PPO against the adversary limit, if there are several RARL groups:
 # surge on the x-axis for the force sweep ("RARL 10 N") and the surge sweep ("RARL 10/5/0"),

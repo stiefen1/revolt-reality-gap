@@ -101,7 +101,12 @@ class TrajTrackingDynamics(RLWrapper):
         vessel_params = RevoltParameters3DOF(m=157 * mass_scale, mp=100*mass_scale, damping_scale=damping_scale)
         self.own_vessel = ReVolt3(self.dt, dp_mode=self.dp_mode, vessel_params=vessel_params)
         thrust_scale = odm["vessel"].get("thrust_scale", {"value": 1.0})["value"]
-        self.fault_params = np.array([1.0, 1.0, 1.0, thrust_scale, thrust_scale, thrust_scale])
+        # One-sided faults: port/starboard_thrust_scale weaken one stern thruster on top of thrust_scale.
+        port_scale = odm["vessel"].get("port_thrust_scale", {"value": 1.0})["value"]
+        starboard_scale = odm["vessel"].get("starboard_thrust_scale", {"value": 1.0})["value"]
+        # Propeller effectiveness of [stern port, stern starboard, bow] (theta[3:6] in ReVolt3).
+        self.fault_params = np.array([1.0, 1.0, 1.0, thrust_scale * port_scale, thrust_scale * starboard_scale,
+                                      thrust_scale])
 
         
         # Reset external force from adversary

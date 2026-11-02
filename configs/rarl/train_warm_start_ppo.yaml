@@ -1,0 +1,29 @@
+# Baseline of the warm start (configs/rarl/train_warm_start.yaml): the same
+# ppo_surge_sweep models (seeds 100-109) trained the same 50 rounds of 20,480 steps,
+# but with zero adversary force, so this is PPO trained 1,024,000 steps longer
+# without disturbance. Evaluation labels these runs "PPO" (plot_style.run_label).
+# The adversary has nothing to learn here, so its phase is cut to one rollout.
+#   python scripts/launch_slurm.py -c configs/rarl/train_warm_start_ppo.yaml --submit
+
+config:
+  base: train_warm_start.yaml
+
+project:
+  experiment_name: ppo_warm_start
+
+hpc:
+  time: "8:00:00"
+  slurm_script:
+    output_dir: slurm_files/ppo_warm_start/
+    job_name: ppo_warm_start
+  launcher:
+    command: python -m src.rl.rarl.train_rarl -c configs/rarl/train_warm_start_ppo.yaml
+
+io:
+  logging:
+    dir: tb_logs/ppo_warm_start
+
+rl:
+  rarl:
+    adversary_timesteps: 2048
+    force_limits: [0.0, 0.0, 0.0]

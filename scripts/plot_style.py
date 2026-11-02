@@ -63,6 +63,18 @@ def group_label(method: str, force_limits=None, adversary_prob=None) -> str:
     return label if adversary_prob is None else f"{label} p{float(adversary_prob):g}"
 
 
+def run_label(method: str, info: dict) -> str:
+    """Group label of a run from its run_info.json. A warm-started run (protagonist
+    initialized from a PPO model) gets " warm"; with zero force limits it is PPO
+    trained further without disturbance, the warm start's baseline, labelled "PPO"."""
+    force = info.get("force_limits")
+    if method == "RARL" and info.get("init_protagonist_from"):
+        if force is not None and not any(force):
+            return "PPO"
+        return group_label(method, force, info.get("adversary_prob")) + " warm"
+    return group_label(method, force, info.get("adversary_prob"))
+
+
 def group_limits(label: str) -> tuple[float, ...]:
     """Force limits of a group label: (surge,) or (surge, sway, yaw); PPO is (0,)."""
     parts = label.split()

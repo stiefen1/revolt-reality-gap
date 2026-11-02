@@ -85,6 +85,13 @@ env: # Evaluation settings; used instead of the saved training environment.
       thrust_scale:
         min: 1.0
         max: 1.0
+      # One stern thruster weakened (scripts/run_robustness.py port/starboard sweeps).
+      port_thrust_scale:
+        min: 1.0
+        max: 1.0
+      starboard_thrust_scale:
+        min: 1.0
+        max: 1.0
 
 
     guidance:

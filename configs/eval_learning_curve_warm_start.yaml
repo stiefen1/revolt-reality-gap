@@ -1,0 +1,36 @@
+# Learning curves of the warm start: test the checkpoint of every round of
+# rarl_warm_start and ppo_warm_start (50 rounds, 10 seeds each) on the fixed test
+# episodes, without adversary. Shows whether the nominal return falls while the
+# warm-started controller trains against the adversary. 50 x 20 = 1,000 evaluations
+# of 20 episodes, about 13 core-hours (under 1 h on 32 cores). Finished checkpoints
+# are skipped. Submit it only once: two jobs on the same folder collide.
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve_warm_start.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "3:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve_warm_start/
+    job_name: eval_learning_curve_warm_start
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --experiments ppo_warm_start rarl_warm_start --workers ${hpc.cpus_per_task}
+      --set evaluation.n_episodes=20
+      --out results/warm_start/learning_curve

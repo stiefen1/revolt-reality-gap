@@ -43,17 +43,21 @@ AXES = [("surge", "Surge limit (N)"), ("sway", "Sway limit (N)"), ("yaw", "Yaw l
 # Key conditions for the effects plot and the heatmaps (folder name, label), in a fixed colour order.
 KEY_CONDITIONS = [("nominal", "Nominal"), ("thrust_0.5", "Thrust 0.5"), ("damping_1.5", "Damping 1.5"),
                   ("mass_1.5", "Mass 1.5"), ("current_0.5", "Current 0.5 m/s"), ("wind_15", "Wind 15 m/s")]
+# One stern thruster weakened (run_robustness.py port/starboard sweeps): its own effects plot,
+# kept out of CONDITION_PREFIXES so the overall and off-nominal means stay as before.
+ONE_SIDED_CONDITIONS = [("nominal", "Nominal"), ("port_0.5", "Port 0.5"), ("starboard_0.5", "Starboard 0.5"),
+                        ("port_0.75", "Port 0.75"), ("starboard_0.75", "Starboard 0.75")]
 CONDITION_COLORS = ["#1c5cab", "#1f9e89", "#c2410c", "#7c3aed", "#52514e", "#ca8a04"]
 METRIC_NAMES = {"mean_reward": "expected return", "cvar10": "CVaR 10%"}
 # Diverging: red (worse than PPO) - neutral grey - blue (better than PPO).
 DIVERGING = LinearSegmentedColormap.from_list("worse_better", ["#b4442e", "#e7e6e1", "#1c5cab"])
 
 
-def load(result_dir: Path, metric: str) -> pd.DataFrame:
+def load(result_dir: Path, metric: str, prefixes: tuple[str, ...] = CONDITION_PREFIXES) -> pd.DataFrame:
     """One row per (condition, RARL model) with its force limits and improvement over PPO (%)."""
     rows = []
     for summary in sorted(result_dir.glob("*/summary_models.csv")):
-        if not summary.parent.name.startswith(CONDITION_PREFIXES):  # e.g. an attack test is not a model error
+        if not summary.parent.name.startswith(prefixes):  # e.g. an attack test is not a model error
             continue
         models = pd.read_csv(summary)
         ppo = models.loc[models["group"] == "PPO", metric]
@@ -184,6 +188,10 @@ if __name__ == "__main__":
     conditions = [(c, label) for c, label in KEY_CONDITIONS if c in available]
     plot_effects(data, conditions, args.metric, out / f"grid_effects_{args.metric}.png")
     plot_tradeoff(table, args.metric, out / f"grid_tradeoff_{args.metric}.png")
+    if any((Path(args.result_dir) / c).is_dir() for c, _ in ONE_SIDED_CONDITIONS[1:]):
+        one_sided = load(Path(args.result_dir), args.metric, ("nominal", "port_", "starboard_"))
+        plot_effects(one_sided, [(c, label) for c, label in ONE_SIDED_CONDITIONS if c in set(one_sided["condition"])],
+                     args.metric, out / f"grid_effects_{args.metric}_one_sided.png")
     heatmaps = [("overall", "Mean over all test conditions")] + conditions
     for column, label in heatmaps:
         plot_heatmap(table, column, f"Improvement over PPO ({METRIC_NAMES[args.metric]}): {label}", args.metric,

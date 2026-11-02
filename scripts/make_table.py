@@ -77,7 +77,10 @@ def condition_order(name: str) -> tuple:
     if name == "nominal":
         return ("", 0.0)
     sweep, _, value = name.rpartition("_")
-    return (sweep, float(value))
+    try:
+        return (sweep, float(value))
+    except ValueError:  # Not a sweep, e.g. domain_random or attack.
+        return (name, 0.0)
 
 
 def markdown(table: pd.DataFrame) -> str:

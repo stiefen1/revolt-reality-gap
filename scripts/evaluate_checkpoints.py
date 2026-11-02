@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from evaluate_runs import evaluate_run
-from plot_style import group_label
+from plot_style import run_label
 from src.utils.configs import apply_overrides, load_config, load_model_config
 
 
@@ -65,7 +65,7 @@ def find_checkpoints(checkpoints_dir: Path, job_ids: set[str] | None, every: int
         run = "_".join(run_dir.relative_to(checkpoints_dir).parts)
         for step, path in found[every - 1::every]:  # Every n-th checkpoint, ending with the last one.
             checkpoints.append({"run": run, "name": f"{run}_{step}", "step": step, "seed": info.get("seed"),
-                                "group": group_label(method, info.get("force_limits"), info.get("adversary_prob")),
+                                "group": run_label(method, info),
                                 "algorithm": algorithm, "model_path": str(path)})
     return checkpoints
 
