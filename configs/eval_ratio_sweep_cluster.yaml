@@ -1,0 +1,43 @@
+# Test the training-ratio experiment (rarl_ratio_sweep, [10, 5, 0] at ratio 2:1 /
+# 200 rounds; configs/rarl/train_ratio_sweep.yaml) against its matched PPO baseline
+# (ppo_ratio_sweep, configs/train_ppo_ratio_sweep.yaml), 10 seeds each, 20 models, on
+# the fixed test episodes of configs/test.yaml: nominal and the current, wind, mass,
+# damping and thruster efficiency sweeps of scripts/run_robustness.py. Runs are found
+# by experiment name, so no job IDs are needed. One episode takes about 2.3 s on one
+# core, so 21 conditions x 20 models x 100 episodes is about 27 core-hours (under 1 h
+# on 32 cores). Finished conditions and models are skipped, so resubmitting continues
+# a run that hit the time limit.
+# This is a screen at 10 seeds, not a confirmation (see rarl-experiment-status memory);
+# it is not directly comparable to rarl_surge_sweep (different seeds, 100-149 there vs
+# 150-159 here) beyond comparing how far each group sits from its own PPO baseline.
+# Plots: bash scripts/make_plots.sh ratio_sweep (on the laptop, after copying results/ratio_sweep).
+#   python scripts/launch_slurm.py -c configs/eval_ratio_sweep_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "4:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_ratio_sweep/
+    job_name: eval_ratio_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust
+      --experiments ppo_ratio_sweep rarl_ratio_sweep --workers ${hpc.cpus_per_task}
+      --results results/ratio_sweep --plots plots/ratio_sweep

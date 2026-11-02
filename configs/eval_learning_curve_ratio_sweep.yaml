@@ -1,0 +1,39 @@
+# Learning curves of the training-ratio experiment (RARL paper, Fig. 2): test the
+# checkpoint of every iteration (RARL round, or the same number of PPO steps) of
+# rarl_ratio_sweep (200 rounds, 10 seeds) and ppo_ratio_sweep (200 checkpoints, 10
+# seeds) on the fixed test episodes, without adversary, as
+# configs/eval_learning_curve_surge_sweep.yaml does for the surge sweep. Runs are
+# found by experiment name. 200 iterations x 20 runs = 4,000 evaluations; 20 episodes
+# each (the first 20 of the 100 nominal test episodes), about 51 core-hours (under
+# 2 h on 32 cores). Finished checkpoints are skipped, so a resubmitted job continues
+# where it stopped. Submit it only once: two jobs on the same folder collide.
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve_ratio_sweep.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "6:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve_ratio_sweep/
+    job_name: eval_learning_curve_ratio_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --experiments ppo_ratio_sweep rarl_ratio_sweep --workers ${hpc.cpus_per_task}
+      --set evaluation.n_episodes=20
+      --out results/ratio_sweep/learning_curve

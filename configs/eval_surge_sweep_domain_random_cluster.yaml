@@ -1,0 +1,44 @@
+# Test-time domain randomization: unlike run_robustness.py's sweeps (one off-nominal
+# parameter pushed to a single strength at a time), here current, wind, mass, damping
+# and thrust are all drawn together, independently, each uniform over 0.5-1.5x its
+# own standard test.yaml value (current.speed.max and wind.speed.max; mass/damping/
+# thrust_scale already use 1.0 as their standard value, so this matches the range
+# run_robustness.py already sweeps for them). This is a single new condition, not a
+# sweep over strengths, so it is run directly with evaluate_runs.py rather than
+# run_robustness.py. 100 episodes (test.yaml's default) x 20 models is about 1.3
+# core-hours (a couple of minutes on 32 cores).
+# Plots: bash scripts/make_plots.sh surge_sweep plots domain_random/ like nominal/.
+#   python scripts/launch_slurm.py -c configs/eval_surge_sweep_domain_random_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "1:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 16G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_surge_sweep_domain_random/
+    job_name: eval_surge_sweep_domain_random
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py --experiments ppo_surge_sweep rarl_surge_sweep
+      --workers ${hpc.cpus_per_task} --out results/surge_sweep/domain_random
+      --set env.odm.current.speed.min=0.05 env.odm.current.speed.max=0.15
+      env.odm.wind.speed.min=2.5 env.odm.wind.speed.max=7.5
+      env.odm.vessel.mass_scale.min=0.5 env.odm.vessel.mass_scale.max=1.5
+      env.odm.vessel.damping_scale.min=0.5 env.odm.vessel.damping_scale.max=1.5
+      env.odm.vessel.thrust_scale.min=0.5 env.odm.vessel.thrust_scale.max=1.5

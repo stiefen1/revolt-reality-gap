@@ -36,6 +36,12 @@ if [ -d $R/attack ]; then
         --out $P/attack/percentile.png
 fi
 
+# Domain randomization test: all off-nominal parameters drawn together (not swept
+# one at a time), if evaluated.
+if [ -d $R/domain_random ]; then
+    python scripts/plot_eval.py $R/domain_random --out $P/domain_random
+fi
+
 # Learning curve (RARL paper, Fig. 2): test performance of the training checkpoints, if evaluated.
 if [ -d $R/learning_curve ]; then
     python scripts/plot_learning_curve.py $R/learning_curve --out $P/learning_curve.png
