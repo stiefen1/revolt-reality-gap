@@ -1,7 +1,8 @@
 #from src.rl.env import TrajTrackingEnv
 from src.rl_2.env import CustomEnv
 from src.rl.configs import TrainCfg
-from src.rl.custom_features_extraction import CustomFeatureExtraction
+from src.rl_2.custom_feature_extraction import CustomCNN
+
 from typing import Dict
 import time
 import gymnasium as gym, torch as th
@@ -22,7 +23,22 @@ from stable_baselines3.common.env_checker import check_env
 
 
 total_timesteps = 3e10 # 3. million
-policy_kwargs = dict(net_arch=dict(pi=[64, 32], qf=[256, 256]))
+
+
+
+
+features_extractor_kwargs=dict(features_dim=8)
+policy_kwargs = dict(net_arch=dict(pi=[32, 32], 
+                                   qf=[32, 32]), 
+                     features_extractor_class=CustomCNN, 
+                     features_extractor_kwargs=features_extractor_kwargs)
+# policy_kwargs = dict(net_arch=dict(pi=[32, 32], 
+#                                    qf=[32, 32]))
+
+learning_rate=0.0004
+train_freq = (20, "step")
+batch_size=64
+buffer_size=500
 # policy_kwargs = dict(net_arch=dict(pi=[256, 256], qf=[256, 256]))
 
 n_envs = 1
@@ -62,7 +78,9 @@ new_logger = configure(log_dir, ["stdout", "csv", "tensorboard"])
 print("Training model")
 device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
 
-model = SAC("MlpPolicy", env, verbose=1, tensorboard_log=tensorboard_path, policy_kwargs=policy_kwargs, stats_window_size=1, device=device)
+
+
+model = SAC("MlpPolicy", env=env, verbose=1, tensorboard_log=tensorboard_path, train_freq=train_freq,batch_size=batch_size,buffer_size=buffer_size, stats_window_size=1, learning_rate=0.004, device=device,policy_kwargs=policy_kwargs)
 model.set_logger(new_logger)
 
 # hyper_params = {

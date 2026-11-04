@@ -74,6 +74,8 @@ env:
           used: 1
           min: 140.0
           max: 175.0
+          # min: 0.1
+          # max: 1000
         mp:
           used: 1
           min: 90.0
@@ -116,23 +118,23 @@ env:
           min: -28.0
           max: -20.0
         X_u: #-91
-          used: 0
+          used: 1
           min: -55.7
           max: -45.6
         Y_v:
-          used: 0
+          used: 1
           min: -661.6
           max: -541.3
         Y_r:
-          used: 0
+          used: 1
           min: -91.4
           max: -74.7
         N_v:
-          used: 0
+          used: 1
           min: -91.4
           max: -74.7
         N_r:
-          used: 0
+          used: 1
           min: -295.0
           max: -241.4
 

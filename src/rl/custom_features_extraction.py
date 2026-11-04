@@ -79,6 +79,19 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             i = i+v
         return normal_obs 
     
+    def get_prv_info(self, observations: th.Tensor) -> th.Tensor:
+        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        i = 0
+        for k, v in self.observation_space_names_and_dim.items():
+            if k not in self.prv_info_bucket:
+                pass
+            else:
+                prv_obs = th.cat((prv_obs, observations[:, i:i+v]), dim=1)
+            i = i+v
+        
+        #sending to cuda or cpu
+        return prv_obs
+    
     def get_enc_prv_info(self, observations: th.Tensor) -> th.Tensor:
         prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
         i = 0

@@ -8,7 +8,7 @@ from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.sac import SAC
 import numpy as np
 
-path_to_weights = "checkpoint/test/1792588853/phase2rlprefix_50000_steps.zip"
+path_to_weights = "checkpoint/test/1792936205/phase2rlprefix_30000_steps.zip"
 
 n_envs = 1
 vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
@@ -32,8 +32,8 @@ model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cp
 
 obs, info = env.reset()
 time_steps = 4000
-pred = np.zeros(shape=(time_steps, 10))
-true = np.zeros(shape=(time_steps, 10))
+pred = np.zeros(shape=(time_steps, 7))
+true = np.zeros(shape=(time_steps, 7))
 rew = np.zeros(shape=(time_steps))
 acc_rew = []
 for i in range(time_steps):
@@ -44,7 +44,7 @@ for i in range(time_steps):
     true[i, :] = info["true_latent_space"]
     acc_rew.append(reward)
     rew[i] = reward
-    #env.render()
+    # env.render()
     # print(np.rad2deg(np.arccos(reward/2)))
     # print("pred: ", info["pred_latent_space"][0], " true: ", info["true_latent_space"][0])
 
@@ -54,7 +54,7 @@ for i in range(time_steps):
         acc_rew = []
 
 import matplotlib.pyplot as plt
-for j in range(10):
+for j in range(7):
     fig, ax = plt.subplots()
     ax.plot(pred[:, j])
     ax.plot(true[:, j])

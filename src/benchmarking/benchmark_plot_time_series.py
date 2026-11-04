@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import pickle
 
 
-parent_folder = "benchmark/23_sept/benchmark/everything"
+parent_folder = "benchmark/okt/everything/"
 path_pkl = []
 # path_pkl = ["benchmark/23_sept/everything.pkl"]
 

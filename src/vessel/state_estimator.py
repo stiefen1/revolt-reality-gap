@@ -56,7 +56,7 @@ class StateEstimatorEKF(IExtendedKalmanFilter):
         self.actuator_params = actuators_params
         super().__init__(Q, R, x0, P0, dt, *args, **kwargs)
         self.revolt_dynamics = ReVolt3Dynamics(dt, dp_mode=dp_mode, actuators_params=self.actuator_params, vessel_params=self.vessel_params)
-        
+
 
     @property
     def dp_mode(self) -> bool:

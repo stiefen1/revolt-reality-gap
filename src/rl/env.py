@@ -15,6 +15,8 @@ from src.vessel.navigation import NavigationRevolt
 from src.rl.configs import EnvCfg
 from src.rl.wrapper import RLWrapper
 
+import pickle
+
 DEFAULT_CENTER_NE = (0, 0)
 
 class TrajTrackingEnv(gym.Env, RLWrapper):
@@ -55,11 +57,12 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.path_params = self.cfg["odm"]["guidance"]
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
 
+        self.overwrite_mass_mat = True
         # Weather ranges
         self.current_speed_range = self.cfg["odm"]["current"]["speed"]
         self.current_angle_range = self.cfg["odm"]["current"]["angle"]
         
-
+        self.debug = []
         # Target speed range
         self.V_range = tuple(self.cfg["odm"]["vessel"]["target_speed"].values())
 
@@ -70,8 +73,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.init_action_space()
         self.init_observation_space() # override arguments provided in cfg (.json has priority over .yaml) 
 
+        self.raw_meas = 0
         
-        self.seed = 1 # Default value => used in def reset 
+        self.seed = 1 # Default value => 
         
         
         # Rendering 
@@ -94,7 +98,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         # self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
 
         # Sample scenario
-        self.seed += 1 #we need this to induce randomeness. 
+        self.seed += 1 #we need this to induce randomeness. TODO shit code. 
         self.cfg.reset(self.seed)
         scenario = self.cfg(n=1)[0]
         odm = scenario["odm"]
@@ -107,6 +111,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         ##################################################
         
         #Initialize default vessel params, if not randomization is applied.
+
         default_vessel_params = RevoltParameters3DOF()
         default_actuators_params = RevoltThrusterParameters()
         
@@ -162,6 +167,15 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         if(odm["vessel"]["HydrodynamicParameters"]["N_r"]["used"]): Nr = odm["vessel"]["HydrodynamicParameters"]["N_r"]["value"]
         else: Nr= default_vessel_params.Nr
         
+        MASS_MATRIX_ENTRIES = np.array([-1.0, -1.0, -1.0, -1.0])
+        if(self.overwrite_mass_mat):
+            a = np.random.uniform()*58 + 235
+            b = np.random.uniform()*65 + 275
+            c = np.random.uniform()*30.5 + 6
+            d = np.random.uniform()*126.37 + 266
+            MASS_MATRIX_ENTRIES = np.array([a, b, c, d])
+            
+            
         #NOT USED YET
         # X_uabs_u = odm["vessel"]["HydrodynamicParameters"]["X_uabs_u"]["value"]
         # Y_vabs_v = odm["vessel"]["HydrodynamicParameters"]["Y_vabs_v"]["value"]
@@ -175,23 +189,28 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         
         
         # creating instance of both vessel parameters, and also, actuator parameters based on DOMAIN RANDOMIZATION
+
         self.vessel_params = RevoltParameters3DOF(rg=rg, rp=rp, m=m, volume=volume, volume_iz=volume_iz, cx=cx, cy=cy, cn=cn, mp=mp,
                                                   Xu = Xu, Yv = Yv, Yr = Yr, Nv = Nv, Nr = Nr,
                                                   Xudot = Xudot, Yvdot=Yvdot, Yrdot = Yrdot, Nvdot = Nvdot,
-                                                  proj_area_f=proj_area_f, proj_area_l=proj_area_l)
+                                                  proj_area_f=proj_area_f, proj_area_l=proj_area_l, MASS_MATRIX_ENTRIES=MASS_MATRIX_ENTRIES)
+
         self.actuators_params = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
         self.actuators_params.k_pos = k_pos
         self.actuators_params.T_n = T_n
         self.actuators_params.T_a = T_a
-
+        
         # These are the parameters, used in state estimation => DEFAULT USED
+
         self.vessel_params_navigation = RevoltParameters3DOF()
+
         self.actuators_params_navigation = RevoltThrusterParameters() 
 
         
         # Vessel and actuator parameters, are passed on. Further more, they are passed on to ReVolt3Dynamics. Which is used in the def step. 
         self.own_vessel = ReVolt3(self.dt, dp_mode=self.dp_mode, vessel_params=self.vessel_params, actuators_params=self.actuators_params)
         #self.own_vessel = ReVolt3(self.dt) #Use this if you want default values, and not domain randomization
+
         
         
         # self.map_bounds
@@ -204,13 +223,13 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                *self.actuators_params.alpha_max,
                                *self.actuators_params.speed_max])
         
-        self.own_vessel.reset(random=True, seed=self.seed, x_min=x_init_min, x_max=x_init_max)
-        
+        # self.own_vessel.reset(random=True, seed=self.seed, x_min=x_init_min, x_max=x_init_max)
+        self.own_vessel.reset()
         self.prev_states = self.own_vessel.states.copy()
 
         R_se = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
 
-        
+        print("gen nav vessel")
         self.own_vessel.navigation=NavigationRevolt(
                                         self.own_vessel.states,
                                         dt=self.dt,
@@ -220,7 +239,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                         actuators_params=self.actuators_params_navigation,
                                         vessel_params=self.vessel_params_navigation
                                     )
-
+        print("don nav vessel")
         
         self.sample_new_path(smooth_radius=odm["guidance"]["smooth_radius"], seed=seed)
         self.init_target_speeds(odm["vessel"]["target_speed"]["value"])
@@ -260,6 +279,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         # Reset step (for plot purpose)
         self._step = 0
 
+        pickle.dump(self.debug, open('debug/data.pkl', 'wb'))
+        
         return observation, info
 
     def step(self, action) -> Tuple[Dict, float, bool, bool, Dict]:
@@ -278,7 +299,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             self.own_vessel.step(self.current, self.wind, [], [], control_commands=self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters), theta=self.fault_params)
             self.wind.step()
             self.current.step()
-        
+        self.raw_meas = self.own_vessel.measurements["measurements"]
+        # print("is meas available? ", self.own_vessel.measurements["measurements"][6])
+        # self.debug.append([*self.own_vessel.states, *self.own_vessel.measurements["measurements"]])
         #print("ctr cmd:, ", self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters))
         # Reward result of action
         reward = self.reward()
@@ -350,6 +373,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         Returns:
             float: Reward value (higher is better)
         """
+        
         d = self.dist_to_target()
         se = self.speed_error()
         p = self.weighted_power_consumption()
@@ -484,7 +508,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             "UVR" : uvr,
             "Est_ETA" : estimated_eta,
             "Est_NU": estimated_nu,
-            "OBS": obs
+            "OBS": obs,
+            "Raw_Meas": self.raw_meas,
+            "True_states": self.own_vessel.states
         }
 
     def init_action_space(self) -> None:

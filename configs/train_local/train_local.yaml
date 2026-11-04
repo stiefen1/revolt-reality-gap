@@ -220,7 +220,7 @@ env: # Configuration of training environment
           min: -28.0
           max: -20.0
         X_u: #-91
-          used: 0
+          used: 1
           min: -55.7
           max: -45.6
         Y_v:

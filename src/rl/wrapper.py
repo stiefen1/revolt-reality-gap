@@ -117,7 +117,11 @@ class RLWrapper:
     
     def get_mass_matrix(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
         #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
-        array = np.hstack((vessel.vessel_params.m_tot-vessel.vessel_params.Xudot, 
+        if(not np.array_equal(vessel.vessel_params.MASS_MATRIX_ENTRIES, np.array([-1.0, -1.0, -1.0, -1.0]))):
+            # print("RETURNING THE GOOD STUFF ", vessel.vessel_params.MASS_MATRIX_ENTRIES)
+            array = vessel.vessel_params.MASS_MATRIX_ENTRIES
+        else:
+            array = np.hstack((vessel.vessel_params.m_tot-vessel.vessel_params.Xudot, 
                            vessel.vessel_params.m_tot-vessel.vessel_params.Yvdot,
                            vessel.vessel_params.m_tot*vessel.vessel_params.rg[0]-vessel.vessel_params.Yrdot,
                            vessel.vessel_params.Iz - vessel.vessel_params.Nvdot))
