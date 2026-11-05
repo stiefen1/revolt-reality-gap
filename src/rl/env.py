@@ -82,6 +82,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.fig = None
         self.ax = None
         self.vessel_plot = None
+        
+        self.rng = np.random.default_rng(seed = 777)
 
     def reset(self, seed: int | None = None, options: Dict | None = None) -> Tuple[Dict, Dict]:
         """
@@ -167,13 +169,15 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         if(odm["vessel"]["HydrodynamicParameters"]["N_r"]["used"]): Nr = odm["vessel"]["HydrodynamicParameters"]["N_r"]["value"]
         else: Nr= default_vessel_params.Nr
         
-        MASS_MATRIX_ENTRIES = np.array([-1.0, -1.0, -1.0, -1.0])
-        if(self.overwrite_mass_mat):
-            a = np.random.uniform()*58 + 235
-            b = np.random.uniform()*65 + 275
-            c = np.random.uniform()*30.5 + 6
-            d = np.random.uniform()*126.37 + 266
-            MASS_MATRIX_ENTRIES = np.array([a, b, c, d])
+        # MASS_MATRIX_ENTRIES = np.array([-1.0, -1.0, -1.0, -1.0])
+        # if(self.overwrite_mass_mat):
+        #     e, f, g, h = [self.rng.uniform() for _ in range(4)]
+        #     a = e*58 + 235
+        #     b = f*65 + 275
+        #     c = g*30.5 + 6
+        #     d = h*126.37 + 266
+        #     MASS_MATRIX_ENTRIES = np.array([a, b, c, d])
+        #     self.MassMat = np.array([e, f, g, h])
             
             
         #NOT USED YET
@@ -193,7 +197,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.vessel_params = RevoltParameters3DOF(rg=rg, rp=rp, m=m, volume=volume, volume_iz=volume_iz, cx=cx, cy=cy, cn=cn, mp=mp,
                                                   Xu = Xu, Yv = Yv, Yr = Yr, Nv = Nv, Nr = Nr,
                                                   Xudot = Xudot, Yvdot=Yvdot, Yrdot = Yrdot, Nvdot = Nvdot,
-                                                  proj_area_f=proj_area_f, proj_area_l=proj_area_l, MASS_MATRIX_ENTRIES=MASS_MATRIX_ENTRIES)
+                                                  proj_area_f=proj_area_f, proj_area_l=proj_area_l)
 
         self.actuators_params = RevoltThrusterParameters() #NOT SURE IF THIS SHOULD OVERWRITE; WHAT IS ALLREADY THERE; AND ALSO, HOW TO MAP T_n?
         self.actuators_params.k_pos = k_pos
@@ -223,7 +227,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                *self.actuators_params.alpha_max,
                                *self.actuators_params.speed_max])
         
-        # self.own_vessel.reset(random=True, seed=self.seed, x_min=x_init_min, x_max=x_init_max)
+        self.own_vessel.reset(random=True, seed=self.seed, x_min=x_init_min, x_max=x_init_max)
         self.own_vessel.reset()
         self.prev_states = self.own_vessel.states.copy()
 
@@ -279,7 +283,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         # Reset step (for plot purpose)
         self._step = 0
 
-        pickle.dump(self.debug, open('debug/data.pkl', 'wb'))
+        # pickle.dump(self.debug, open('debug/data.pkl', 'wb'))
         
         return observation, info
 
@@ -510,7 +514,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             "Est_NU": estimated_nu,
             "OBS": obs,
             "Raw_Meas": self.raw_meas,
-            "True_states": self.own_vessel.states
+            "True_states": self.own_vessel.states,
+            "MassMat": self.MassMat
         }
 
     def init_action_space(self) -> None:
