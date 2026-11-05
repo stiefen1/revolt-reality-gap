@@ -1,0 +1,45 @@
+# Test the no-DR models (ppo_no_dr and rarl_no_dr, 100 models) on two test sets:
+#   results/no_dr: configs/test.yaml and all five sweeps, the same conditions as the
+#     surge sweep, so wind and current here are conditions the models never trained on.
+#   results/no_dr_calm: configs/test_no_dr.yaml, the conditions they trained on, with
+#     the mass, damping and thrust sweeps (model error alone).
+# One episode takes about 2.3 s on one core, so (21 + 13) conditions x 100 models x
+# 100 episodes is about 220 core-hours (about 7 h on 32 cores). Finished conditions and
+# models are skipped, so resubmitting continues a run that hit the time limit.
+# Keep the results apart from the surge sweep: groups are labelled by method and force
+# only, so these models and their DR counterparts would merge in one folder.
+# Plots: bash scripts/make_plots.sh no_dr and no_dr_calm (on the laptop, after copying the results).
+#   python scripts/launch_slurm.py -c configs/eval_no_dr_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_no_dr/
+    job_name: eval_no_dr
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust
+      --experiments ppo_no_dr rarl_no_dr --workers ${hpc.cpus_per_task}
+      --results results/no_dr --plots plots/no_dr
+      && python scripts/run_robustness.py --test-config configs/test_no_dr.yaml
+      --sweeps mass damping thrust
+      --experiments ppo_no_dr rarl_no_dr --workers ${hpc.cpus_per_task}
+      --results results/no_dr_calm --plots plots/no_dr_calm
