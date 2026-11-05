@@ -515,7 +515,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             "OBS": obs,
             "Raw_Meas": self.raw_meas,
             "True_states": self.own_vessel.states,
-            "MassMat": self.MassMat
+            # "MassMat": self.MassMat
         }
 
     def init_action_space(self) -> None:
