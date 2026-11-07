@@ -1,0 +1,41 @@
+# Test-time domain randomization of the action repeat 1 pilot (ppo_repeat1 and rarl_repeat1),
+# with the same settings as configs/eval_surge_sweep_domain_random_cluster.yaml: current,
+# wind, mass, damping and thrust drawn together per episode, at action repeat 1
+# (configs/test_repeat1.yaml). 100 episodes x 20 models at about 4 s is about 2.2 core-hours
+# (about 5 min on 32 cores).
+# Plots: bash scripts/make_plots.sh repeat1 plots domain_random/ like nominal/.
+#   python scripts/launch_slurm.py -c configs/eval_repeat1_domain_random_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "1:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 16G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_repeat1_domain_random/
+    job_name: eval_repeat1_domain_random
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py --test-config configs/test_repeat1.yaml
+      --experiments ppo_repeat1 rarl_repeat1
+      --workers ${hpc.cpus_per_task} --out results/repeat1/domain_random
+      --set env.odm.current.speed.min=0.05 env.odm.current.speed.max=0.15
+      env.odm.wind.speed.min=2.5 env.odm.wind.speed.max=7.5
+      env.odm.vessel.mass_scale.min=0.5 env.odm.vessel.mass_scale.max=1.5
+      env.odm.vessel.damping_scale.min=0.5 env.odm.vessel.damping_scale.max=1.5
+      env.odm.vessel.thrust_scale.min=0.5 env.odm.vessel.thrust_scale.max=1.5

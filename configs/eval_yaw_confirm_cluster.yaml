@@ -1,0 +1,36 @@
+# Test rarl_yaw_confirm ([10, 10, 5]) against rarl_surge_sweep and ppo_surge_sweep, all on
+# the same current test episodes (surge_sweep's old results used different episodes, so
+# everything is re-evaluated here). Includes the one-sided thruster faults. Seeds 100-124
+# only, 125 models; surge sweep's 5/5/0 and 15/5/0 come along because runs are selected by
+# experiment. Roughly 8 h on 32 cores. Finished conditions and models are skipped on resubmit.
+#   python scripts/launch_slurm.py -c configs/eval_yaw_confirm_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_yaw_confirm/
+    job_name: eval_yaw_confirm
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust port starboard
+      --experiments ppo_surge_sweep rarl_surge_sweep rarl_yaw_confirm
+      --seeds 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 --workers ${hpc.cpus_per_task}
+      --results results/yaw_confirm --plots plots/yaw_confirm

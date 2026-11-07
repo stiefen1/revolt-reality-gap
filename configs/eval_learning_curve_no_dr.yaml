@@ -1,0 +1,45 @@
+# Learning curves of the no-DR models (ppo_no_dr and rarl_no_dr, 100 rounds, 20 seeds each):
+# every checkpoint on the fixed test episodes, without adversary, on two test sets:
+#   results/no_dr_calm/learning_curve: configs/test_no_dr.yaml, the conditions they trained
+#     on, so this shows whether 2M steps was enough (the curves should have flattened).
+#   results/no_dr/learning_curve: configs/test.yaml, with wind and current they never trained
+#     on, the same test as the surge sweep's learning curve.
+# 2 x 100 x 40 = 8000 evaluations of 20 episodes at about 2.3 s, about 100 core-hours
+# (about 3.5 h on 32 cores). Finished checkpoints are skipped, so resubmitting continues a
+# run that hit the time limit. Submit it only once: two jobs on the same folder collide.
+# Plots: bash scripts/make_plots.sh no_dr and no_dr_calm (on the laptop, after copying the results).
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve_no_dr.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "12:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve_no_dr/
+    job_name: eval_learning_curve_no_dr
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --test-config configs/test_no_dr.yaml
+      --experiments ppo_no_dr rarl_no_dr --workers ${hpc.cpus_per_task}
+      --set evaluation.n_episodes=20
+      --out results/no_dr_calm/learning_curve
+      && python scripts/evaluate_checkpoints.py
+      --experiments ppo_no_dr rarl_no_dr --workers ${hpc.cpus_per_task}
+      --set evaluation.n_episodes=20
+      --out results/no_dr/learning_curve

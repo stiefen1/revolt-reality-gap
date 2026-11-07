@@ -1,0 +1,37 @@
+# Learning curve of rarl_yaw_confirm ([10, 10, 5], 25 seeds): test every 5th checkpoint
+# (20 of 100 rounds) on the fixed test episodes, without adversary, to check that it has
+# flattened by 2M steps like the surge sweep. Only this experiment: evaluate_checkpoints.py
+# cannot select seeds, and the surge sweep's curves (results/surge_sweep/learning_curve)
+# were made on the older test episodes, so compare their shape, not their level.
+# 20 x 25 = 500 evaluations of 20 episodes, about 7 core-hours (under 30 min on 32 cores).
+# Finished checkpoints are skipped. Submit it only once: two jobs on the same folder collide.
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve_yaw_confirm.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve_yaw_confirm/
+    job_name: eval_learning_curve_yaw_confirm
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --experiments rarl_yaw_confirm --every 5
+      --workers ${hpc.cpus_per_task} --set evaluation.n_episodes=20
+      --out results/yaw_confirm/learning_curve

@@ -1,0 +1,39 @@
+# Test the action repeat 1 pilot (ppo_repeat1 and rarl_repeat1, 20 models) on the same
+# conditions as the other experiments, at action repeat 1 (configs/test_repeat1.yaml):
+# nominal and the current, wind, mass, damping and thruster efficiency sweeps.
+# Returns sum over 2500 steps, 5x more than at action repeat 5, so compare return per
+# step with other experiments. An episode took about 1.7x as long as at action repeat 5
+# in a short laptop test, so about 4 s: 21 x 20 x 100 x 4 s = about 47 core-hours (about
+# 2 h on 32 cores). The step CSVs need about 4 GB. Finished conditions are skipped.
+# Plots: bash scripts/make_plots.sh repeat1 (on the laptop, after copying results/repeat1).
+#   python scripts/launch_slurm.py -c configs/eval_repeat1_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "6:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_repeat1/
+    job_name: eval_repeat1
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --test-config configs/test_repeat1.yaml
+      --sweeps current wind mass damping thrust
+      --experiments ppo_repeat1 rarl_repeat1 --workers ${hpc.cpus_per_task}
+      --results results/repeat1 --plots plots/repeat1

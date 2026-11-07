@@ -1,0 +1,41 @@
+# Test-time domain randomization of the yaw confirmation: rarl_yaw_confirm ([10, 10, 5])
+# against rarl_surge_sweep and ppo_surge_sweep, seeds 100-124 (125 models), with the same
+# settings as configs/eval_surge_sweep_domain_random_cluster.yaml: current, wind, mass,
+# damping and thrust drawn together per episode. About 8 core-hours (under 30 min on 32 cores).
+# Plots: bash scripts/make_plots.sh yaw_confirm plots domain_random/ like nominal/.
+#   python scripts/launch_slurm.py -c configs/eval_yaw_confirm_domain_random_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 16G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_yaw_confirm_domain_random/
+    job_name: eval_yaw_confirm_domain_random
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py
+      --experiments ppo_surge_sweep rarl_surge_sweep rarl_yaw_confirm
+      --seeds 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124
+      --workers ${hpc.cpus_per_task} --out results/yaw_confirm/domain_random
+      --set env.odm.current.speed.min=0.05 env.odm.current.speed.max=0.15
+      env.odm.wind.speed.min=2.5 env.odm.wind.speed.max=7.5
+      env.odm.vessel.mass_scale.min=0.5 env.odm.vessel.mass_scale.max=1.5
+      env.odm.vessel.damping_scale.min=0.5 env.odm.vessel.damping_scale.max=1.5
+      env.odm.vessel.thrust_scale.min=0.5 env.odm.vessel.thrust_scale.max=1.5

@@ -1,0 +1,205 @@
+# RARL PPO action repeat 1 pilot: does a decision every 0.2 s instead of every 1 s help?
+# The [10, 5, 0] setting and domain randomization of rarl_surge_sweep, first 10 seeds.
+# Episodes (500 s), look-ahead and discount horizon stay the same in seconds.
+# PPO baseline with the same seeds: configs/train_ppo_repeat1.yaml (ppo_repeat1).
+# Each player trains 150 x 20,480 = 3,072,000 steps, 30% of the simulated time of
+# rarl_surge_sweep, so check that the learning curve has flattened.
+# The reward code is unchanged, so its azimuth term, which uses the change per step, is
+# about 25x weaker for the same turn rate than at action repeat 5.
+# Force limits are body-frame [surge N, sway N, yaw Nm].
+#   python scripts/launch_slurm.py -c configs/rarl/train_repeat1.yaml --submit
+
+config:
+  base: ../base.yaml
+
+project:
+  mode: train
+  experiment_name: rarl_repeat1
+
+device: cuda            # cuda | cpu
+
+hpc:
+  partition: GPUQ
+  time: "18:00:00"         # Estimate about 9 h: a step took about 0.5x as long as at action repeat 5 in a short laptop test.
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 2
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/rarl_repeat1/
+    job_name: rarl_repeat1
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    max_parallel: 25       # Idun allows 25 GPUs per user; SLURM queues the rest.
+    # seed.global seeds the protagonist; the adversary uses seed.global + 1.
+    seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109]
+    seed_paths: [seed.global]
+    params:
+      # Recorded per task in run_info.json, like rarl_surge_sweep.
+      rl.rarl.force_limits:
+        - [10.0, 5.0, 0.0]
+
+  launcher:
+    kind: python
+    command: python -m src.rl.rarl.train_rarl -c configs/rarl/train_repeat1.yaml
+
+io:
+  final_model_dir: models/
+  checkpoints:
+    dir: checkpoints/    # Save both players after every completed round.
+
+  # TensorBoard-only logging.
+  logging:
+    enabled: true
+    dir: tb_logs/rarl_repeat1
+
+rl:
+  # Same values as configs/train_ppo_local.yaml; anything not listed uses the
+  # Stable-Baselines3 default (clip_range 0.2, ent_coef 0.0).
+  protagonist:
+    alg:
+      name: PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        gamma: 0.998        # About 100 s horizon, as 0.99 at action repeat 5.
+        n_steps: 4096         # Rollout of about 1.6 episodes (2048 is under one episode of 2500 steps).
+        gae_lambda: 0.99      # About 17 s advantage horizon, as 0.95 at action repeat 5.
+        n_epochs: 10
+    policy:
+      type: MlpPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 64]
+          vf: [64, 64]
+
+  adversary:
+    alg:
+      name: PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        gamma: 0.998        # About 100 s horizon, as 0.99 at action repeat 5.
+        n_steps: 4096         # Rollout of about 1.6 episodes (2048 is under one episode of 2500 steps).
+        gae_lambda: 0.99      # About 17 s advantage horizon, as 0.95 at action repeat 5.
+        n_epochs: 10
+    policy:
+      type: MlpPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 64]
+          vf: [64, 64]
+
+  rarl:
+    # One round = protagonist training, then adversary training.
+    # Phase lengths are whole rollouts of n_steps (4096). Both players get the
+    # same budget; the screen gave the adversary 8,192 and it did not learn.
+    rounds: 150            # 3,072,000 steps per player.
+    protagonist_timesteps: 20480
+    adversary_timesteps: 20480
+    force_limits: [10.0, 5.0, 0.0]  # Overridden per task by array.params.
+
+seed:
+  global: 0
+
+env: # Configuration of training environment
+  dt: 0.2
+  n_wpts: 2
+  action_repeat: 1       # A decision every 0.2 s instead of every 1 s.
+  wpts_space_multiplicator: 15   # Keeps the look-ahead at 3 x V_des.
+  max_steps: 2500        # Still 500 s per episode.
+  simple_path: true
+
+  reward_params:
+    mu_path: 1.0
+    mu_speed: 2.0
+    mu_power: 6.0
+    lambda_path: 0.2
+    lambda_speed: 2.0
+    lambda_power: 5.0
+
+  observation_space: # [min, max] 
+    uvr: [[-10, -10, -10], [10, 10, 10]]
+    rel_target: [[0.0, 0.0], [10.0, 10.0]]
+    rel_yaw: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    speed_error: [[-3.0, -3.0], [3.0, 3.0]]
+    azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    thruster_speeds: [[0, 0], [96.225, 96.225]]
+    rel_current_uv: [[-5, -5], [5, 5]]
+
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.1
+        max: 1.0
+      
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          min:
+            - 1e-3
+            - 1e-3
+            - 0.00035
+            - 5e-3
+            - 5e-3
+            - 5e-3
+            - 0.00314159
+            - 0.00314159
+            - 0.00314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.05
+      speed:
+        min: 0.0
+        max: 5.0
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.1
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.1
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.1
+
