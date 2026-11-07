@@ -56,6 +56,10 @@ fi
 # (robustness_<sweep>_improvement). Arguments: <sweep> <x-axis label> <folder>=<value>...
 robustness() {
     NAME_=$1; XLABEL=$2; shift 2
+    # Not every experiment runs every sweep (no_dr_calm has no current or wind).
+    for ARG in "$@"; do
+        [ -d "${ARG%%=*}" ] || { echo "Skipping robustness_$NAME_: ${ARG%%=*} not found"; return 0; }
+    done
     python scripts/plot_robustness.py "$@" --xlabel "$XLABEL" --out $P/robustness_$NAME_
     python scripts/plot_improvement.py "$@" --xlabel "$XLABEL" --out $P/robustness_${NAME_}_improvement
 }
@@ -79,13 +83,11 @@ done
 
 # Improvement over PPO against the adversary limit, if there are several RARL groups:
 # surge on the x-axis for the force sweep ("RARL 10 N") and the surge sweep ("RARL 10/5/0"),
-# yaw for the yaw sweep ("RARL 10/10/5", one surge limit), the adversary probability for
-# the alpha sweep ("RARL 10/5/0 p0.5").
+# yaw for the yaw sweep ("RARL 10/10/5", one surge limit).
 # One plot per test sweep (one line per strength) and one overview of the hardest conditions.
 if [ "$(grep -c '^RARL' $R/nominal/summary_groups.csv)" -ge 2 ]; then
     AXIS=surge
     [ "$(grep -o '^RARL [0-9.]*/' $R/nominal/summary_groups.csv | sort -u | wc -l)" -eq 1 ] && AXIS=yaw
-    [ "$(grep -o '^RARL [^,]* p[0-9.]*' $R/nominal/summary_groups.csv | sort -u | wc -l)" -ge 2 ] && AXIS=prob
     IMPROVE="python scripts/plot_force_sweep.py --axis $AXIS"
     $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.875=Thrust 0.875" "$R/thrust_0.75=Thrust 0.75" \
         "$R/thrust_0.625=Thrust 0.625" "$R/thrust_0.5=Thrust 0.5" --out $P/improvement_thrust

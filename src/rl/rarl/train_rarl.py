@@ -74,7 +74,6 @@ if __name__ == "__main__":
         "slurm_array_task_id": task_id,
         "seed": cfg.as_dict().get("seed", {}).get("global"),
         "force_limits": rarl["force_limits"],
-        "adversary_prob": float(rarl.get("adversary_prob", 1.0)),
         "init_protagonist_from": None if init_path is None else str(init_path),
         "overrides": combo,
     }
@@ -88,10 +87,7 @@ if __name__ == "__main__":
     envs, kwargs = {}, {}
     for offset, (role, env_class) in enumerate((("protagonist", ProtagonistEnv), ("adversary", AdversaryEnv))):
         dynamics = TrajTrackingDynamics(cfg.env, force_limits=rarl["force_limits"])
-        # Only the protagonist's training episodes can be adversary-free; the
-        # adversary always acts in its own phase.
-        env_kwargs = {"adversary_prob": float(rarl.get("adversary_prob", 1.0))} if role == "protagonist" else {}
-        envs[role] = gym.wrappers.FlattenObservation(env_class(dynamics, **env_kwargs))
+        envs[role] = gym.wrappers.FlattenObservation(env_class(dynamics))
         player = rl[role]
         kwargs[role] = dict(
             policy=player["policy"]["type"],

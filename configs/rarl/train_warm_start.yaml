@@ -103,7 +103,6 @@ rl:
     protagonist_timesteps: 20480
     adversary_timesteps: 20480
     force_limits: [10.0, 5.0, 0.0]
-    adversary_prob: 1.0
 
 seed:
   global: 0
