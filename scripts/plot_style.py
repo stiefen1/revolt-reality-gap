@@ -93,14 +93,24 @@ def group_force(label: str) -> float:
     return group_limits(label)[0]
 
 
+# RARL groups of the plot being drawn, set by order_groups. group_color spreads them over the
+# whole ramp (lightest to darkest), so groups with close limits still get clearly different shades.
+_plot_rarl_groups: list[str] = []
+
+
 def order_groups(labels) -> list[str]:
-    """PPO first, then RARL by increasing force limits."""
-    return sorted(set(labels), key=lambda g: (g.startswith("RARL"), group_limits(g), g))
+    """PPO first, then RARL by increasing force limits. Also remembers the RARL groups for group_color."""
+    groups = sorted(set(labels), key=lambda g: (g.startswith("RARL"), group_limits(g), g))
+    _plot_rarl_groups[:] = [g for g in groups if g.startswith("RARL")]
+    return groups
 
 
 def group_color(label: str) -> str:
     if not label.startswith("RARL"):
         return PPO_COLOR
+    if label in _plot_rarl_groups and len(_plot_rarl_groups) > 1:
+        position = _plot_rarl_groups.index(label) / (len(_plot_rarl_groups) - 1)
+        return mpl.colors.to_hex(mpl.colors.LinearSegmentedColormap.from_list("rarl", RARL_RAMP)(position))
     limits = group_limits(label)
     if len(limits) == 3:
         # "<surge>/<sway>/<yaw>" groups may differ in any limit (yaw sweep, sway test, 5/5/0 vs 15/5/0),
