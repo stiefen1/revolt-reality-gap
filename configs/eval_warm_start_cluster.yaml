@@ -1,16 +1,17 @@
-# Test the warm start (rarl_warm_start, configs/rarl/train_warm_start.yaml) against
-# its baseline (ppo_warm_start, labelled "PPO"), 10 seeds each, 20 models, on the
-# fixed test episodes of configs/test.yaml: nominal, the current, wind, mass, damping
-# and thruster efficiency sweeps, and one stern thruster weakened (port, starboard).
-# About 29 x 20 x 100 x 2.3 s = 37 core-hours (about 1.5 h on 32 cores). The
-# starting PPO models (ppo_surge_sweep) are not included: they would share the "PPO"
-# label; their results are in results/surge_sweep (seeds 100-109).
+# Test the warm start (rarl_warm_start, configs/rarl/train_warm_start.yaml, "RARL 10/5/0
+# warm") against its baseline (ppo_warm_start, labelled "PPO") and RARL 10/5/0 trained
+# from scratch (rarl_surge_sweep, same seeds 100-109), 30 models, on the fixed test
+# episodes of configs/test.yaml: nominal, the current, wind, mass, damping and thruster
+# efficiency sweeps, and one stern thruster weakened (port, starboard). RARL from scratch
+# is evaluated here again because results/surge_sweep used the older test episodes.
+# The starting PPO models (ppo_surge_sweep) are left out: they would share the "PPO" label.
+# About 29 x 30 x 100 x 2.3 s = 56 core-hours (about 2 h on 32 cores).
 # Plots: bash scripts/make_plots.sh warm_start (on the laptop, after copying results/warm_start).
 #   python scripts/launch_slurm.py -c configs/eval_warm_start_cluster.yaml --submit
 
 hpc:
   partition: CPUQ
-  time: "4:00:00"
+  time: "6:00:00"
   ntasks: 1
   nodes: 1
   cpus_per_task: 32
@@ -34,5 +35,7 @@ hpc:
     kind: python
     command: >-
       python scripts/run_robustness.py --sweeps current wind mass damping thrust port starboard
-      --experiments ppo_warm_start rarl_warm_start --workers ${hpc.cpus_per_task}
+      --experiments ppo_warm_start rarl_warm_start rarl_surge_sweep
+      --groups PPO "RARL 10/5/0" "RARL 10/5/0 warm"
+      --seeds 100 101 102 103 104 105 106 107 108 109 --workers ${hpc.cpus_per_task}
       --results results/warm_start --plots plots/warm_start

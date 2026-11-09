@@ -1,0 +1,42 @@
+# Test-time domain randomization of the warm start: rarl_warm_start ("RARL 10/5/0 warm"),
+# ppo_warm_start ("PPO") and RARL 10/5/0 from scratch (rarl_surge_sweep), seeds 100-109
+# (30 models), with the same settings as configs/eval_sway_high_domain_random_cluster.yaml:
+# current, wind, mass, damping and thrust drawn together per episode. Under 1 h on 32 cores.
+# Plots: bash scripts/make_plots.sh warm_start plots domain_random/ like nominal/.
+#   python scripts/launch_slurm.py -c configs/eval_warm_start_domain_random_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "3:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 16G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_warm_start_domain_random/
+    job_name: eval_warm_start_domain_random
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py
+      --experiments ppo_warm_start rarl_warm_start rarl_surge_sweep
+      --groups PPO "RARL 10/5/0" "RARL 10/5/0 warm"
+      --seeds 100 101 102 103 104 105 106 107 108 109
+      --workers ${hpc.cpus_per_task} --out results/warm_start/domain_random
+      --set env.odm.current.speed.min=0.05 env.odm.current.speed.max=0.15
+      env.odm.wind.speed.min=2.5 env.odm.wind.speed.max=7.5
+      env.odm.vessel.mass_scale.min=0.5 env.odm.vessel.mass_scale.max=1.5
+      env.odm.vessel.damping_scale.min=0.5 env.odm.vessel.damping_scale.max=1.5
+      env.odm.vessel.thrust_scale.min=0.5 env.odm.vessel.thrust_scale.max=1.5

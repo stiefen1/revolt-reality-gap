@@ -73,6 +73,7 @@ if __name__ == "__main__":
     parser.add_argument("--job-ids", nargs="*", help="Passed to evaluate_runs.py")
     parser.add_argument("--experiments", nargs="*", help="Passed to evaluate_runs.py")
     parser.add_argument("--seeds", nargs="*", help="Passed to evaluate_runs.py")
+    parser.add_argument("--groups", nargs="*", help="Passed to evaluate_runs.py")
     parser.add_argument("--workers", type=int, help="Passed to evaluate_runs.py")
     parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
                         help="Extra overrides for every condition, e.g. evaluation.n_episodes=10")
@@ -86,6 +87,8 @@ if __name__ == "__main__":
         common += ["--experiments", *args.experiments]
     if args.seeds:
         common += ["--seeds", *args.seeds]
+    if args.groups:
+        common += ["--groups", *args.groups]
     if args.workers:
         common += ["--workers", str(args.workers)]
     results = Path(args.results)
