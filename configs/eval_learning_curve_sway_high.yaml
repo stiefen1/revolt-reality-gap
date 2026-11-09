@@ -1,0 +1,36 @@
+# Learning curve of rarl_sway_high ([10, 20, 5] and [10, 30, 5], 25 seeds each): test every
+# 5th checkpoint (20 of 100 rounds) on the fixed test episodes, without adversary, to check
+# that both have flattened by 2M steps. Compare with results/yaw_confirm/learning_curve
+# ([10, 10, 5], same episodes and settings). 20 x 50 = 1000 evaluations of 20 episodes, about
+# 14 core-hours (under 1 h on 32 cores). Finished checkpoints are skipped. Submit it only
+# once: two jobs on the same folder collide.
+#   python scripts/launch_slurm.py -c configs/eval_learning_curve_sway_high.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "3:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_learning_curve_sway_high/
+    job_name: eval_learning_curve_sway_high
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_checkpoints.py --experiments rarl_sway_high --every 5
+      --workers ${hpc.cpus_per_task} --set evaluation.n_episodes=20
+      --out results/sway_high/learning_curve

@@ -12,6 +12,7 @@ PPO_COLOR = "#eb6834"
 # Blue ramp steps 250-650; step 250 is the lightest that stays visible on white.
 RARL_RAMP = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281"]
 RAMP_FORCE_RANGE = (1.0, 15.0)  # Newton; forces outside are clipped to the ends.
+SUM_RANGE = (10.0, 45.0)  # Sum of the three limits for "<surge>/<sway>/<yaw>" groups (5/5/0 to 10/30/5).
 
 INK = "#0b0b0b"
 INK_SECONDARY = "#52514e"
@@ -101,9 +102,13 @@ def group_color(label: str) -> str:
     if not label.startswith("RARL"):
         return PPO_COLOR
     limits = group_limits(label)
-    if len(limits) == 3:  # Yaw sweep: groups differ in yaw, so the shade follows yaw (0-10 Nm).
-        position = min(max(limits[2] / 10.0, 0.0), 1.0)
-    else:
-        force = min(max(limits[0], RAMP_FORCE_RANGE[0]), RAMP_FORCE_RANGE[1])
-        position = math.log(force / RAMP_FORCE_RANGE[0]) / math.log(RAMP_FORCE_RANGE[1] / RAMP_FORCE_RANGE[0])
+    if len(limits) == 3:
+        # "<surge>/<sway>/<yaw>" groups may differ in any limit (yaw sweep, sway test, 5/5/0 vs 15/5/0),
+        # so the shade follows the sum of the limits, blended continuously along the ramp so close
+        # settings still get different shades.
+        total = min(max(sum(limits), SUM_RANGE[0]), SUM_RANGE[1])
+        position = math.log(total / SUM_RANGE[0]) / math.log(SUM_RANGE[1] / SUM_RANGE[0])
+        return mpl.colors.to_hex(mpl.colors.LinearSegmentedColormap.from_list("rarl", RARL_RAMP)(position))
+    force = min(max(limits[0], RAMP_FORCE_RANGE[0]), RAMP_FORCE_RANGE[1])
+    position = math.log(force / RAMP_FORCE_RANGE[0]) / math.log(RAMP_FORCE_RANGE[1] / RAMP_FORCE_RANGE[0])
     return RARL_RAMP[round(position * (len(RARL_RAMP) - 1))]

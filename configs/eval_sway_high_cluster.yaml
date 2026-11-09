@@ -1,0 +1,36 @@
+# Test rarl_sway_high ([10, 20, 5] and [10, 30, 5]) against rarl_yaw_confirm ([10, 10, 5]),
+# rarl_surge_sweep ([10, 5, 0]; its 5/5/0 and 15/5/0 come along because runs are selected by
+# experiment) and ppo_surge_sweep, seeds 100-124 (175 models), on the same test episodes as
+# results/yaw_confirm. Includes the one-sided thruster faults. Roughly 11 h on 32 cores.
+# Finished conditions and models are skipped on resubmit.
+#   python scripts/launch_slurm.py -c configs/eval_sway_high_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_sway_high/
+    job_name: eval_sway_high
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust port starboard
+      --experiments ppo_surge_sweep rarl_surge_sweep rarl_yaw_confirm rarl_sway_high
+      --seeds 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 --workers ${hpc.cpus_per_task}
+      --results results/sway_high --plots plots/sway_high
