@@ -96,26 +96,45 @@ ssh -L 6006:localhost:6006 username@idun-login1.hpc.ntnu.no
 And then open ```http://localhost:6006```
 
 # Testing your agent
-Set `model_path` in the corresponding test YAML, then run one of:
+Evaluate all trained runs (PPO and RARL) on the same fixed-seed test episodes:
+
+```
+python scripts/evaluate_runs.py --out results/<exp>/nominal --job-ids <id> ...
+```
+
+Test conditions come from `configs/test.yaml`: its `env` section (wind, current,
+target speed, rewards, `max_steps`, ...) replaces the saved training environment,
+and `evaluation.n_episodes` / `evaluation.seed_offset` set the episodes. Keep the
+observation/action definitions compatible with the trained policy. Change test
+conditions with `--set`, e.g. `--set env.odm.current.speed.max=0.3`. See the
+docstring of `scripts/evaluate_runs.py` for its outputs and the attack test
+(`--adversaries`), and `scripts/run_robustness.py` and `scripts/make_plots.sh`
+for the robustness sweeps and plots.
+
+To watch one test episode of a model, the same episode (env, seed, deterministic
+adversary) as in `episodes.csv`, use `scripts/watch_episode.py`:
+
+```
+python scripts/watch_episode.py models/PPO/<run> --episode 3
+python scripts/watch_episode.py models/PPO/<run> --adversary results/attack/adversaries/<run>.zip --save ep.gif
+```
+
+It takes the same `--test-config` and `--set` as `evaluate_runs.py`; see its docstring.
+
+The older single-model scripts read `model_path` from their test YAML (set
+`evaluation.render: true` to watch the vessel):
 
 ```
 python -m src.rl.load_and_test -c configs/test.yaml
 python -m src.rl.rarl.test_rarl -c configs/rarl/test_rarl.yaml
 ```
 
-Both test configs use `evaluation.n_episodes` and `evaluation.render`. Set
-`render: true` to display the vessel animation, or `false` for faster evaluation.
-The `env` section controls test conditions, including wind, current, target speed,
-navigation noise, rewards, and `max_steps`. These settings replace the saved
-training environment; keep observation/action definitions compatible with the
-trained policy. Use the same environment settings in both YAML files when
-comparing models. Episode seeds are not automatically paired by these scripts.
-
-The RARL config additionally has `adversary_model_path` (`null` for no adversary)
-and `force_limits` in `[surge N, sway N, yaw Nm]` order. Force limits come from
-the test YAML too. The model ZIP and accompanying `train_config.yaml` supply the
-learned policy and algorithm. Each evaluation saves step rewards and a copy of
-the environment settings actually used in `episode_logs/test/<run>/`.
+`test_rarl` also reads `adversary_model_path` (`null` for no adversary) and
+`force_limits` (`[surge N, sway N, yaw Nm]`) from its YAML. These scripts are not
+used for reported results: their adversary acts stochastically, whereas
+`evaluate_runs.py --adversaries` and `watch_episode.py` use its most likely action,
+so their numbers are not comparable. They save the step rewards next to the model
+as `test_<timestamp>.csv`.
 
 
 # Testing your agent - The Arena (TODO)

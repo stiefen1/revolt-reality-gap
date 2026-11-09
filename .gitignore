@@ -5,5 +5,6 @@ tb_logs/
 archive/
 plots/
 results/
+papers/
 
 __pycache__/

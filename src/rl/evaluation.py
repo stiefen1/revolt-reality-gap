@@ -3,8 +3,15 @@
 import csv
 from pathlib import Path
 
+SEED_OFFSET = 1_000_000  # Default first test seed, above every training seed.
 
-def evaluate(model, env, rewards_path: Path, n_episodes: int, *, seed_offset: int = 1_000_000, render: bool = False) -> None:
+
+def episode_seed(episode: int, seed_offset: int = SEED_OFFSET) -> int:
+    """Seed of test episode `episode` (counted from 1), shared by every evaluation script."""
+    return seed_offset + episode
+
+
+def evaluate(model, env, rewards_path: Path, n_episodes: int, *, seed_offset: int = SEED_OFFSET, render: bool = False) -> None:
     """Write per-step rewards and close the environment, including on failure."""
     try:
         if n_episodes < 1:
@@ -15,7 +22,7 @@ def evaluate(model, env, rewards_path: Path, n_episodes: int, *, seed_offset: in
             writer.writerow(["episode", "seed", "step", "reward"])
 
             for episode in range(1, n_episodes + 1):
-                seed = seed_offset + episode
+                seed = episode_seed(episode, seed_offset)
                 obs, _ = env.reset(seed=seed)
                 step = 0
                 total_reward = 0.0

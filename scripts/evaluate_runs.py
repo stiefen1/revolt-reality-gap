@@ -63,32 +63,44 @@ def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] 
         if seeds and info.get("seed") not in seeds:
             continue
         run_dir = info_path.parent
-        rarl = (run_dir / "protagonist.zip").is_file()
-        zips = [run_dir / "protagonist.zip"] if rarl else sorted(run_dir.glob("*.zip"))
-        if not zips:
+        model = resolve_model(run_dir)
+        if model is None:
             print(f"Skipping {run_dir}: no final model yet")
             continue
-        model_path = zips[0]
-        config = load_model_config(model_path)
-        if experiments and config.get("project", {}).get("experiment_name") not in experiments:
+        if experiments and model["config"].get("project", {}).get("experiment_name") not in experiments:
             continue
-        if rarl:
-            algorithm = config["rl"]["protagonist"]["alg"]["name"]
-            method, force = "RARL", info.get("force_limits")
-        else:
-            algorithm = config["rl"]["alg"]["name"]
-            method, force = algorithm, None
+        force = info.get("force_limits") if model["method"] == "RARL" else None
         runs.append({
             # models/RARL_PPO/<id> -> RARL_PPO_<id>; also unique for older flat folders.
             "run": "_".join(run_dir.relative_to(models_dir).parts),
-            "group": run_label(method, info),
-            "method": method,
+            "group": run_label(model["method"], info),
+            "method": model["method"],
             "force_surge": float(force[0]) if force else 0.0,
             "seed": info.get("seed"),
-            "algorithm": algorithm,
-            "model_path": str(model_path),
+            "algorithm": model["algorithm"],
+            "model_path": str(model["model_path"]),
         })
     return runs
+
+
+def resolve_model(path: Path) -> dict | None:
+    """Final model of a run folder (RARL: protagonist.zip), or a model zip itself.
+
+    Returns model_path, the training config, algorithm (PPO/SAC) and method (RARL or
+    the algorithm); None if the folder has no model yet.
+    """
+    if path.is_file():
+        model_path = path
+    else:
+        zips = [path / "protagonist.zip"] if (path / "protagonist.zip").is_file() else sorted(path.glob("*.zip"))
+        if not zips:
+            return None
+        model_path = zips[0]
+    config = load_model_config(model_path)
+    rarl = "protagonist" in config["rl"]
+    algorithm = config["rl"]["protagonist"]["alg"]["name"] if rarl else config["rl"]["alg"]["name"]
+    return {"model_path": model_path, "config": config, "algorithm": algorithm,
+            "method": "RARL" if rarl else algorithm}
 
 
 def make_env(env_cfg: dict, adversary=None, force_limits=(0.0, 0.0, 0.0)):
@@ -110,7 +122,7 @@ def evaluate_run(run: dict, test_cfg: dict, steps_path: Path, adversary_path: st
     import torch
     from stable_baselines3 import PPO, SAC
 
-    from src.rl.evaluation import evaluate
+    from src.rl.evaluation import SEED_OFFSET, evaluate
 
     torch.set_num_threads(1)  # One core per worker; parallelism comes from the pool.
     model = {"PPO": PPO, "SAC": SAC}[run["algorithm"]].load(run["model_path"], device="cpu")
@@ -126,7 +138,7 @@ def evaluate_run(run: dict, test_cfg: dict, steps_path: Path, adversary_path: st
     tmp_path.unlink(missing_ok=True)
     with contextlib.redirect_stdout(io.StringIO()):  # evaluate() prints every episode.
         evaluate(model, env, tmp_path, evaluation["n_episodes"],
-                 seed_offset=evaluation.get("seed_offset", 1_000_000))
+                 seed_offset=evaluation.get("seed_offset", SEED_OFFSET))
     tmp_path.rename(steps_path)
     return steps_path
 
