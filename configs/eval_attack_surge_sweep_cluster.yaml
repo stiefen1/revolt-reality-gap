@@ -1,0 +1,43 @@
+# Evaluate the surge sweep attack test (configs/rarl/attack_surge_sweep_cluster.yaml):
+# the 100 models (ppo_surge_sweep and rarl_surge_sweep RARL 10/5/0, seeds 100-149)
+# on the fixed test episodes of configs/test.yaml, first without disturbance
+# (results/attack_surge_sweep/nominal), then each against its own fresh adversary
+# with the attackers' force limits [10, 5, 0] (results/attack_surge_sweep/attack;
+# test.yaml's own force_limits are 15/15/6). Both use the current test episodes
+# (after 57d1360), so nominal and attack are paired; results/surge_sweep/nominal used
+# the older episodes. About 2 x 100 models x 100 episodes, a few hours on 32 cores.
+# Plots: bash scripts/make_plots.sh attack_surge_sweep (on the laptop).
+#   python scripts/launch_slurm.py -c configs/eval_attack_surge_sweep_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "12:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_attack_surge_sweep/
+    job_name: eval_attack_surge_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py --out results/attack_surge_sweep/nominal
+      --experiments ppo_surge_sweep rarl_surge_sweep --groups PPO "RARL 10/5/0"
+      --workers ${hpc.cpus_per_task} &&
+      python scripts/evaluate_runs.py --out results/attack_surge_sweep/attack
+      --adversaries results/attack_surge_sweep/attack/adversaries --set "force_limits=[10,5,0]"
+      --experiments ppo_surge_sweep rarl_surge_sweep --groups PPO "RARL 10/5/0"
+      --workers ${hpc.cpus_per_task}

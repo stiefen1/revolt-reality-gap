@@ -1,0 +1,44 @@
+# Attack test of the surge sweep's best cell (RARL paper, Fig. 4): a fresh adversary
+# is trained against each frozen controller, ppo_surge_sweep and rarl_surge_sweep
+# RARL 10/5/0, seeds 100-149 (100 models, one SLURM array task each). The attacker
+# gets RARL's force limits [10, 5, 0] and the surge sweep's training env and
+# adversary hyperparameters. The selection (--experiments, --groups) is fixed by
+# name, so runs trained later (e.g. the warm start) do not shift the task indices;
+# --expect stops a task if the selection is not exactly 100 runs. The attacker
+# trains on CPU (about 250 steps/s, so 409,600 steps is roughly 30-60 min).
+# Check the selection first:
+#   python scripts/train_attackers.py --list --expect 100 --experiments ppo_surge_sweep rarl_surge_sweep --groups PPO "RARL 10/5/0"
+#   python scripts/launch_slurm.py -c configs/rarl/attack_surge_sweep_cluster.yaml --submit
+# Then evaluate: configs/eval_attack_surge_sweep_cluster.yaml (results/attack_surge_sweep).
+
+hpc:
+  partition: CPUQ
+  time: "04:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 2
+  gpus: 0
+  mem: 16G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/attack_surge_sweep/
+    job_name: attack_surge_sweep
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    size: 100              # One task per model: 50 PPO + 50 RARL 10/5/0.
+    max_parallel: 50
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/train_attackers.py --expect 100
+      --experiments ppo_surge_sweep rarl_surge_sweep --groups PPO "RARL 10/5/0"
+      --config configs/rarl/train_surge_sweep.yaml --set "rl.rarl.force_limits=[10,5,0]"
+      --out results/attack_surge_sweep/attack

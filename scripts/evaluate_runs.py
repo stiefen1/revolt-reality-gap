@@ -49,11 +49,12 @@ IQM_TRIM = 0.25              # IQM: mean after dropping the lowest and highest 2
 
 
 def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] | None = None,
-              seeds: set[int] | None = None) -> list[dict]:
+              seeds: set[int] | None = None, groups: set[str] | None = None) -> list[dict]:
     """Return one entry per run folder that has a run_info.json and a final model.
 
-    job_ids / experiments / seeds: keep only runs from these SLURM array jobs / with
-    these project.experiment_name values in their training config / with these seeds.
+    job_ids / experiments / seeds / groups: keep only runs from these SLURM array jobs /
+    with these project.experiment_name values in their training config / with these
+    seeds / with these group labels (e.g. "PPO", "RARL 10/5/0").
     """
     runs = []
     for info_path in sorted(models_dir.rglob("run_info.json")):
@@ -69,11 +70,14 @@ def find_runs(models_dir: Path, job_ids: set[str] | None, experiments: set[str] 
             continue
         if experiments and model["config"].get("project", {}).get("experiment_name") not in experiments:
             continue
+        group = run_label(model["method"], info)
+        if groups and group not in groups:
+            continue
         force = info.get("force_limits") if model["method"] == "RARL" else None
         runs.append({
             # models/RARL_PPO/<id> -> RARL_PPO_<id>; also unique for older flat folders.
             "run": "_".join(run_dir.relative_to(models_dir).parts),
-            "group": run_label(model["method"], info),
+            "group": group,
             "method": model["method"],
             "force_surge": float(force[0]) if force else 0.0,
             "seed": info.get("seed"),
@@ -214,13 +218,15 @@ if __name__ == "__main__":
     parser.add_argument("--experiments", nargs="*",
                         help="Only runs with these experiment names (project.experiment_name), e.g. ppo_yaw_sweep")
     parser.add_argument("--seeds", nargs="*", type=int, help="Only runs with these seeds (run_info.json)")
+    parser.add_argument("--groups", nargs="*", help='Only runs with these group labels, e.g. PPO "RARL 10/5/0"')
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     parser.add_argument("--adversaries", help="Folder with one adversary per run (<run>.zip) from train_attackers.py")
     args = parser.parse_args()
 
     test_cfg = apply_overrides(load_config(Path(args.test_config)), args.set)
     runs = find_runs(Path(args.models), set(args.job_ids) if args.job_ids else None,
-                     set(args.experiments) if args.experiments else None, set(args.seeds) if args.seeds else None)
+                     set(args.experiments) if args.experiments else None, set(args.seeds) if args.seeds else None,
+                     set(args.groups) if args.groups else None)
     if not runs:
         sys.exit(f"No finished runs with run_info.json found under {args.models}")
     out = Path(args.out)
