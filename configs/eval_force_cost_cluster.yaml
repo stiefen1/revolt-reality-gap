@@ -1,0 +1,35 @@
+# Force cost test: rarl_force_cost (3 arms, [10, 10, 5]) against rarl_yaw_confirm (same limits,
+# no force cost) and ppo_surge_sweep, seeds 100-109, on the current test episodes, including the
+# one-sided thruster faults. 50 models, roughly 3-4 h on 32 cores. Finished conditions and
+# models are skipped on resubmit.
+#   python scripts/launch_slurm.py -c configs/eval_force_cost_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "2-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_force_cost/
+    job_name: eval_force_cost
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/run_robustness.py --sweeps current wind mass damping thrust port starboard
+      --experiments ppo_surge_sweep rarl_yaw_confirm rarl_force_cost
+      --seeds 100 101 102 103 104 105 106 107 108 109 --workers ${hpc.cpus_per_task}
+      --results results/force_cost --plots plots/force_cost

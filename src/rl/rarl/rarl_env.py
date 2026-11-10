@@ -33,6 +33,9 @@ class ProtagonistEnv(gym.Env):
         self.render_mode = dynamics.render_mode
         
         self.observation = None
+        # Sum of |applied force| per axis and step count, read and cleared by train_rarl each round.
+        self.force_sum = np.zeros(3)
+        self.force_steps = 0
         
         
     def reset(self, seed: Optional[int] = None, options: Optional[Dict] = None) -> Tuple[Dict, Dict]:
@@ -59,6 +62,8 @@ class ProtagonistEnv(gym.Env):
             protagonist_action=protagonist_action,
             adversary_action=adversary_action,
         )
+        self.force_sum += np.abs(self.dynamics.external_force)
+        self.force_steps += 1
         
         if terminated or truncated:
             self.observation = None
@@ -81,11 +86,18 @@ class AdversaryEnv(gym.Env):
         self, 
         dynamics: TrajTrackingDynamics,
         protagonist: Optional[OpponentPolicy] = None,
+        force_cost: float = 0.0,
+        cost_limits: Optional[npt.ArrayLike] = None,
     ) -> None:
         super().__init__()
         
         self.dynamics = dynamics
         self.protagonist = protagonist
+        # Force cost: the adversary's reward is -r_prot - force_cost * mean((F / F_max)^2),
+        # averaged over the axes with a nonzero limit. F_max is cost_limits (the full limits,
+        # also during a force ramp), so a newton costs the same in every round.
+        self.force_cost = force_cost
+        self.cost_limits = np.asarray(dynamics.force_limits if cost_limits is None else cost_limits, dtype=float)
         
         self.action_space = gym.spaces.Box(
             low=-1.0, 
@@ -128,7 +140,13 @@ class AdversaryEnv(gym.Env):
         else:
             self.observation = observation
         
-        return observation, -reward, terminated, truncated, info
+        adversary_reward = -reward
+        if self.force_cost:
+            active = self.cost_limits > 0
+            usage = self.dynamics.external_force[active] / self.cost_limits[active]
+            adversary_reward -= self.force_cost * float(np.mean(usage ** 2))
+        
+        return observation, adversary_reward, terminated, truncated, info
     
     def render(self) -> None:
         self.dynamics.render()

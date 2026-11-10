@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import gymnasium as gym
+import numpy as np
 import torch
 from stable_baselines3.rarl import RARL
 
@@ -41,6 +42,11 @@ if __name__ == "__main__":
 
     rl = cfg.rl
     rarl = rl["rarl"]
+    force_limits = np.asarray(rarl["force_limits"], dtype=float)
+    # Optional (off by default): force cost in the adversary's reward (see AdversaryEnv) and a
+    # linear ramp of the force limits, round k uses min(1, k / force_ramp_rounds) x force_limits.
+    force_cost = float(rarl.get("adversary_force_cost", 0.0))
+    ramp_rounds = int(rarl.get("force_ramp_rounds", 0))
     device = cfg.as_dict().get("device", "cpu")
     if device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but unavailable")
@@ -74,6 +80,8 @@ if __name__ == "__main__":
         "slurm_array_task_id": task_id,
         "seed": cfg.as_dict().get("seed", {}).get("global"),
         "force_limits": rarl["force_limits"],
+        "adversary_force_cost": force_cost,
+        "force_ramp_rounds": ramp_rounds,
         "init_protagonist_from": None if init_path is None else str(init_path),
         "overrides": combo,
     }
@@ -85,9 +93,11 @@ if __name__ == "__main__":
     # unless a player's hyperparams set a seed explicitly.
     seed = cfg.as_dict().get("seed", {}).get("global")
     envs, kwargs = {}, {}
-    for offset, (role, env_class) in enumerate((("protagonist", ProtagonistEnv), ("adversary", AdversaryEnv))):
+    for offset, role in enumerate(("protagonist", "adversary")):
         dynamics = TrajTrackingDynamics(cfg.env, force_limits=rarl["force_limits"])
-        envs[role] = gym.wrappers.FlattenObservation(env_class(dynamics))
+        env = (AdversaryEnv(dynamics, force_cost=force_cost, cost_limits=force_limits)
+               if role == "adversary" else ProtagonistEnv(dynamics))
+        envs[role] = gym.wrappers.FlattenObservation(env)
         player = rl[role]
         kwargs[role] = dict(
             policy=player["policy"]["type"],
@@ -120,10 +130,24 @@ if __name__ == "__main__":
         # RARL.learn trains the protagonist, then the adversary, for one round.
         for round_number in range(1, int(rarl["rounds"]) + 1):
             print(f"RARL round {round_number}/{rarl['rounds']}")
+            if ramp_rounds:
+                limits = min(1.0, round_number / ramp_rounds) * force_limits
+                for env in envs.values():
+                    env.unwrapped.dynamics.force_limits = limits
             model.learn(
                 protagonist_timesteps=int(float(rarl["protagonist_timesteps"])),
                 adversary_timesteps=int(float(rarl["adversary_timesteps"])),
             )
+            # Mean |force| [surge N, sway N, yaw Nm] the protagonist trained against this round.
+            protagonist_env = envs["protagonist"].unwrapped
+            mean_force = protagonist_env.force_sum / max(protagonist_env.force_steps, 1)
+            protagonist_env.force_sum[:] = 0
+            protagonist_env.force_steps = 0
+            limits = protagonist_env.dynamics.force_limits
+            with open(checkpoint_dir / "force_usage.csv", "a") as f:
+                if round_number == 1:
+                    f.write("round,limit_surge,limit_sway,limit_yaw,force_surge,force_sway,force_yaw\n")
+                f.write(",".join(str(v) for v in [round_number, *limits.round(3), *mean_force.round(3)]) + "\n")
             round_dir = checkpoint_dir / f"round_{round_number:03d}"
             round_dir.mkdir()
             model.protagonist.save(round_dir / "protagonist")

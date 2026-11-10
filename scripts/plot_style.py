@@ -65,13 +65,19 @@ def group_label(method: str, force_limits=None) -> str:
 def run_label(method: str, info: dict) -> str:
     """Group label of a run from its run_info.json. A warm-started run (protagonist
     initialized from a PPO model) gets " warm"; with zero force limits it is PPO
-    trained further without disturbance, the warm start's baseline, labelled "PPO"."""
+    trained further without disturbance, the warm start's baseline, labelled "PPO".
+    An adversary force cost adds " c<cost>" and a force ramp " ramp<rounds>"."""
     force = info.get("force_limits")
     if method == "RARL" and info.get("init_protagonist_from"):
         if force is not None and not any(force):
             return "PPO"
         return group_label(method, force) + " warm"
-    return group_label(method, force)
+    label = group_label(method, force)
+    if method == "RARL" and info.get("adversary_force_cost"):
+        label += f" c{info['adversary_force_cost']:g}"
+    if method == "RARL" and info.get("force_ramp_rounds"):
+        label += f" ramp{info['force_ramp_rounds']}"
+    return label
 
 
 def group_limits(label: str) -> tuple[float, ...]:
