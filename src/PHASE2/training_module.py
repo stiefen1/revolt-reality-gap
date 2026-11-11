@@ -1,0 +1,174 @@
+import numpy as np
+from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterParameters, RevoltParameters3DOF
+from python_vehicle_simulator.lib.weather import Wind, Current
+from src.PHASE2.adaptation_module import Nett
+import torch as th
+import torch.nn as nn
+import torch.optim as optim
+import pandas as pd
+import torch.nn.functional as F
+from sklearn.metrics import confusion_matrix, classification_report
+import matplotlib.pyplot as plt
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+import pickle
+from torch.utils.data import Dataset, DataLoader
+from src.classifiers.custom_dataset import CustomDataset
+from src.PHASE2.scale import scale
+from sklearn.preprocessing import MinMaxScaler
+import matplotlib.pyplot as plt
+from stable_baselines3.sac import SAC
+from pathlib import Path
+# from focal_loss import FocalLoss
+
+
+class TrainingModule:
+    def __init__(self,
+                path_to_extractor,
+                mhistory_length = 50,
+                history_width = 5,
+                lr = 0.001,
+                momentum = 0.9,
+                kernel_size = [(5, 5)],   #CNN structure
+                stride_size = [(5, 5)],
+                cnn_channel_size = [32],
+                mlp_net_size = [32, 32],    #MLP structure
+                cnn_inn_channel = 1):             #For 2d is this always 1
+        
+        self.mhistory_length = mhistory_length
+        model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=th.device('cpu'))
+        self.extractor = model.actor.features_extractor
+        dummy = self.extractor.ann(th.tensor([[0,0,0,0,0]], dtype=th.float32)).detach()
+        latent_space_dim = int(dummy.shape[1])
+        print("INITIALIZING WITH LATENT SPACE", latent_space_dim)
+        
+        # # NN Initialization
+        self.adaptation_net1 = Nett(
+                cnn_kernel_size = kernel_size,
+                cnn_stride_size = stride_size,
+                cnn_inn_channel = cnn_inn_channel,
+                mlp_net_size=mlp_net_size,
+                cnn_channel_size=cnn_channel_size,
+                latent_space_dim = latent_space_dim, #latent_space_dim,
+                history_length = self.mhistory_length, # how many state and action sequences to use
+                history_width = history_width
+        )
+        
+        self.criterion = nn.MSELoss()
+        # self.criterion = nn.CrossEntropyLoss()
+        self.optimizer = optim.Adam(self.adaptation_net1.parameters(), lr=lr)
+        # path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
+
+
+
+    def run(self, training_paths, validation_paths, num_epochs = 20):
+             
+        loaded_training = []
+        loaded_test = []
+        for p in training_paths:
+            loaded_training += pickle.load(open(p, 'rb'))
+        for p in validation_paths:
+            loaded_test += pickle.load(open(p, 'rb'))
+
+        training_data = []
+        training_labels = []
+        test_data = []
+        test_labels = []
+
+        print("loading data")
+        for l in loaded_training:
+            a,b = l
+            training_data.append(np.stack([a[:self.mhistory_length, :].T]))
+            training_labels.append(b[0])
+        for l in loaded_test:
+            a,b = l
+            test_data.append(np.stack([a[:self.mhistory_length, :].T]))
+            test_labels.append(b[0])
+            
+        print("done loading data")
+        training_data = np.array(training_data)
+        training_labels = np.array(training_labels)
+        test_data = np.array(test_data)
+        test_labels = np.array(test_labels)
+        
+        #TODO fix this shit code
+        min_max_path = Path("data/min_max.pkl")
+
+        # Check if the file exists
+        if min_max_path.exists():
+            print("File exists")
+            [min, max] = pickle.load(open(min_max_path, "rb"))
+            training_data, min, max = scale(training_data, min, max)
+        else:
+            print("File does not exist")
+            training_data, min, max = scale(training_data)
+            pickle.dump([min, max], open("data/min_max.pkl", "wb"))
+        test_data, _, _ = scale(test_data, min, max)
+
+
+
+
+
+        training_dataset = CustomDataset(training_data, training_labels)
+        training_dataloader = DataLoader(training_dataset, batch_size=1000, shuffle=True, num_workers=0)
+        test_dataset = CustomDataset(test_data, test_labels)
+        test_dataloader = DataLoader(test_dataset, batch_size=len(test_dataset), shuffle=True, num_workers=0)
+
+
+        
+        training_loss = []
+        test_loss = []
+        print("start trainig")
+        for epoch in range(num_epochs):
+            true_training = []
+            pred_training = []
+            true_test = []
+            pred_test = []
+            for batch_data_training, batch_labels_training in training_dataloader:
+                
+                batch_data_training = batch_data_training.detach().clone().to(th.float32)
+                batch_labels_training = batch_labels_training.detach().clone().to(th.float32)
+                
+                
+                # Forward pass
+                self.optimizer.zero_grad()
+                self.adaptation_net1.train() #Training mode
+                outputs_training = self.adaptation_net1(batch_data_training)
+                y_true = self.extractor.ann(batch_labels_training).detach()
+                loss = self.criterion(outputs_training, y_true)
+                pred_training.append(outputs_training)
+                true_training.append(y_true)
+                
+                # Backward pass and optimization
+                loss.backward()
+                self.optimizer.step()
+                
+            training_loss.append(loss.item())
+            
+
+            print(f'Epoch [{epoch+1}/{num_epochs}], Loss: {loss.item():.4f}')
+            
+            #Test loss
+            for batch_data, batch_labels in test_dataloader:
+                batch_data = batch_data.detach().clone().to(th.float32)
+                batch_labels = batch_labels.detach().clone().to(th.float32)
+
+                #Evaluation mode
+                self.adaptation_net1.eval()
+                outputs = self.adaptation_net1(batch_data)
+                y_true = self.extractor.ann(batch_labels).detach()
+                pred_test.append(outputs)
+                true_test.append(y_true)
+                loss = self.criterion(outputs, y_true)
+                test_loss.append(loss.item())
+                print("Test loss", loss.item())
+            
+        return (training_loss, test_loss)
+        
+
+
+
+
+
+
