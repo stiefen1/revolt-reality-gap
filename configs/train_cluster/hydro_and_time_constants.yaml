@@ -79,7 +79,8 @@ hpc:
     params: # Launch one training for each combination of parameters
       rl.alg.hyperparams.learning_rate: [0.002]
       rl.custom_features_extraction.net_size: [[32, 32]]
-      env.wpts_space_multiplicator: [3, 5, 7]
+      rl.custom_features_extraction.latent_space_dim: [1, 2, 4, 6, 8, 10, 12]
+      env.wpts_space_multiplicator: [3]
 
   launcher:
     kind: python
@@ -126,8 +127,8 @@ env: # Configuration of training environment
     time_constants: [[1,1,3,3], [3,3, 10, 10]] #Tn and Ta respectivly. This is NOT a bug, in dp mode = false => we dont use the bow thruster. Hence we ignore this thruster. Se wrapper file
     #wind_coef: [[0.4, 0.6, 0.05, 0.3, 1.4], [0.6, 0.8, 0.1, 0.4, 1.6]] #cx, cy, cn, proj_area_f, proj_area_l
     mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
-    coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
-    munk_moment: [[37], [50]]
+    # coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
+    # munk_moment: [[37], [50]]
     damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
     #thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
 
