@@ -69,7 +69,7 @@ hpc:
   slurm_script:
     enabled: true # Launch done through a slurm file
     output_dir: slurm_files/grand_mama/
-    job_name: demo_array
+    job_name: grandma
 
   environment:
     modules:
