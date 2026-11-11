@@ -67,7 +67,7 @@ hpc:
   slurm_script:
     enabled: true # Launch done through a slurm file
     output_dir: slurm_files/hydro_and_time_constants/
-    job_name: demo_array
+    job_name: hydro_and_time_constants
 
   environment:
     modules:
