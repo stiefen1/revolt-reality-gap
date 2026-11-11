@@ -78,9 +78,10 @@ env = TrajTrackingEnv(
 )
 env = gym.wrappers.FlattenObservation(env)
 
+device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
 
 # Load trained Sac model
-model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cpu'))
+model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=device)
 extractor = model.actor.features_extractor
 
 # Run episode using trained model

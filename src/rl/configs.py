@@ -18,7 +18,7 @@ class EnvCfg:
     ):
         self.cfg = cfg
         self.reset(seed=self.cfg["odm"].get("seed", 42))
-
+        self.rng = np.random.default_rng(self.cfg["odm"].get("seed", 42))
     @staticmethod
     def from_yaml(path_to_cfg: Path | str) -> "EnvCfg":
         if isinstance(path_to_cfg, str):
@@ -35,8 +35,8 @@ class EnvCfg:
         self.scenario_seed = self.base_seed
         
     def sample_scenario(self, seed: int) -> Dict:
-        rng = np.random.default_rng(seed)
-        return sample_node(rng, self.cfg)
+        # rng = np.random.default_rng(seed)
+        return sample_node(self.rng, self.cfg)
 
     def __getitem__(self, item: Any) -> Any:
         return self.cfg[item]

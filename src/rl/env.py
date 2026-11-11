@@ -57,7 +57,6 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.path_params = self.cfg["odm"]["guidance"]
         self.dp_mode = self.cfg["odm"]["vessel"]["dp_mode"]
 
-        self.overwrite_mass_mat = True
         # Weather ranges
         self.current_speed_range = self.cfg["odm"]["current"]["speed"]
         self.current_angle_range = self.cfg["odm"]["current"]["angle"]
@@ -96,11 +95,11 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             Tuple: (observation, info) for the initial state
         """
         # IMPORTANT: Must call this first to seed the random number generator
-        # super().reset(seed=seed, options=options)
+        super().reset(seed=seed, options=options)
         # self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
 
         # Sample scenario
-        self.seed += 1 #we need this to induce randomeness. TODO shit code. 
+        # self.seed += 1 #we need this to induce randomeness. TODO shit code. 
         self.cfg.reset(self.seed)
         scenario = self.cfg(n=1)[0]
         odm = scenario["odm"]
@@ -167,8 +166,10 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         if(odm["vessel"]["HydrodynamicParameters"]["N_v"]["used"]): Nv = odm["vessel"]["HydrodynamicParameters"]["N_v"]["value"]
         else: Nv= default_vessel_params.Nv
         if(odm["vessel"]["HydrodynamicParameters"]["N_r"]["used"]): Nr = odm["vessel"]["HydrodynamicParameters"]["N_r"]["value"]
-        else: Nr= default_vessel_params.Nr
+        else: Nr = default_vessel_params.Nr
         
+        # print("Xu", Xu)
+        # print("Xudot", Xudot)
         # MASS_MATRIX_ENTRIES = np.array([-1.0, -1.0, -1.0, -1.0])
         # if(self.overwrite_mass_mat):
         #     e, f, g, h = [self.rng.uniform() for _ in range(4)]
@@ -515,6 +516,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             "OBS": obs,
             "Raw_Meas": self.raw_meas,
             "True_states": self.own_vessel.states,
+            "Current": self.own_vessel.navigation.prev["current"],
             # "MassMat": self.MassMat
         }
 
