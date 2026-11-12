@@ -16,14 +16,14 @@ from src.PHASE2.scale import scale
 import matplotlib.pyplot as plt
 import torch.nn as nn
 
-path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
+path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
 # adaptation_model_path = "checkpoint/test3/damping_MSE_predictor_200.th"
-adaptation_model_path = "checkpoint/test4_/predictor15.th"
+adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/checkpoint_0.th"
 
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
 cfg = original_config
-cfg["odm"]["seed"] = 502
+cfg["odm"]["seed"] = 503
 
 #Turn of wind and current:
 print(cfg["odm"]["wind"])
@@ -36,15 +36,19 @@ env = gym.wrappers.FlattenObservation(env)
 model = SAC.load(os.path.join(Path.cwd(), path_to_weights), device=th.device('cpu'))
 extractor = model.actor.features_extractor
 obs, info = env.reset()
-history = Fifo(width=5, height=50) #u, v, r, + thrust forward, sideways
+# history = Fifo(width=5, height=50) #u, v, r, + thrust forward, sideways
 
 mhistory_length = 50
-kernel_size = [(5, 5)]   #CNN structure
-stride_size = [(5, 5)]
+history_width = 7
+kernel_size = [(7, 5)]   #CNN structure
+stride_size = [(7, 5)]
 cnn_channel_size = [32]
-mlp_net_size = [32, 32]     #MLP structure
+mlp_net_size = [64, 64]     #MLP structure
 cnn_inn_channel = 1             #For 2d is this always 1
-latent_space_dim = 1   
+latent_space_dim = 2   
+
+
+
 adaptation_net1 = Nett(
         cnn_kernel_size = kernel_size,
         cnn_stride_size = stride_size,
@@ -53,7 +57,7 @@ adaptation_net1 = Nett(
         cnn_channel_size=cnn_channel_size,
         latent_space_dim = latent_space_dim, #Output of this whole module
         history_length = mhistory_length, # how many state and action sequences to use
-        history_width = 5,
+        history_width = history_width,
 )
 adaptation_net1.load_state_dict(th.load(adaptation_model_path))
 adaptation_net1.eval()
@@ -61,49 +65,64 @@ adaptation_net1.eval()
 y = []
 y_hat = []
 looser = []
-m = pickle.load(open("data/min_max.pkl", "rb"))
+m = pickle.load(open("src/PHASE2/min_max.pkl", "rb"))
 [min, max] = m
 criterion = nn.MSELoss()
+history = Fifo(10, 50)
 
-for i in range(10000):
+for i in range(5000):
         
     action, states = model.predict(obs, deterministic=True)
     obs, reward, terminated, truncated, info = env.step(action)
     
     angles = np.take(info["True_states"], [12, 13])
-    thruster_speeds = np.take(info["True_states"], [15, 16])
+    thruster_speeds = np.take(info["True_states"], [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
+    rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
+
     
-    history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles))]))
+    history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["True_states"], [6, 7, 11]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
     h = np.stack([[history.get().T]])
+    
     h, _, _ = scale(h, min, max)
+    h = np.take(h, [0, 1, 2, 6, 7, 8, 9], axis=2)
+
+    # print("shape of h", h.shape)
     # print(h[:, :10])
     # print("shape of h", h.shape)
     obs_tensor = th.tensor(np.array([obs]))
     label = extractor.get_enc_prv_info(obs_tensor).detach().numpy().copy()
     output = adaptation_net1(th.tensor(h, dtype=th.float32))
     loss = criterion(output, extractor.get_enc_prv_info(obs_tensor))
-    y_hat.append(output.detach().numpy()[0,0])
-    y.append(label[0,0])
+    # print("Output", output.detach().numpy())
+    # print("True", label)
+    y_hat.append(output.detach().numpy())
+    y.append(label)
     looser.append(loss.item())
 
     
     if terminated or truncated or i%500==0:
         obs, info = env.reset()
-        history = Fifo(width=5, height=50)
+        history = Fifo(width=10, height=50)
 
 y = np.array(y)
 y_hat = np.array(y_hat)
 fig, ax = plt.subplots()
 fig.suptitle("Latent space dim=1, True vs Pred")
-ax.plot(y, label="True")
-ax.plot(y_hat, label="Pred")
+print("shape of y", y.shape)
+ax.plot(y[:, 0, 0], label="True", c="r")
+ax.plot(y_hat[:, 0, 0], label="Pred", c="r", linestyle="dashed")
+
+ax.plot(y[:, 0, 1], label="True", c="b")
+ax.plot(y_hat[:, 0, 1], label="Pred", c="b", linestyle="dashed")
+
+
 ax.legend()
 
-fig1, ax1 = plt.subplots()
-ax1.hist(y, bins=10, color="red", alpha=0.5,  label="True")
-ax1.hist(y_hat, bins=10, color="green", alpha=0.5, label="Pred")
-fig2, ax2 = plt.subplots()
-ax2.plot(looser)
+# fig1, ax1 = plt.subplots()
+# ax1.hist(y, bins=10, color="red", alpha=0.5,  label="True")
+# ax1.hist(y_hat, bins=10, color="green", alpha=0.5, label="Pred")
+# fig2, ax2 = plt.subplots()
+# ax2.plot(looser)
 
 plt.show()
 

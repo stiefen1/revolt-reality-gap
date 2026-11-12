@@ -65,22 +65,24 @@ print("path of pickles ", training_paths)
 tm = TrainingModule(phase1_path)
 
 
-chunks = [training_paths[x:x+34] for x in range(0, len(training_paths), 34)]
+# chunks = [training_paths[x:x+34] for x in range(0, len(training_paths), 100)]
+chunks = training_paths
 i = 0
 training_losses = []
 test_losses = []
 j = 0
-for p in chunks:
-    print("Running new batch", i+1, "out of", len(chunks))
-    train_loss, test_loss, j = tm.run(p, test_paths, j, num_epochs=10)
-    training_losses += train_loss
-    test_losses += test_loss
-    if not os.path.exists(phase1_path[:-4] + "/phase2models"):
-        os.makedirs(phase1_path[:-4] + "/phase2models")
-    th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/checkpoint_" +str(i)+".th")
-    i+=1
-    print("Done with that batch")
-    break
+# for p in chunks:
+#     print("Running new batch", i+1, "out of", len(chunks))
+#     print(p)
+train_loss, test_loss, j = tm.run(training_paths, test_paths, j, num_epochs=50, batch_size=5000)
+training_losses += train_loss
+test_losses += test_loss
+if not os.path.exists(phase1_path[:-4] + "/phase2models"):
+    os.makedirs(phase1_path[:-4] + "/phase2models")
+th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/checkpoint_" +str(i)+".th")
+i+=1
+print("Done with that batch")
+
 
 # pickle.dump(training_losses, open("training_losses.pkl", "wb"))
 # pickle.dump(test_losses, open("test_losses.pkl", "wb"))

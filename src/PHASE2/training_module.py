@@ -27,13 +27,13 @@ class TrainingModule:
     def __init__(self,
                 path_to_extractor,
                 mhistory_length = 50,
-                history_width = 5,
+                history_width = 7,
                 lr = 0.001,
                 momentum = 0.9,
-                kernel_size = [(5, 5)],   #CNN structure
-                stride_size = [(5, 5)],
+                kernel_size = [(7, 5)],   #CNN structure
+                stride_size = [(7, 5)],
                 cnn_channel_size = [32],
-                mlp_net_size = [32, 32],    #MLP structure
+                mlp_net_size = [64, 64],    #MLP structure
                 cnn_inn_channel = 1):             #For 2d is this always 1
         
         self.mhistory_length = mhistory_length
@@ -62,7 +62,7 @@ class TrainingModule:
 
 
 
-    def run(self, training_paths, validation_paths, j, num_epochs = 20):
+    def run(self, training_paths, validation_paths, j, num_epochs = 20, batch_size=1000):
         
         
         
@@ -80,7 +80,7 @@ class TrainingModule:
         training_labels = []
         test_data = []
         test_labels = []
-        print(loaded_training)
+        # print(loaded_training)
         print("loading data")
         for l in loaded_training:
             a,b = l
@@ -113,11 +113,11 @@ class TrainingModule:
         
         
         #Scale data
-        min = np.array([np.min(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
-        max = np.array([np.max(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
-        print("shape ", training_data.shape)
-        print("min", min)
-        print("max", max)
+        # min = np.array([np.min(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
+        # max = np.array([np.max(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
+        # print("shape ", training_data.shape)
+        # print("min", min)
+        # print("max", max)
         # print(np.min(training_data[:, 0, 0, :]))
         # print(np.min(training_data[:, 0, 1, :]))
         # print(np.min(training_data[:, 0, 2, :]))
@@ -128,18 +128,18 @@ class TrainingModule:
         # print(np.min(training_data[:, 0, 7, :]))
         #TODO fix this bad code!
         # _, min, max = scale(training_data, min, max)
-        # min_max_path = Path("data/min_max.pkl")
+        min_max_path = Path("src/PHASE2/min_max.pkl")
         
-        # # Check if the file exists
-        # if min_max_path.exists():
-        #     print("File exists")
-        #     [min, max] = pickle.load(open(min_max_path, "rb"))
-        #     training_data, min, max = scale(training_data, min, max)
-        # else:
-        #     print("File does not exist")
-        #     training_data, min, max = scale(training_data)
-        #     pickle.dump([min, max], open("data/min_max.pkl", "wb"))
-        # test_data, _, _ = scale(test_data, min, max)
+        # Check if the file exists
+        if min_max_path.exists():
+            print("File exists")
+            [min, max] = pickle.load(open(min_max_path, "rb"))
+            training_data, min, max = scale(training_data, min, max)
+        else:
+            print("File does not exist")
+            training_data, min, max = scale(training_data)
+            pickle.dump([min, max], open(min_max_path, "wb"))
+        test_data, _, _ = scale(test_data, min, max)
 
 
 
@@ -149,7 +149,7 @@ class TrainingModule:
         #Load dataset
 
         training_dataset = CustomDataset(training_data, training_labels)
-        training_dataloader = DataLoader(training_dataset, batch_size=1000, shuffle=True, num_workers=0)
+        training_dataloader = DataLoader(training_dataset, batch_size=batch_size, shuffle=True, num_workers=0)
         test_dataset = CustomDataset(test_data, test_labels)
         test_dataloader = DataLoader(test_dataset, batch_size=len(test_dataset), shuffle=True, num_workers=0)
 
@@ -167,6 +167,11 @@ class TrainingModule:
         training_loss = []
         test_loss = []
         print("start trainig")
+        # if j>1e-5: alpha=0
+        # else:      alpha = 1 - j*1e-5
+        alpha = 1
+        
+        print("alpha this time ", alpha)
         for epoch in range(num_epochs):
             true_training = []
             pred_training = []
@@ -174,9 +179,9 @@ class TrainingModule:
             pred_test = []
             for batch_data_training, batch_labels_training in training_dataloader:
                 
-                j += 1
-                if j>1e-5: alpha=0
-                else:      alpha = 1 - j*1e-5
+                # j += 1
+                # if j>1e-5: alpha=0
+                # else:      alpha = 1 - j*1e-5
                 
                 
                 #Gradually going to the noisy measurements instead!
