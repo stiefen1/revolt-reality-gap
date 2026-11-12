@@ -42,9 +42,10 @@ if(bool(combo)):
     training_folder = combo["training_folder"]
     test_folder = combo["test_folder"]
 else:
-    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0"
-    training_folder = "data/damping_nice_labels"
-    test_folder = "data/damping_validation_nice_labels"
+    print("LENOVO")
+    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
+    training_folder = "data/damping123"
+    test_folder = "data/damping1234"
     
 print("phase 1 path", phase1_path)
 
@@ -68,15 +69,15 @@ chunks = [training_paths[x:x+34] for x in range(0, len(training_paths), 34)]
 i = 0
 training_losses = []
 test_losses = []
-
+j = 0
 for p in chunks:
     print("Running new batch", i+1, "out of", len(chunks))
-    train_loss, test_loss = tm.run(p, test_paths, num_epochs=10)
+    train_loss, test_loss, j = tm.run(p, test_paths, j, num_epochs=10)
     training_losses += train_loss
     test_losses += test_loss
-    if not os.path.exists(phase1_path + "/phase2model"):
-        os.makedirs(phase1_path + "/phase2models")
-    th.save(tm.adaptation_net1.state_dict(), phase1_path + "/phase2models/checkpoint_" +str(i)+".th")
+    if not os.path.exists(phase1_path[:-4] + "/phase2models"):
+        os.makedirs(phase1_path[:-4] + "/phase2models")
+    th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/checkpoint_" +str(i)+".th")
     i+=1
     print("Done with that batch")
     break

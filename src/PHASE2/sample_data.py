@@ -54,7 +54,7 @@ if(bool(combo)):
 else:
     path_to_store = "data/damping123"
     path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
-    seed = 100
+    seed = 102
     time_steps = int(1e6)
 
     
@@ -64,12 +64,14 @@ cfg = original_config
 
 
 #Generate path to sampled data if not exist
-if not os.path.exists(path_to_store):
-    os.makedirs(path_to_store)
+if not os.path.exists(path_to_store+str(seed)):
+    os.makedirs(path_to_store+str(seed))
     
 
 #Set the seed
 cfg["odm"]["seed"] = seed
+cfg["max_steps"] = 200 
+
 
 #Create env
 env = TrajTrackingEnv(
@@ -108,10 +110,10 @@ for i in range(time_steps):
     
     
     if((i+1)%10000==0):
-        pickle.dump(dataset, open(path_to_store+"/datapackage_"+str(i)+"__seed_"+str(seed)+".pkl", "wb"))
+        pickle.dump(dataset, open(path_to_store+str(seed)+"/datapackage_"+str(i)+"__seed_"+str(seed)+".pkl", "wb"))
         print("Dumping i = ", i)
         dataset = []
-    if terminated or truncated or i%200==0:
+    if terminated or truncated:
         obs, info = env.reset()
         dataset.append([np.array(history).copy(), label.copy()])
         history = []

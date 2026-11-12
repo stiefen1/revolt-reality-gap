@@ -62,8 +62,13 @@ class TrainingModule:
 
 
 
-    def run(self, training_paths, validation_paths, num_epochs = 20):
-             
+    def run(self, training_paths, validation_paths, j, num_epochs = 20):
+        
+        
+        
+        #Load data from files. 
+        
+        
         loaded_training = []
         loaded_test = []
         for p in training_paths:
@@ -75,46 +80,88 @@ class TrainingModule:
         training_labels = []
         test_data = []
         test_labels = []
-
+        print(loaded_training)
         print("loading data")
         for l in loaded_training:
             a,b = l
-            training_data.append(np.stack([a[:self.mhistory_length, :].T]))
-            training_labels.append(b[0])
+            for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
+                training_data.append(np.stack([a[i:i+self.mhistory_length, :].T]))
+                training_labels.append(b[0]) 
         for l in loaded_test:
             a,b = l
-            test_data.append(np.stack([a[:self.mhistory_length, :].T]))
-            test_labels.append(b[0])
+            for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
+                test_data.append(np.stack([a[i:i+self.mhistory_length, :].T]))
+                test_labels.append(b[0])
+
             
-        print("done loading data")
+        # print("done loading data")
         training_data = np.array(training_data)
         training_labels = np.array(training_labels)
         test_data = np.array(test_data)
         test_labels = np.array(test_labels)
         
-        #TODO fix this shit code
-        min_max_path = Path("data/min_max.pkl")
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        #Scale data
+        min = np.array([np.min(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
+        max = np.array([np.max(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
+        print("shape ", training_data.shape)
+        print("min", min)
+        print("max", max)
+        # print(np.min(training_data[:, 0, 0, :]))
+        # print(np.min(training_data[:, 0, 1, :]))
+        # print(np.min(training_data[:, 0, 2, :]))
+        # print(np.min(training_data[:, 0, 3, :]))
+        # print(np.min(training_data[:, 0, 4, :]))
+        # print(np.min(training_data[:, 0, 5, :]))
+        # print(np.min(training_data[:, 0, 6, :]))
+        # print(np.min(training_data[:, 0, 7, :]))
+        #TODO fix this bad code!
+        # _, min, max = scale(training_data, min, max)
+        # min_max_path = Path("data/min_max.pkl")
+        
+        # # Check if the file exists
+        # if min_max_path.exists():
+        #     print("File exists")
+        #     [min, max] = pickle.load(open(min_max_path, "rb"))
+        #     training_data, min, max = scale(training_data, min, max)
+        # else:
+        #     print("File does not exist")
+        #     training_data, min, max = scale(training_data)
+        #     pickle.dump([min, max], open("data/min_max.pkl", "wb"))
+        # test_data, _, _ = scale(test_data, min, max)
 
-        # Check if the file exists
-        if min_max_path.exists():
-            print("File exists")
-            [min, max] = pickle.load(open(min_max_path, "rb"))
-            training_data, min, max = scale(training_data, min, max)
-        else:
-            print("File does not exist")
-            training_data, min, max = scale(training_data)
-            pickle.dump([min, max], open("data/min_max.pkl", "wb"))
-        test_data, _, _ = scale(test_data, min, max)
 
 
 
 
+
+        #Load dataset
 
         training_dataset = CustomDataset(training_data, training_labels)
         training_dataloader = DataLoader(training_dataset, batch_size=1000, shuffle=True, num_workers=0)
         test_dataset = CustomDataset(test_data, test_labels)
         test_dataloader = DataLoader(test_dataset, batch_size=len(test_dataset), shuffle=True, num_workers=0)
 
+
+
+
+
+
+
+
+
+        #Start training
 
         
         training_loss = []
@@ -127,6 +174,25 @@ class TrainingModule:
             pred_test = []
             for batch_data_training, batch_labels_training in training_dataloader:
                 
+                j += 1
+                if j>1e-5: alpha=0
+                else:      alpha = 1 - j*1e-5
+                
+                
+                #Gradually going to the noisy measurements instead!
+                u = alpha*batch_data_training[:, :, 0, :] + (1-alpha)*batch_data_training[:, :, 3, :]
+                v = alpha*batch_data_training[:, :, 1, :] + (1-alpha)*batch_data_training[:, :, 4, :]
+                r = alpha*batch_data_training[:, :, 2, :] + (1-alpha)*batch_data_training[:, :, 5, :]
+                u = u.reshape(-1, 1, 1, self.mhistory_length) #Shape back to the original 
+                v = v.reshape(-1, 1, 1, self.mhistory_length)
+                r = r.reshape(-1, 1, 1, self.mhistory_length)
+                
+    
+                m = th.cat([u, v, r], dim=2)
+                batch_data_training = th.cat([m, batch_data_training[:, :, 6:, :]], dim=2)
+                
+
+                # print("training shape", batch_data_training.shape)
                 batch_data_training = batch_data_training.detach().clone().to(th.float32)
                 batch_labels_training = batch_labels_training.detach().clone().to(th.float32)
                 
@@ -151,9 +217,19 @@ class TrainingModule:
             
             #Test loss
             for batch_data, batch_labels in test_dataloader:
+                
+                #Gradually going to the noisy measurements instead!
+                u = alpha*batch_data[:, :, 0, :] + (1-alpha)*batch_data[:, :, 3, :]
+                v = alpha*batch_data[:, :, 1, :] + (1-alpha)*batch_data[:, :, 4, :]
+                r = alpha*batch_data[:, :, 2, :] + (1-alpha)*batch_data[:, :, 5, :]
+                u = u.reshape(-1, 1, 1, self.mhistory_length) #Shape back to the original 
+                v = v.reshape(-1, 1, 1, self.mhistory_length)
+                r = r.reshape(-1, 1, 1, self.mhistory_length)
+                m = th.cat([u, v, r], dim=2)
+                batch_data = th.cat([m, batch_data[:, :, 6:, :]], dim=2)
                 batch_data = batch_data.detach().clone().to(th.float32)
                 batch_labels = batch_labels.detach().clone().to(th.float32)
-
+                # print("shape of test data", batch_data.shape)
                 #Evaluation mode
                 self.adaptation_net1.eval()
                 outputs = self.adaptation_net1(batch_data)
@@ -164,7 +240,7 @@ class TrainingModule:
                 test_loss.append(loss.item())
                 print("Test loss", loss.item())
             
-        return (training_loss, test_loss)
+        return (training_loss, test_loss, j)
         
 
 

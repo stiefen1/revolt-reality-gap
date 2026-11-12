@@ -23,7 +23,7 @@ adaptation_model_path = "checkpoint/test4_/predictor15.th"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
 cfg = original_config
-cfg["odm"]["seed"] = 501
+cfg["odm"]["seed"] = 502
 
 #Turn of wind and current:
 print(cfg["odm"]["wind"])
