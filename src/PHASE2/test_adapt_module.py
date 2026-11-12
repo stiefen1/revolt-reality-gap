@@ -109,11 +109,17 @@ y_hat = np.array(y_hat)
 fig, ax = plt.subplots()
 fig.suptitle("Latent space dim=1, True vs Pred")
 print("shape of y", y.shape)
-ax.plot(y[:, 0, 0], label="True", c="r")
-ax.plot(y_hat[:, 0, 0], label="Pred", c="r", linestyle="dashed")
 
-ax.plot(y[:, 0, 1], label="True", c="b")
-ax.plot(y_hat[:, 0, 1], label="Pred", c="b", linestyle="dashed")
+def moving_average(a, n=3):
+    ret = np.cumsum(a, dtype=float)
+    ret[n:] = ret[n:] - ret[:-n]
+    return ret[n - 1:] / n
+
+ax.plot(moving_average(y[:, 0, 0], n=100), label="True", c="r")
+ax.plot(moving_average(y_hat[:, 0, 0], n=100), label="Pred", c="r", linestyle="dashed")
+
+ax.plot(moving_average(y[:, 0, 1], n=100), label="True", c="b")
+ax.plot(moving_average(y_hat[:, 0, 1], n=100), label="Pred", c="b", linestyle="dashed")
 
 
 ax.legend()
