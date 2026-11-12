@@ -105,7 +105,7 @@ for i in range(time_steps):
     history.append(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
     # history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles))]))
     obs_tensor = th.tensor(np.array([obs])).to(device)
-    label = extractor.get_prv_info(obs_tensor).detach().numpy().copy()
+    label = extractor.get_prv_info(obs_tensor).numpy(force=True).copy()
     
 
     
