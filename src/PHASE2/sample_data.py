@@ -51,7 +51,7 @@ if(bool(combo)):
     seed = combo["seeds"]
     path_to_store = combo["path_to_store"]
     time_steps = combo["time_steps"]
-    time_steps = int(time_steps)
+    time_steps = int(float(time_steps))
 else:
     path_to_store = "data/damping123"
     path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
