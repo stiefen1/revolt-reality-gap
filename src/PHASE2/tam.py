@@ -50,6 +50,7 @@ if(bool(combo)):
     sss = combo["kernel_size"]
     s = [tuple(ss) for ss in sss]
     stride_size = s
+    cnn_channel_size = combo["cnn_channel_size"]
     mlp_net_size = combo["mlp_net_size"]
 else:
     print("LENOVO")
