@@ -111,7 +111,7 @@ for i in range(time_steps):
     
     
     if((i+1)%10000==0):
-        pickle.dump(dataset, open(path_to_store+str(seed)+"/datapackage_"+str(i)+"__seed_"+str(seed)+".pkl", "wb"))
+        pickle.dump(dataset, open(path_to_store+str(seed)+"/datapackagee_"+str(i)+"__seed_"+str(seed)+".pkl", "wb"))
         print("Dumping i = ", i)
         dataset = []
     if terminated or truncated:
