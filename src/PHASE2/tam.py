@@ -69,11 +69,11 @@ test_paths = list_files_walk(test_folder)
 print("path of pickles ", training_paths)
 
 #init the ml module
-tm = TrainingModule(phase1_path)
+tm = TrainingModule(phase1_path, lr=lr, kernel_size=kernel_size, stride_size=stride_size, cnn_channel_size=cnn_channel_size, mlp_net_size=mlp_net_size)
 
 
 # chunks = [training_paths[x:x+34] for x in range(0, len(training_paths), 100)]
-chunks = training_paths
+# chunks = training_paths
 i = 0
 training_losses = []
 test_losses = []
