@@ -77,6 +77,7 @@ tm = TrainingModule(phase1_path, lr=lr, kernel_size=kernel_size, stride_size=str
 
 c = 20
 chunks = [training_paths[x:x+c] for x in range(0, len(training_paths), c)]
+chunks_test = [test_paths[x:x+c] for x in range(0, len(test_paths), c)]
 # chunks = training_paths
 i = 0
 training_losses = []
@@ -85,7 +86,7 @@ j = 0
 for p in chunks:
     print("Running new batch", i+1, "out of", len(chunks))
     print(p)
-    train_loss, test_loss, j = tm.run(p, test_paths, j, num_epochs=10, batch_size=5000)
+    train_loss, test_loss, j = tm.run(p, chunks_test[i%20], j, num_epochs=10, batch_size=5000)
     training_losses += train_loss
     test_losses += test_loss
     if not os.path.exists(phase1_path[:-4] + "/phase2models"):
