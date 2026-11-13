@@ -7,7 +7,6 @@ import torch.nn as nn
 import torch.optim as optim
 import pandas as pd
 import torch.nn.functional as F
-from sklearn.metrics import confusion_matrix, classification_report
 import matplotlib.pyplot as plt
 import os
 import numpy as np
@@ -16,7 +15,6 @@ import pickle
 from torch.utils.data import Dataset, DataLoader
 from src.classifiers.custom_dataset import CustomDataset
 from src.PHASE2.scale import scale
-from sklearn.preprocessing import MinMaxScaler
 import matplotlib.pyplot as plt
 from stable_baselines3.sac import SAC
 from pathlib import Path
