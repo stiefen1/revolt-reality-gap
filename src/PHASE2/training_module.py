@@ -34,8 +34,9 @@ class TrainingModule:
                 mlp_net_size = [64, 64],    #MLP structure
                 cnn_inn_channel = 1):             #For 2d is this always 1
         
+        self.device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
         self.mhistory_length = mhistory_length
-        model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=th.device('cpu'))
+        model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=self.device)
         self.extractor = model.actor.features_extractor
         dummy = self.extractor.ann(th.tensor([[0,0,0,0,0]], dtype=th.float32)).detach()
         latent_space_dim = int(dummy.shape[1])
@@ -52,6 +53,7 @@ class TrainingModule:
                 history_length = self.mhistory_length, # how many state and action sequences to use
                 history_width = history_width
         )
+        self.adaptation_net1.to(self.device)
         
         self.criterion = nn.MSELoss()
         # self.criterion = nn.CrossEntropyLoss()
@@ -183,7 +185,7 @@ class TrainingModule:
             true_test = []
             pred_test = []
             for batch_data_training, batch_labels_training in training_dataloader:
-                
+                batch_data_training, batch_labels_training = batch_data_training.to(self.device), batch_labels_training.to(self.device)
                 # j += 1
                 # if j>1e-5: alpha=0
                 # else:      alpha = 1 - j*1e-5
@@ -203,8 +205,8 @@ class TrainingModule:
                 
 
                 # print("training shape", batch_data_training.shape)
-                batch_data_training = batch_data_training.detach().clone().to(th.float32)
-                batch_labels_training = batch_labels_training.detach().clone().to(th.float32)
+                batch_data_training = batch_data_training.detach().clone().to(th.float32).to(self.device)
+                batch_labels_training = batch_labels_training.detach().clone().to(th.float32).to(self.device)
                 
                 
                 # Forward pass
@@ -227,7 +229,7 @@ class TrainingModule:
             
             #Test loss
             for batch_data, batch_labels in test_dataloader:
-                
+                batch_data, batch_labels = batch_data.to(self.device), batch_labels.to(self.device)
                 #Gradually going to the noisy measurements instead!
                 u = alpha*batch_data[:, :, 0, :] + (1-alpha)*batch_data[:, :, 3, :]
                 v = alpha*batch_data[:, :, 1, :] + (1-alpha)*batch_data[:, :, 4, :]
@@ -237,8 +239,8 @@ class TrainingModule:
                 r = r.reshape(-1, 1, 1, self.mhistory_length)
                 m = th.cat([u, v, r], dim=2)
                 batch_data = th.cat([m, batch_data[:, :, 6:, :]], dim=2)
-                batch_data = batch_data.detach().clone().to(th.float32)
-                batch_labels = batch_labels.detach().clone().to(th.float32)
+                batch_data = batch_data.detach().clone().to(th.float32).to(self.device)
+                batch_labels = batch_labels.detach().clone().to(th.float32).to(self.device)
                 # print("shape of test data", batch_data.shape)
                 #Evaluation mode
                 self.adaptation_net1.eval()
