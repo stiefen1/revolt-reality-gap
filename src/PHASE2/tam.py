@@ -54,9 +54,20 @@ if(bool(combo)):
     mlp_net_size = combo["mlp_net_size"]
 else:
     print("LENOVO")
-    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
-    training_folder = "data/damping123"
-    test_folder = "data/damping1234"
+    # phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
+    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
+    training_folder = "data/damping_w_noise/train"
+    test_folder = "data/damping_w_noise/test"
+    task_id_str = "69"
+    kernel_size = [(7, 5)]
+    stride_size = [(7, 5)]
+    cnn_channel_size = [32]
+    mlp_net_size = [64, 64]
+    lr = 0.001
+
+
+
+
     
 print("phase 1 path", phase1_path)
 
@@ -75,7 +86,7 @@ print("path of pickles ", training_paths)
 #init the ml module
 tm = TrainingModule(phase1_path, lr=lr, kernel_size=kernel_size, stride_size=stride_size, cnn_channel_size=cnn_channel_size, mlp_net_size=mlp_net_size)
 
-c = 20
+c = 100
 chunks = [training_paths[x:x+c] for x in range(0, len(training_paths), c)]
 chunks_test = [test_paths[x:x+c] for x in range(0, len(test_paths), c)]
 # chunks = training_paths
@@ -86,7 +97,7 @@ j = 0
 for p in chunks:
     print("Running new batch", i+1, "out of", len(chunks))
     print(p)
-    train_loss, test_loss, j = tm.run(p, chunks_test[i%len(chunks_test)], j, num_epochs=10, batch_size=5000)
+    train_loss, test_loss, j = tm.run(p, chunks_test[i%len(chunks_test)], j, num_epochs=10, batch_size=10000)
     training_losses += train_loss
     test_losses += test_loss
     if not os.path.exists(phase1_path[:-4] + "/phase2models/" + task_id_str):
