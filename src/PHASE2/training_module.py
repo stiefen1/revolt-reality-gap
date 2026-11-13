@@ -13,7 +13,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pickle
 from torch.utils.data import Dataset, DataLoader
-from src.classifiers.custom_dataset import CustomDataset
+from src.PHASE2.custom_dataset import CustomDataset
 from src.PHASE2.scale import scale
 import matplotlib.pyplot as plt
 from stable_baselines3.sac import SAC
