@@ -75,7 +75,7 @@ print("path of pickles ", training_paths)
 #init the ml module
 tm = TrainingModule(phase1_path, lr=lr, kernel_size=kernel_size, stride_size=stride_size, cnn_channel_size=cnn_channel_size, mlp_net_size=mlp_net_size)
 
-c = 500
+c = 100
 chunks = [training_paths[x:x+c] for x in range(0, len(training_paths), c)]
 # chunks = training_paths
 i = 0
