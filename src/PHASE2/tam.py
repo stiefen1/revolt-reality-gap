@@ -47,6 +47,9 @@ if(bool(combo)):
     kkk = combo["kernel_size"]
     k = [tuple(kk) for kk in kkk]
     kernel_size = k
+    sss = combo["kernel_size"]
+    s = [tuple(ss) for ss in sss]
+    stride_size = s
     mlp_net_size = combo["mlp_net_size"]
 else:
     print("LENOVO")
@@ -71,25 +74,25 @@ print("path of pickles ", training_paths)
 #init the ml module
 tm = TrainingModule(phase1_path, lr=lr, kernel_size=kernel_size, stride_size=stride_size, cnn_channel_size=cnn_channel_size, mlp_net_size=mlp_net_size)
 
-
-# chunks = [training_paths[x:x+34] for x in range(0, len(training_paths), 100)]
+c = 500
+chunks = [training_paths[x:x+c] for x in range(0, len(training_paths), c)]
 # chunks = training_paths
 i = 0
 training_losses = []
 test_losses = []
 j = 0
-# for p in chunks:
-#     print("Running new batch", i+1, "out of", len(chunks))
-#     print(p)
-train_loss, test_loss, j = tm.run(training_paths, test_paths, j, num_epochs=50, batch_size=5000)
-training_losses += train_loss
-test_losses += test_loss
-if not os.path.exists(phase1_path[:-4] + "/phase2models"):
-    os.makedirs(phase1_path[:-4] + "/phase2models")
-th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/checkpoint_" +str(i)+".th")
-i+=1
-print("Done with that batch")
+for p in chunks:
+    print("Running new batch", i+1, "out of", len(chunks))
+    print(p)
+    train_loss, test_loss, j = tm.run(training_paths, test_paths, j, num_epochs=50, batch_size=5000)
+    training_losses += train_loss
+    test_losses += test_loss
+    if not os.path.exists(phase1_path[:-4] + "/phase2models"):
+        os.makedirs(phase1_path[:-4] + "/phase2models")
+    th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/checkpoint_" +str(i)+".th")
+    i+=1
+    print("Done with that batch")
 
 
-# pickle.dump(training_losses, open("training_losses.pkl", "wb"))
-# pickle.dump(test_losses, open("test_losses.pkl", "wb"))
+pickle.dump(training_losses, open("training_losses" + task_id_str + ".pkl", "wb"))
+pickle.dump(test_losses, open("test_losses" + task_id_str+ ".pkl", "wb"))
