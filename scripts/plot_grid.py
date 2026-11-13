@@ -38,18 +38,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from plot_style import INK, INK_SECONDARY, PPO_COLOR, SURFACE, apply_style, force_limits
 
-LEVELS = [0.0, 5.0, 10.0]
-# Result folders that are test conditions (scripts/run_robustness.py): nominal and the model-error sweeps.
-CONDITION_PREFIXES = ("nominal", "current_", "wind_", "mass_", "damping_", "thrust_")
+LEVELS = [0.0, 5.0, 10.0]  # Replaced in main by the limits found in the results (e.g. 0, 10, 20).
+# Result folders that are test conditions: nominal, the model-error sweeps (scripts/run_robustness.py)
+# and the domain randomization tests (domain_random, domain_random_env, domain_random_vessel).
+CONDITION_PREFIXES = ("nominal", "current_", "wind_", "mass_", "damping_", "thrust_", "domain_random")
 AXES = [("surge", "Surge limit (N)"), ("sway", "Sway limit (N)"), ("yaw", "Yaw limit (Nm)")]
 # Key conditions for the effects plot and the heatmaps (folder name, label), in a fixed colour order.
 KEY_CONDITIONS = [("nominal", "Nominal"), ("thrust_0.5", "Thrust 0.5"), ("damping_1.5", "Damping 1.5"),
-                  ("mass_1.5", "Mass 1.5"), ("current_0.5", "Current 0.5 m/s"), ("wind_15", "Wind 15 m/s")]
+                  ("mass_1.5", "Mass 1.5"), ("current_0.5", "Current 0.5 m/s"), ("wind_15", "Wind 15 m/s"),
+                  ("domain_random_env", "DR environment"), ("domain_random_vessel", "DR vessel"),
+                  ("domain_random", "DR combined")]
 # One stern thruster weakened (run_robustness.py port/starboard sweeps): its own effects plot,
 # kept out of CONDITION_PREFIXES so the overall and off-nominal means stay as before.
 ONE_SIDED_CONDITIONS = [("nominal", "Nominal"), ("port_0.5", "Port 0.5"), ("starboard_0.5", "Starboard 0.5"),
                         ("port_0.75", "Port 0.75"), ("starboard_0.75", "Starboard 0.75")]
-CONDITION_COLORS = ["#1c5cab", "#1f9e89", "#c2410c", "#7c3aed", "#52514e", "#ca8a04"]
+CONDITION_COLORS = ["#1c5cab", "#1f9e89", "#c2410c", "#7c3aed", "#52514e", "#ca8a04", "#0e7490", "#be185d",
+                    "#4d7c0f"]
 METRIC_NAMES = {"mean_reward": "expected return", "cvar10": "CVaR 10%"}
 # Rows of the single-axis plot (columns of summary_models.csv).
 SINGLE_AXIS_METRICS = {"mean_reward": "expected return", "iqm_reward": "IQM", "cvar20": "CVaR 20%",
@@ -179,7 +183,7 @@ def plot_tradeoff(table: pd.DataFrame, metric: str, out: Path) -> None:
 def plot_heatmap(table: pd.DataFrame, column: str, title: str, metric: str, out: Path) -> None:
     """surge (x) x sway (y) heatmap of one column, one panel per yaw limit, shared symmetric colour scale."""
     limit = max(float(np.nanmax(np.abs(table[column]))), 1e-9)
-    fig, axes = plt.subplots(1, 3, figsize=(12, 4.0))
+    fig, axes = plt.subplots(1, len(LEVELS), figsize=(4 * len(LEVELS), 4.0))
     for ax, yaw in zip(axes, LEVELS):
         grid = (table[table["yaw"] == yaw].pivot(index="sway", columns="surge", values=column)
                 .reindex(index=LEVELS, columns=LEVELS))
@@ -191,8 +195,8 @@ def plot_heatmap(table: pd.DataFrame, column: str, title: str, metric: str, out:
                     strong = abs(value) > 0.6 * limit
                     ax.text(j, i, f"{value:+.1f}", ha="center", va="center", fontsize=9,
                             color=SURFACE if strong else INK)
-        ax.set_xticks(range(3), [f"{v:g}" for v in LEVELS])
-        ax.set_yticks(range(3), [f"{v:g}" for v in LEVELS])
+        ax.set_xticks(range(len(LEVELS)), [f"{v:g}" for v in LEVELS])
+        ax.set_yticks(range(len(LEVELS)), [f"{v:g}" for v in LEVELS])
         ax.set_xlabel("Surge limit (N)")
         ax.set_title(f"Yaw limit {yaw:g} Nm", fontsize=10)
         ax.grid(False)
@@ -213,6 +217,7 @@ if __name__ == "__main__":
 
     apply_style()
     data = load(Path(args.result_dir), args.metric)
+    LEVELS = sorted(set(data["surge"]) | set(data["sway"]) | set(data["yaw"]))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     table = settings_table(data)

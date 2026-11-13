@@ -1,0 +1,46 @@
+# Domain randomization test of the {0, 10, 20} force grid, environmental disturbances only:
+# the calm test episodes plus current 0.05-0.15 m/s and wind 2.5-7.5 m/s (with their usual
+# variation) drawn per episode, nominal vessel. Neither PPO nor RARL saw wind or current in training.
+# 280 models (rarl_grid20: 27 settings x 10 seeds, ppo_grid20: 10 seeds), seeds 100-109,
+# 1000 test episodes each (episode seeds 1000000-1000999), so
+# 280,000 episodes, about 7 h on 32 cores (about 2.9 s per episode per core). Finished
+# models are skipped, so resubmitting continues a job that hit the time limit.
+# Step CSVs are about 4.7 GB per test: rsync with --exclude steps (the grid plots
+# only read episodes.csv and the summaries).
+# Plots: bash scripts/make_plots.sh grid20 (on the laptop, after copying results/grid20).
+#   python scripts/launch_slurm.py -c configs/eval_grid20_domain_random_env_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "1-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_grid20_domain_random_env/
+    job_name: eval_grid20_domain_random_env
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py --test-config configs/test_no_dr.yaml
+      --experiments ppo_grid20 rarl_grid20
+      --seeds 100 101 102 103 104 105 106 107 108 109
+      --workers ${hpc.cpus_per_task} --out results/grid20/domain_random_env
+      --set evaluation.n_episodes=1000
+      env.odm.current.speed.min=0.05 env.odm.current.speed.max=0.15
+      env.odm.current.speed.ornstein_uhlenbeck.amplitude=0.1
+      env.odm.wind.speed.min=2.5 env.odm.wind.speed.max=7.5
+      env.odm.wind.speed.ornstein_uhlenbeck.amplitude=0.1

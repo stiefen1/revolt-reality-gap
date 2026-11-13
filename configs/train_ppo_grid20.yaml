@@ -1,0 +1,178 @@
+# Plain PPO baseline for the RARL {0, 10, 20} grid (configs/rarl/train_grid20.yaml):
+# the settings of ppo_no_dr (no wind or current, fixed EKF noise; only path and target
+# speed vary) with the grid's seeds (100-109), trained with the
+# same code version, so PPO and RARL differ only in the adversary.
+# 4,096,000 steps = RARL rounds (200) x protagonist_timesteps (20480); the checkpoint
+# at 2,048,000 steps gives the 100-round comparison.
+#   python scripts/launch_slurm.py -c configs/train_ppo_grid20.yaml --submit
+
+config:
+  base: configs/base.yaml
+
+project:
+  mode: train
+  experiment_name: ppo_grid20
+
+device: cuda            # cuda | cpu
+
+io:
+  final_model_dir: models/
+
+  checkpoints:
+    save_freq: 20_480     # Env steps; matches one RARL round of protagonist training.
+    dir: checkpoints/
+
+  # TensorBoard-only logging.
+  logging:
+    enabled: true
+    dir: tb_logs/ppo_grid20
+    interval: 1
+
+rl:
+  alg:
+    name: PPO                  # SAC | PPO
+    # Same values as configs/train_ppo_local.yaml; anything not listed uses the
+    # Stable-Baselines3 default (gae_lambda 0.95, clip_range 0.2, ent_coef 0.0).
+    hyperparams:
+      learning_rate: 0.0003
+      batch_size: 256
+      gamma: 0.99
+      n_steps: 2048
+      n_epochs: 10
+
+  # One worker, like each RARL player, so rollouts are n_steps transitions in both.
+  n_envs: 1
+  # = RARL rounds (200) x protagonist_timesteps (20480); 2000 rollouts of 2048.
+  total_timesteps: 4_096_000
+  resume_from: null
+  policy:
+    type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
+    kwargs:
+      net_arch:
+        pi: [64, 64]
+        vf: [64, 64]
+
+hpc:
+  partition: GPUQ           # GPUQ | CPUQ
+  time: "24:00:00"         # 1M steps took about 2.7 h, so 4M about 11 h.
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 2
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/ppo_grid20/ # Use a new directory for each submission batch.
+    job_name: ppo_grid20
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    max_parallel: 25        # Idun allows 25 GPUs per user; SLURM queues the rest.
+    # seed.global seeds the environments, network init and PPO's sampling.
+    seeds: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109]
+    seed_paths: [seed.global]
+    params: {}              # No sweep: one job per seed.
+
+  launcher:
+    kind: python
+    command: python -m src.rl.train -c configs/train_ppo_grid20.yaml
+
+env: # Configuration of training environment
+  dt: 0.2
+  n_wpts: 2
+  action_repeat: 5
+  wpts_space_multiplicator: 3
+  max_steps: 500
+  simple_path: true
+
+  reward_params:
+    mu_path: 1.0
+    mu_speed: 2.0
+    mu_power: 6.0
+    lambda_path: 0.2
+    lambda_speed: 2.0
+    lambda_power: 5.0
+
+  observation_space: # [min, max] 
+    uvr: [[-10, -10, -10], [10, 10, 10]]
+    rel_target: [[0.0, 0.0], [10.0, 10.0]]
+    rel_yaw: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    speed_error: [[-3.0, -3.0], [3.0, 3.0]]
+    azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    thruster_speeds: [[0, 0], [96.225, 96.225]]
+    rel_current_uv: [[-5, -5], [5, 5]]
+
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.1
+        max: 1.0
+      
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          # Fixed at R_REVOLT, the noise measure_states really draws.
+          min:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.05
+      speed:
+        min: 0.0
+        max: 0.0
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.0
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.0
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.0
+
