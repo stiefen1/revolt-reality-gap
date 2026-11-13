@@ -86,10 +86,10 @@ j = 0
 for p in chunks:
     print("Running new batch", i+1, "out of", len(chunks))
     print(p)
-    train_loss, test_loss, j = tm.run(p, chunks_test[i%c], j, num_epochs=10, batch_size=5000)
+    train_loss, test_loss, j = tm.run(p, chunks_test[i%len(chunks_test)], j, num_epochs=10, batch_size=5000)
     training_losses += train_loss
     test_losses += test_loss
-    if not os.path.exists(phase1_path[:-4] + "/phase2models/"+task_id_str):
+    if not os.path.exists(phase1_path[:-4] + "/phase2models/" + task_id_str):
         os.makedirs(phase1_path[:-4] + "/phase2models/" + task_id_str)
     th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".th")
     i+=1
