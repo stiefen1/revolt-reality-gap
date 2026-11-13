@@ -107,7 +107,7 @@ for i in range(time_steps):
     obs_tensor = th.tensor(np.array([obs])).to(device)
     label = extractor.get_prv_info(obs_tensor).numpy(force=True).copy()
     
-    env.render()
+    # env.render()
     
     
     if((i+1)%10000==0):

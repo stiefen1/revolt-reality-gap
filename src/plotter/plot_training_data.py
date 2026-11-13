@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import pickle
 import pandas as pd
 
-parent_folder = "logger/logger_13_okt/grandma_old"
+parent_folder = "logger/logger_12_nov/logger/damping_wind"
 path_csv = []
 group_similar_models_by_color = False
 
@@ -15,7 +15,7 @@ def list_files_walk(start_path='.'):
             if(s[-4:] == ".csv"):
                 path_csv.append(s)
 list_files_walk(parent_folder)
-
+print(path_csv)
 
 d = {}
 for p in path_csv:
