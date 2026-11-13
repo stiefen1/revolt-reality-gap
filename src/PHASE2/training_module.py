@@ -97,6 +97,8 @@ class TrainingModule:
         # print("done loading data")
         training_data = np.array(training_data)
         training_labels = np.array(training_labels)
+        
+        print("Shape of training data", training_data.shape)
         test_data = np.array(test_data)
         test_labels = np.array(test_labels)
         
@@ -130,6 +132,11 @@ class TrainingModule:
         # _, min, max = scale(training_data, min, max)
         min_max_path = Path("src/PHASE2/min_max.pkl")
         
+        #
+        # print(training_data.shape)
+        # training_data = np.concatenate([training_data[:, :, 0:3, :], training_data, np.zeros((1755000, 1, 2, 50))], axis=2)
+        # test_data = np.concatenate([test_data[:, :, 0:3, :], test_data, np.zeros((82500, 1, 2, 50))], axis=2)       
+        # print(training_data.shape)
         # Check if the file exists
         if min_max_path.exists():
             print("File exists")

@@ -41,9 +41,16 @@ if(bool(combo)):
     phase1_path = combo["path_to_models"]
     training_folder = combo["training_folder"]
     test_folder = combo["test_folder"]
+    
+    lr = combo["lr"]
+    history_length = combo["history_length"]
+    kkk = combo["kernel_size"]
+    k = [tuple(kk) for kk in kkk]
+    kernel_size = k
+    mlp_net_size = combo["mlp_net_size"]
 else:
     print("LENOVO")
-    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
+    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
     training_folder = "data/damping123"
     test_folder = "data/damping1234"
     
