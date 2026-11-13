@@ -24,12 +24,11 @@ hpc:
     params: # Launch one training for each combination of parameters
       path_to_models: ["path1", "path2"]
       lr: [0.001]
-    #   momentum: [0.9]
       history_length: [50]
-      # kernel_size: [[[7, 5], [1, 5]], [[1, 5], [7, 5], [1, 5]], [[1, 5], [7, 5]]]
       kernel_size: [[[1, 5], [7, 5], [1, 5]]]
       mlp_net_size: [[64, 64]]
-    #   loss_function: ["cos"]
+      training_folder: [""]
+      test_folder: [""]
 
 
 
