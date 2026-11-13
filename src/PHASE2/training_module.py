@@ -38,7 +38,7 @@ class TrainingModule:
         self.mhistory_length = mhistory_length
         model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=self.device)
         self.extractor = model.actor.features_extractor
-        dummy = self.extractor.ann(th.tensor([[0,0,0,0,0]], dtype=th.float32)).detach()
+        dummy = self.extractor.ann(th.tensor([[0,0,0,0,0]], dtype=th.float32).to(self.device)).detach()
         latent_space_dim = int(dummy.shape[1])
         print("INITIALIZING WITH LATENT SPACE", latent_space_dim)
         
