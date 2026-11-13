@@ -22,7 +22,7 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      path_to_models: ["models/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"]
+      path_to_models: ["models/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"]
       lr: [0.001]
       history_length: [50]
       kernel_size: [[[7, 5]]]

@@ -205,8 +205,8 @@ class TrainingModule:
                 
 
                 # print("training shape", batch_data_training.shape)
-                batch_data_training = batch_data_training.detach().clone().to(th.float32).to(self.device)
-                batch_labels_training = batch_labels_training.detach().clone().to(th.float32).to(self.device)
+                batch_data_training = batch_data_training.detach().to(th.float32).to(self.device)
+                batch_labels_training = batch_labels_training.detach().to(th.float32).to(self.device)
                 
                 
                 # Forward pass
@@ -239,8 +239,8 @@ class TrainingModule:
                 r = r.reshape(-1, 1, 1, self.mhistory_length)
                 m = th.cat([u, v, r], dim=2)
                 batch_data = th.cat([m, batch_data[:, :, 6:, :]], dim=2)
-                batch_data = batch_data.detach().clone().to(th.float32).to(self.device)
-                batch_labels = batch_labels.detach().clone().to(th.float32).to(self.device)
+                batch_data = batch_data.detach().to(th.float32).to(self.device)
+                batch_labels = batch_labels.detach().to(th.float32).to(self.device)
                 # print("shape of test data", batch_data.shape)
                 #Evaluation mode
                 self.adaptation_net1.eval()
