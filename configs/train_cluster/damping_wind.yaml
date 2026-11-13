@@ -12,24 +12,24 @@ config:
 
 project:
   mode: train
-  experiment_name: damping
+  experiment_name: damping_wind
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/damping/
+  final_model_dir: models/damping_wind/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/damping/
+    dir: checkpoints/damping_wind/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/damping/
+    dir: tb_logs/damping_wind/
     interval: 1
   logger:
-    dir: damping/
+    dir: damping_wind/
 
 rl:
   alg:
@@ -65,8 +65,8 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/damping/
-    job_name: damping
+    output_dir: slurm_files/damping_wind/
+    job_name: damping_wind
 
   environment:
     modules:
@@ -83,7 +83,7 @@ hpc:
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster/damping.yaml
+    command: python -m src.rl.train -c configs/train_cluster/damping_wind.yaml
 
 env: # Configuration of training environment
   dt: 0.2

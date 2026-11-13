@@ -12,7 +12,7 @@ config:
 
 project:
   mode: train
-  experiment_name: damping
+  experiment_name: wind
 
 device: cuda            # cuda | cpu
 
@@ -83,7 +83,7 @@ hpc:
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster/damping.yaml
+    command: python -m src.rl.train -c configs/train_cluster/wind.yaml
 
 env: # Configuration of training environment
   dt: 0.2
