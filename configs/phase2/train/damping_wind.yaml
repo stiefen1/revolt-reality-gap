@@ -1,0 +1,39 @@
+
+
+hpc:
+  partition: GPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/phase2/
+    job_name: PHASE2_Train
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    params: # Launch one training for each combination of parameters
+      path_to_models: ["models/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"]
+      lr: [0.001]
+      history_length: [50]
+      kernel_size: [[[7, 5]]]
+      stride_size: [[[7, 5], [7, 3]]]
+      cnn_channel_size: [[32], [64]]
+      mlp_net_size: [[64, 64], [128, 128], [256, 256]]
+      training_folder: ["data/train"]
+      test_folder: ["data/test"]
+
+
+
+  launcher:
+    kind: python
+    command: python -m src.PHASE2.tam
