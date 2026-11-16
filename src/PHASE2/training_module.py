@@ -32,13 +32,14 @@ class TrainingModule:
                 stride_size = [(7, 5)],
                 cnn_channel_size = [32],
                 mlp_net_size = [64, 64],    #MLP structure
-                cnn_inn_channel = 1):             #For 2d is this always 1
+                cnn_inn_channel = 1,
+                adaptation_model_path = ""):             #For 2d is this always 1
         
         self.device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
         self.mhistory_length = mhistory_length
         model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=self.device)
         self.extractor = model.actor.features_extractor
-        dummy = self.extractor.ann(th.tensor([[0,0,0,0,0]], dtype=th.float32).to(self.device)).detach()
+        dummy = self.extractor.ann(th.tensor([[0,0]], dtype=th.float32).to(self.device)).detach()
         latent_space_dim = int(dummy.shape[1])
         print("INITIALIZING WITH LATENT SPACE", latent_space_dim)
         
@@ -53,6 +54,10 @@ class TrainingModule:
                 history_length = self.mhistory_length, # how many state and action sequences to use
                 history_width = history_width
         )
+        if(adaptation_model_path != ""):
+            print("Loading prev. Model")
+            self.adaptation_net1.load_state_dict(th.load(adaptation_model_path))
+            
         self.adaptation_net1.to(self.device)
         
         self.criterion = nn.MSELoss()
@@ -148,7 +153,7 @@ class TrainingModule:
             pickle.dump([min, max], open(min_max_path, "wb"))
         test_data, _, _ = scale(test_data, min, max)
 
-
+        # print(training_data[0])
 
 
 
@@ -158,7 +163,7 @@ class TrainingModule:
         training_dataset = CustomDataset(training_data, training_labels)
         training_dataloader = DataLoader(training_dataset, batch_size=batch_size, shuffle=True, num_workers=0)
         test_dataset = CustomDataset(test_data, test_labels)
-        test_dataloader = DataLoader(test_dataset, batch_size=len(test_dataset), shuffle=True, num_workers=0)
+        test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=True, num_workers=0)
 
 
 
@@ -174,10 +179,9 @@ class TrainingModule:
         training_loss = []
         test_loss = []
         print("start trainig")
-        # if j>1e-5: alpha=0
-        # else:      alpha = 1 - j*1e-5
-        alpha = 1
-        
+        # if j>2000: alpha=0
+        # else:      alpha = 1 - j*5e-4
+        alpha = 0
         print("alpha this time ", alpha)
         for epoch in range(num_epochs):
             true_training = []
@@ -186,9 +190,9 @@ class TrainingModule:
             pred_test = []
             for batch_data_training, batch_labels_training in training_dataloader:
                 batch_data_training, batch_labels_training = batch_data_training.to(self.device), batch_labels_training.to(self.device)
-                # j += 1
-                # if j>1e-5: alpha=0
-                # else:      alpha = 1 - j*1e-5
+                j += 1
+                # if j>2000: alpha=0
+                # else:      alpha = 1 - j*5e-4
                 
                 
                 #Gradually going to the noisy measurements instead!
@@ -208,12 +212,14 @@ class TrainingModule:
                 batch_data_training = batch_data_training.detach().to(th.float32).to(self.device)
                 batch_labels_training = batch_labels_training.detach().to(th.float32).to(self.device)
                 
-                
+                # print("input ", batch_labels_training[0:10])
                 # Forward pass
                 self.optimizer.zero_grad()
                 self.adaptation_net1.train() #Training mode
                 outputs_training = self.adaptation_net1(batch_data_training)
                 y_true = self.extractor.ann(batch_labels_training).detach()
+                # print(outputs_training[0:10])
+                # print("output ", y_true[0:10])
                 loss = self.criterion(outputs_training, y_true)
                 pred_training.append(outputs_training)
                 true_training.append(y_true)
@@ -228,6 +234,7 @@ class TrainingModule:
             print(f'Epoch [{epoch+1}/{num_epochs}], Loss: {loss.item():.4f}')
             
             #Test loss
+            s = []
             for batch_data, batch_labels in test_dataloader:
                 batch_data, batch_labels = batch_data.to(self.device), batch_labels.to(self.device)
                 #Gradually going to the noisy measurements instead!
@@ -250,7 +257,8 @@ class TrainingModule:
                 true_test.append(y_true)
                 loss = self.criterion(outputs, y_true)
                 test_loss.append(loss.item())
-                print("Test loss", loss.item())
+                s.append(loss.item())
+            print("Test loss", np.mean(np.array(s)))
             
         return (training_loss, test_loss, j)
         

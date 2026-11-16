@@ -55,10 +55,10 @@ if(bool(combo)):
 else:
     print("LENOVO")
     # phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
-    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
-    training_folder = "data/damping_w_noise/train"
-    test_folder = "data/damping_w_noise/test"
-    task_id_str = "69"
+    phase1_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
+    training_folder = "data/sampled/wind/train"
+    test_folder = "data/sampled/wind/test"
+    task_id_str = "huston"
     kernel_size = [(7, 5)]
     stride_size = [(7, 5)]
     cnn_channel_size = [32]
@@ -94,17 +94,19 @@ i = 0
 training_losses = []
 test_losses = []
 j = 0
-for p in chunks:
-    print("Running new batch", i+1, "out of", len(chunks))
-    print(p)
-    train_loss, test_loss, j = tm.run(p, chunks_test[i%len(chunks_test)], j, num_epochs=10, batch_size=10000)
-    training_losses += train_loss
-    test_losses += test_loss
-    if not os.path.exists(phase1_path[:-4] + "/phase2models/" + task_id_str):
-        os.makedirs(phase1_path[:-4] + "/phase2models/" + task_id_str)
-    th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".th")
-    i+=1
-    print("Done with that batch")
+
+for _ in range(100):
+    for p in chunks:
+        print("Running new batch", i+1, "out of", len(chunks))
+        # print(p)
+        train_loss, test_loss, j = tm.run(p, chunks_test[i%len(chunks_test)], j, num_epochs=5, batch_size=10000)
+        training_losses += train_loss
+        test_losses += test_loss
+        if not os.path.exists(phase1_path[:-4] + "/phase2models/" + task_id_str):
+            os.makedirs(phase1_path[:-4] + "/phase2models/" + task_id_str)
+        th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".th")
+        i+=1
+        print("Done with that batch")
 
 
 pickle.dump(training_losses, open("training_losses" + task_id_str + ".pkl", "wb"))

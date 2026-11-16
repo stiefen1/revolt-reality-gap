@@ -133,6 +133,9 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         else: 
             #print("Custom feature ext, using phase = 2, ", self.most_recent_pred_privledged_info_encoded[0][0], " true: ", self.ann(prv_obs)[0][0])
             privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
+        
+        print("Encoded latent space" , privledged_info_encoded)
+        # print("prv obs", prv_obs)
         return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         
     

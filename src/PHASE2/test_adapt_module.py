@@ -23,7 +23,10 @@ adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/da
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
 cfg = original_config
-cfg["odm"]["seed"] = 503
+cfg["odm"]["seed"] = 504
+cfg["max_steps"] = 1000
+cfg["odm"]["vessel"]["target_speed"]["min"] = 0.2
+print(cfg["odm"]["vessel"]["target_speed"]["min"])
 
 #Turn of wind and current:
 print(cfg["odm"]["wind"])
@@ -80,11 +83,11 @@ for i in range(5000):
     rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
 
     
-    history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["True_states"], [6, 7, 11]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
+    history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
+    # h = np.stack([[np.flipud(history.get()).T]])
     h = np.stack([[history.get().T]])
-    
     h, _, _ = scale(h, min, max)
-    h = np.take(h, [0, 1, 2, 6, 7, 8, 9], axis=2)
+    h = np.take(h, [3, 4, 5, 6, 7, 8, 9], axis=2)
 
     # print("shape of h", h.shape)
     # print(h[:, :10])
@@ -98,9 +101,10 @@ for i in range(5000):
     y_hat.append(output.detach().numpy())
     y.append(label)
     looser.append(loss.item())
+    # env.render()
 
     
-    if terminated or truncated or i%500==0:
+    if terminated or truncated:
         obs, info = env.reset()
         history = Fifo(width=10, height=50)
 
@@ -115,12 +119,17 @@ def moving_average(a, n=3):
     ret[n:] = ret[n:] - ret[:-n]
     return ret[n - 1:] / n
 
-ax.plot(moving_average(y[:, 0, 0], n=100), label="True", c="r")
-ax.plot(moving_average(y_hat[:, 0, 0], n=100), label="Pred", c="r", linestyle="dashed")
+# ax.plot(moving_average(y[:, 0, 0], n=100), label="True", c="r")
+# ax.plot(moving_average(y_hat[:, 0, 0], n=100), label="Pred", c="r", linestyle="dashed")
 
-ax.plot(moving_average(y[:, 0, 1], n=100), label="True", c="b")
-ax.plot(moving_average(y_hat[:, 0, 1], n=100), label="Pred", c="b", linestyle="dashed")
+# ax.plot(moving_average(y[:, 0, 1], n=100), label="True", c="b")
+# ax.plot(moving_average(y_hat[:, 0, 1], n=100), label="Pred", c="b", linestyle="dashed")
 
+ax.plot(y[:, 0, 0], label="True", c="r")
+ax.plot(y_hat[:, 0, 0], label="Pred", c="r", linestyle="dashed")
+
+ax.plot(y[:, 0, 1], label="True", c="b")
+ax.plot(y_hat[:, 0, 1], label="Pred", c="b", linestyle="dashed")
 
 ax.legend()
 
