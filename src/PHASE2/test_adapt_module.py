@@ -16,9 +16,10 @@ from src.PHASE2.scale import scale
 import matplotlib.pyplot as plt
 import torch.nn as nn
 
-path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
-# adaptation_model_path = "checkpoint/test3/damping_MSE_predictor_200.th"
-adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/checkpoint_0.th"
+path_to_weights = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
+adaptation_model_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase2models/huston/checkpoint_3.th"
+# path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
+# adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/71/checkpoint_23.th"
 
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
@@ -48,7 +49,7 @@ stride_size = [(7, 5)]
 cnn_channel_size = [32]
 mlp_net_size = [64, 64]     #MLP structure
 cnn_inn_channel = 1             #For 2d is this always 1
-latent_space_dim = 2   
+latent_space_dim = 1   
 
 
 
@@ -84,8 +85,8 @@ for i in range(5000):
 
     
     history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
-    # h = np.stack([[np.flipud(history.get()).T]])
-    h = np.stack([[history.get().T]])
+    h = np.stack([[np.flipud(history.get()).T]])
+    # h = np.stack([[history.get().T]])
     h, _, _ = scale(h, min, max)
     h = np.take(h, [3, 4, 5, 6, 7, 8, 9], axis=2)
 
@@ -125,19 +126,21 @@ def moving_average(a, n=3):
 # ax.plot(moving_average(y[:, 0, 1], n=100), label="True", c="b")
 # ax.plot(moving_average(y_hat[:, 0, 1], n=100), label="Pred", c="b", linestyle="dashed")
 
+# for i in range(latent_space_dim)
 ax.plot(y[:, 0, 0], label="True", c="r")
-ax.plot(y_hat[:, 0, 0], label="Pred", c="r", linestyle="dashed")
+ax.plot(y_hat[:, 0, 0], label="Pred", c="b", linestyle="dashed")
 
-ax.plot(y[:, 0, 1], label="True", c="b")
-ax.plot(y_hat[:, 0, 1], label="Pred", c="b", linestyle="dashed")
+# ax.plot(y[:, 0, 1], label="True", c="b")
+# ax.plot(y_hat[:, 0, 1], label="Pred", c="b", linestyle="dashed")
 
 ax.legend()
 
 # fig1, ax1 = plt.subplots()
 # ax1.hist(y, bins=10, color="red", alpha=0.5,  label="True")
 # ax1.hist(y_hat, bins=10, color="green", alpha=0.5, label="Pred")
-# fig2, ax2 = plt.subplots()
-# ax2.plot(looser)
+fig2, ax2 = plt.subplots()
+print("Mean looser", np.mean(looser))
+ax2.plot(looser)
 
 plt.show()
 

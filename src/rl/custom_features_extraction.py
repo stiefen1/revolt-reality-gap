@@ -3,6 +3,7 @@ from torch import nn
 import numpy as np
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 from typing import Dict, Any
+from src.PHASE3.adaptation_module import Nett
 
 
 # This class should extract Priviledged information.
@@ -26,7 +27,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             observation_space_names_and_dim: Dict[str, Any] = [1, 1, 1],
             prv_info_bucket: list = [],
             device: Any = "cpu",
-            phase: int = 1
+            phase: int = 1,
+            adaptation_net_path = ""
         ):
         super().__init__(observation_space, latent_space_dim + observation_space_ordinary_dim)
         self.observation_space_ordinary_dim = observation_space_ordinary_dim
@@ -61,14 +63,44 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         self.ann = nn.Sequential(*layers)
         
         self.phase = phase
-        self.most_recent_pred_privledged_info_encoded = th.tensor(np.stack([np.zeros(latent_space_dim)]))
+        print("init phase", self.phase)
+        self.most_recent_pred_privledged_info_encoded = th.tensor(np.stack([np.zeros(latent_space_dim)]), dtype=th.float32)
         d = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
         self.device = d
         
+        
+        
+        
+        
+        if(adaptation_net_path != ""):
+            mhistory_length = 50
+            history_width = 7
+            kernel_size = [(7, 5)]   #CNN structure
+            stride_size = [(7, 5)]
+            cnn_channel_size = [32]
+            mlp_net_size = [64, 64]     #MLP structure
+            cnn_inn_channel = 1             #For 2d is this always 1
+            latent_space_dim = 2   
+            #phase 3 stuff
+            self.adaptation_net1 = Nett(
+                cnn_kernel_size = kernel_size,
+                cnn_stride_size = stride_size,
+                cnn_inn_channel = cnn_inn_channel,
+                mlp_net_size=mlp_net_size,
+                cnn_channel_size=cnn_channel_size,
+                latent_space_dim = latent_space_dim, #Output of this whole module
+                history_length = mhistory_length, # how many state and action sequences to use
+                history_width = history_width,
+            )  
+            self.adaptation_net1.load_state_dict(th.load(adaptation_net_path))
+        
+        
 
-
+    def load_adaptation_module(self, adaptation_net_path):
+        print("loading loading")
+    
     def get_normal_obs(self, observations: th.Tensor) -> th.Tensor:
-
+        
         normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
         i = 0
         for k, v in self.observation_space_names_and_dim.items():
@@ -127,14 +159,25 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             else:
                 prv_obs = th.cat((prv_obs, observations[:, i:i+v]), dim=1)
             i = i+v
-        
+
+            
+                
         #sending to cuda or cpu
-        if(self.phase == 1): privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
-        else: 
+        if(self.phase == 1): 
+            print("phase1")
+            # print("phase1")
+            privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
+        elif(self.phase == 2): 
+            print("phase2")
+            # print("phase2")
             #print("Custom feature ext, using phase = 2, ", self.most_recent_pred_privledged_info_encoded[0][0], " true: ", self.ann(prv_obs)[0][0])
             privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
+        else:
+            history_obs = observations[:, i:].reshape(-1, 1, 7, 50)
+            privledged_info_encoded = self.adaptation_net1(history_obs)
+
         
-        print("Encoded latent space" , privledged_info_encoded)
+        # print("Encoded latent space" , privledged_info_encoded)
         # print("prv obs", prv_obs)
         return th.cat([normal_obs, privledged_info_encoded], dim=1)                 #Merge the enc data with the rest of the observation
         

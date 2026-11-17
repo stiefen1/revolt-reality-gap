@@ -29,8 +29,9 @@ hpc:
       stride_size: [[[7, 5], [7, 3]]]
       cnn_channel_size: [[32], [64]]
       mlp_net_size: [[64, 64], [128, 128], [256, 256]]
-      training_folder: ["data/train"]
-      test_folder: ["data/test"]
+      training_folder: ["data/sampled/damping_wind/train"]
+      test_folder: ["data/sampled/damping_wind/test"]
+      input_shape: 7 #5 for damping, 2 for wind
 
 
 

@@ -72,7 +72,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         self.init_action_space()
         self.init_observation_space() # override arguments provided in cfg (.json has priority over .yaml) 
 
-        self.raw_meas = 0
+        self.raw_meas = np.zeros(6)
         
         self.seed = 1 # Default value => 
         
@@ -273,7 +273,9 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             seed=seed
         )
 
+        print("before reset obs")
         observation = self._get_obs()
+        print("after reset obs")
         info = self._get_info()
 
         # Reset figure
@@ -312,6 +314,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         reward = self.reward()
 
         # Get observation
+    
         observation = self._get_obs()
         # might be useful for collision avoidance but unused here
         terminated = False

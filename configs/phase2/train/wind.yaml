@@ -31,6 +31,7 @@ hpc:
       mlp_net_size: [[64, 64], [128, 128], [256, 256]]
       training_folder: ["data/sampled/wind/train"]
       test_folder: ["data/sampled/wind/test"]
+      input_shape: 2 #only 2 inputs, wind
 
 
 

@@ -18,7 +18,7 @@ from src.PHASE2.scale import scale
 import matplotlib.pyplot as plt
 from stable_baselines3.sac import SAC
 from pathlib import Path
-# from focal_loss import FocalLoss
+
 
 
 class TrainingModule:
@@ -33,13 +33,17 @@ class TrainingModule:
                 cnn_channel_size = [32],
                 mlp_net_size = [64, 64],    #MLP structure
                 cnn_inn_channel = 1,
+                input_shape = -1,
                 adaptation_model_path = ""):             #For 2d is this always 1
         
+        assert input_shape != -1
         self.device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
         self.mhistory_length = mhistory_length
         model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=self.device)
         self.extractor = model.actor.features_extractor
-        dummy = self.extractor.ann(th.tensor([[0,0]], dtype=th.float32).to(self.device)).detach()
+
+        
+        dummy = self.extractor.ann(th.zeros((1, input_shape), dtype=th.float32).to(self.device)).detach()
         latent_space_dim = int(dummy.shape[1])
         print("INITIALIZING WITH LATENT SPACE", latent_space_dim)
         
@@ -69,11 +73,9 @@ class TrainingModule:
 
     def run(self, training_paths, validation_paths, j, num_epochs = 20, batch_size=1000):
         
-        
-        
         #Load data from files. 
-        
-        
+    
+    
         loaded_training = []
         loaded_test = []
         for p in training_paths:
@@ -119,30 +121,8 @@ class TrainingModule:
         
         
         
-        #Scale data
-        # min = np.array([np.min(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
-        # max = np.array([np.max(training_data[:, 0, k, :]) for k in range(training_data.shape[2])])
-        # print("shape ", training_data.shape)
-        # print("min", min)
-        # print("max", max)
-        # print(np.min(training_data[:, 0, 0, :]))
-        # print(np.min(training_data[:, 0, 1, :]))
-        # print(np.min(training_data[:, 0, 2, :]))
-        # print(np.min(training_data[:, 0, 3, :]))
-        # print(np.min(training_data[:, 0, 4, :]))
-        # print(np.min(training_data[:, 0, 5, :]))
-        # print(np.min(training_data[:, 0, 6, :]))
-        # print(np.min(training_data[:, 0, 7, :]))
-        #TODO fix this bad code!
-        # _, min, max = scale(training_data, min, max)
+
         min_max_path = Path("src/PHASE2/min_max.pkl")
-        
-        #
-        # print(training_data.shape)
-        # training_data = np.concatenate([training_data[:, :, 0:3, :], training_data, np.zeros((1755000, 1, 2, 50))], axis=2)
-        # test_data = np.concatenate([test_data[:, :, 0:3, :], test_data, np.zeros((82500, 1, 2, 50))], axis=2)       
-        # print(training_data.shape)
-        # Check if the file exists
         if min_max_path.exists():
             print("File exists")
             [min, max] = pickle.load(open(min_max_path, "rb"))
@@ -152,10 +132,6 @@ class TrainingModule:
             training_data, min, max = scale(training_data)
             pickle.dump([min, max], open(min_max_path, "wb"))
         test_data, _, _ = scale(test_data, min, max)
-
-        # print(training_data[0])
-
-
 
 
         #Load dataset
@@ -230,7 +206,7 @@ class TrainingModule:
                 
             training_loss.append(loss.item())
             
-
+            assert round(loss.item(), 3) != 0.000
             print(f'Epoch [{epoch+1}/{num_epochs}], Loss: {loss.item():.4f}')
             
             #Test loss
