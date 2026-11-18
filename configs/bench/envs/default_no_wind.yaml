@@ -1,0 +1,201 @@
+
+
+env:
+  model_to_benchmark: ['models/vanilla/2026_11_04_11_09_57_task0/vanilla.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/initial_model_before_training.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/checkpoint/huan_350000_steps.zip']
+  experiment_name: 'default_no_wind'
+  out_folder: "benchmark/default_no_wind"
+  len_episodes: 500
+  num_episodes: 20
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.2
+        max: 1.0 #1.0
+      actuators:
+        T_n: #Respectivly 3x time constants.
+          used: 0
+          min: 
+            - 1.0
+            - 1.0
+            - 1.0
+          max:
+            - 3.0
+            - 3.0
+            - 3.0
+
+        T_a:
+          used: 0
+          min: 
+            - 3.0
+            - 3.0
+            - 3.0
+          max: 
+            - 10.0
+            - 10.0
+            - 10.0
+        k_pos:
+          used: 0
+          min: 
+            - 0.001
+            - 0.001
+            - 0.001
+          max: 
+            - 0.002
+            - 0.002
+            - 0.002
+      hull:
+        volume:
+          used: 0
+          min: 0.25
+          max: 0.28
+        volume_iz:
+          used: 0
+          min: 0.3
+          max: 0.32
+        cx:
+          used: 0
+          min: 0.4
+          max: 0.6
+        cy:
+          used: 0
+          min: 0.6
+          max: 0.8
+        cn:
+          used: 0 
+          min: 0.05
+          max: 0.1
+        proj_area_f:
+          used: 0
+          min: 0.3
+          max: 0.4
+        proj_area_l:
+          used: 0
+          min: 1.4
+          max: 1.6
+        m:
+          used: 0
+          min: 140.0
+          max: 175.0
+        mp:
+          used: 0
+          min: 90.0
+          max: 110.0
+        rg:
+          used: 0
+          min: 
+            - 0.0
+            - 0.0
+            - 0.0
+          max: 
+            - 0.1
+            - 0.1
+            - 0.1
+        rp:
+          used: 0
+          min:
+            - 0.0
+            - 0.0
+            - 0.0
+          max:
+            - 0.1
+            - 0.1
+            - 0.1
+      HydrodynamicParameters: #Se parameters.txt
+        X_u_dot: #-6.94991
+          used: 0
+          min: -8.0
+          max: -5.0
+        Y_v_dot: #-49.5
+          used: 0
+          min: -55.0
+          max: -45.0
+        Y_r_dot: #-7
+          used: 0
+          min: -8.0
+          max: -6.0
+        N_v_dot:
+          used: 0
+          min: -28.0
+          max: -20.0
+        X_u: #-91
+          used: 0
+          min: -55.7
+          max: -45.6
+        Y_v:
+          used: 0
+          min: -661.6
+          max: -541.3
+        Y_r:
+          used: 0
+          min: -91.4
+          max: -74.7
+        N_v:
+          used: 0
+          min: -91.4
+          max: -74.7
+        N_r:
+          used: 0
+          min: -295.0
+          max: -241.4
+
+
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          min:
+            - 1e-3
+            - 1e-3
+            - 0.00035
+            - 5e-3
+            - 5e-3
+            - 5e-3
+            - 0.00314159
+            - 0.00314159
+            - 0.00314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -0.0
+        max: 0.0
+        ornstein_uhlenbeck:
+          attraction: 0.0
+          amplitude: 0.0
+      speed:
+        min: 0.0
+        max: 0.0
+        ornstein_uhlenbeck:
+          attraction: 0.0
+          amplitude: 0.0
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.1
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.1
