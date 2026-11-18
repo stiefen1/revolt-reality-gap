@@ -41,7 +41,7 @@ rl:
       tau: 0.005
       gamma: 0.99
       gradient_steps: 1
-      
+  n_envs: 2
   total_timesteps: 100e3      # 3e6
   resume_from: null
   policy: 

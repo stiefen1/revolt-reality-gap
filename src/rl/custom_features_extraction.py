@@ -80,7 +80,6 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             cnn_channel_size = [32]
             mlp_net_size = [64, 64]     #MLP structure
             cnn_inn_channel = 1             #For 2d is this always 1
-            latent_space_dim = 2   
             #phase 3 stuff
             self.adaptation_net1 = Nett(
                 cnn_kernel_size = kernel_size,

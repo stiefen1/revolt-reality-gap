@@ -56,7 +56,7 @@ if(bool(combo)):
     n_envs = combo["n_envs"]
     time_steps = int(float(time_steps))
 else:
-    n_envs = 1
+    n_envs = 2
     path_to_store = "data/damping123"
     path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
     seed = 69
@@ -77,7 +77,7 @@ if not os.path.exists(path_to_store+str(seed)):
 cfg["odm"]["seed"] = seed
 cfg["max_steps"] = 200 
 
-vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
+# vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
 #Create env
 env = TrajTrackingEnv(
     cfg,
@@ -94,6 +94,7 @@ env = gym.wrappers.FlattenObservation(env)
 #     wrapper_class=gym.wrappers.FlattenObservation,
 # )
 # print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__})")
+
 device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
 
 # Load trained Sac model

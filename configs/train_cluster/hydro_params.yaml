@@ -42,7 +42,7 @@ rl:
       gradient_steps: 1
       
   n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 5e5      # 3e6
+  total_timesteps: 3e6      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -77,7 +77,7 @@ hpc:
     enabled: true
     params: # Launch one training for each combination of parameters
       rl.alg.hyperparams.learning_rate: [0.002] 
-      rl.custom_features_extraction.latent_space_dim: [1, 2, 4, 6, 8, 10, 12]
+      rl.custom_features_extraction.latent_space_dim: [1, 2, 4, 8, 12]
       rl.custom_features_extraction.net_size: [[32, 32]]
       env.wpts_space_multiplicator: [3]
 

@@ -23,10 +23,10 @@ import torch.nn as nn
 from src.rl.custom_features_extraction import CustomFeatureExtraction
 from stable_baselines3.common.logger import configure
 
-# path_to_weights = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
-# adaptation_model_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase2models/huston/checkpoint_3.th"
-path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
-adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/71/checkpoint_23.th"
+path_to_weights = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
+adaptation_model_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase2models/huston/checkpoint_21.th"
+# path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
+# adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/71/checkpoint_23.th"
 
 
 path_to_cfg = path_to_weights.replace("zip", "yaml")
@@ -37,6 +37,9 @@ cfg["odm"]["seed"] = 504
 cfg["max_steps"] = 500
 cfg["odm"]["vessel"]["target_speed"]["min"] = 0.2
 
+
+if not os.path.isdir(path_to_weights[:-4] + "/phase3models"):
+    os.makedirs(path_to_weights[:-4] + "/phase3models")
 train_cfg.save_to(path_to_weights[:-4] + "/phase3models/final_model.yaml") # where the final model parameters will be saved
 
 
@@ -94,6 +97,7 @@ custom_extractor_kwargs = dict(
     }
 )
 
+
 policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
 alg_cfg = rl_cfg["alg"]
 env_phase3 = gym.wrappers.FlattenObservation(env_phase3)
@@ -112,7 +116,7 @@ model_phase3.save(path_to_weights[:-4] + "/phase3models/initial_model_before_tra
 
 print("we are good")
 root_dir = pathlib.Path(__file__).parent.parent.parent # rl-afd directory
-logger_path = os.path.join(root_dir, "logger/" + "phase3/damping")
+logger_path = os.path.join(root_dir, "logger/" + "phase3/wind")
 new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
 
 
