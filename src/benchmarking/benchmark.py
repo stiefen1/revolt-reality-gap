@@ -6,6 +6,7 @@ import gymnasium as gym, os
 from stable_baselines3.sac import SAC
 from pathlib import Path
 from src.rl.env import TrajTrackingEnv
+from src.PHASE3.phase3_env import Phase3TrajTrackingEnv
 from src.rl.configs import EnvCfg
 import os
 import numpy as np
@@ -15,8 +16,7 @@ import os, pathlib, argparse
 from collections import defaultdict
 
 
-num_episodes = 100
-len_episodes = 500
+
 
 
 
@@ -52,24 +52,34 @@ if task_id_str is not None and args.combinations is not None:
     cfg = EnvCfg(apply_overrides(cfg.as_dict(), [f"{k}={v}" for k, v in combo.items()]))
 cfg = cfg.as_dict()
 experiment_name = cfg["experiment_name"]
+num_episodes = cfg["num_episodes"]
+len_episodes = cfg["len_episodes"]
+out_folder = cfg["out_folder"]
+if not os.path.exists(out_folder):
+    os.makedirs(out_folder)
+
+path_to_weights_zip = cfg['model_to_benchmark']
 
 
+def benchmark_model(path_to_weights, phase):
 
-path_to_weights_zip = cfg['word_of_interest']
-
-
-
-def benchmark_model(path_to_weights):
     path_to_cfg = path_to_weights.replace(".zip", ".yaml")
     
     env_cfg_dict = EnvCfg.from_yaml(path_to_cfg).as_dict()
     env_merged_dict = env_cfg_dict | cfg #Overriding whatever is specified in the benchmark yaml
-        
-    env = TrajTrackingEnv( 
-            env_merged_dict,
-            render_mode="human",
-    )
-    env = gym.wrappers.FlattenObservation(env)
+    
+    if phase==1:
+        env = TrajTrackingEnv( 
+                env_merged_dict,
+                render_mode="human",
+        )
+        env = gym.wrappers.FlattenObservation(env)
+    if phase==3:
+        env = Phase3TrajTrackingEnv( 
+                env_merged_dict,
+                render_mode="human",
+        )
+        env = gym.wrappers.FlattenObservation(env)
     model = SAC.load(os.path.join(Path.cwd(), path_to_weights))
 
 
@@ -112,21 +122,19 @@ def benchmark_model(path_to_weights):
 
 
 d = defaultdict(dict)
-# print(word_of_interest)
 for p in path_to_weights_zip:
+    phase = 1
+    if("phase3models" in p): #hacky, check wether the model is stored under a phase 3 subfolder.
+        phase = 3
     print("path to zip ", p)
-    #print("Going through ", counter, " out of ", len(path_to_weights_zip))
-    # words = p.split('\\') #local
     words = p.split('/') #Cluster
     words2 = words[-1].split('.')
     w = words2[0]
-
-    # if(w not in word_of_interest): continue
-    #if(w != word_of_interest): continue cluster
     
-    r = benchmark_model(p)
-    d[w][words[-2]] = r
+    r = benchmark_model(p, phase)
+    d[p] = r
 
+print(d)
 
 
 
@@ -134,10 +142,9 @@ for p in path_to_weights_zip:
 
 
 try:
-    geeky_file = open('benchmark/' + experiment_name + "_" + str(list(d.keys())[0]) + '.pkl', 'wb') #cluster
+    geeky_file = open(out_folder + "/" + experiment_name + "_" + '.pkl', 'wb') #cluster
     pickle.dump(d, geeky_file)
     geeky_file.close()
-
 except:
     print("Something went wrong")
 

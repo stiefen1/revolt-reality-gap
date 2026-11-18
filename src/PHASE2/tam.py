@@ -114,7 +114,8 @@ for _ in range(epochs):
         th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".th")
         i+=1
         print("Done with that batch")
+        
+th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/" + task_id_str + "/final_model.th")
 
-
-pickle.dump(training_losses, open("training_losses" + task_id_str + ".pkl", "wb"))
-pickle.dump(test_losses, open("test_losses" + task_id_str+ ".pkl", "wb"))
+pickle.dump(training_losses, open(phase1_path[:-4] + "/phase2models/" + task_id_str + "/training_losses.pkl", "wb"))
+pickle.dump(test_losses, open(phase1_path[:-4] + "/phase2models/" + task_id_str + "/test_losses.pkl", "wb"))

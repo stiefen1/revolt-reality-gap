@@ -11,7 +11,7 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/phase2/
+    output_dir: slurm_files/phase2/train/damping_wind
     job_name: PHASE2_Train
 
   environment:

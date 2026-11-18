@@ -164,11 +164,11 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
                 
         #sending to cuda or cpu
         if(self.phase == 1): 
-            print("phase1")
+            # print("phase1")
             # print("phase1")
             privledged_info_encoded = self.ann(prv_obs)   #This should use the last data of the observations
         elif(self.phase == 2): 
-            print("phase2")
+            # print("phase2")
             # print("phase2")
             #print("Custom feature ext, using phase = 2, ", self.most_recent_pred_privledged_info_encoded[0][0], " true: ", self.ann(prv_obs)[0][0])
             privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
