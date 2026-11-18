@@ -26,6 +26,7 @@ hpc:
       seeds: [2, 56, 3730, 58, 68]
       path_to_store: ["data/sampled/wind/wind"]
       time_steps: [1e6]
+      n_envs: [7]
       # lr: [0.001]
     #   momentum: [0.9]
     #   history_length: [50]

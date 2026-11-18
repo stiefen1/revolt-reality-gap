@@ -139,7 +139,7 @@ env: # Configuration of training environment
     vessel:
       dp_mode: false
       target_speed:
-        min: 0.1
+        min: 0.2
         max: 1.0
       actuators:
         T_n: #Respectivly 3x time constants.

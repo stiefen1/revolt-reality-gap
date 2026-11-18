@@ -5,9 +5,11 @@ Load trained weights for SAC and test
 import gymnasium as gym, os
 import torch as th
 from stable_baselines3.sac import SAC
+from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
+from stable_baselines3.common.env_util import make_vec_env
 from pathlib import Path
 from src.rl.env import TrajTrackingEnv
-from src.rl.configs import EnvCfg
+from src.rl.configs import EnvCfg, TrainCfg
 import numpy as np
 from src.PHASE2.fifo import Fifo
 import pickle
@@ -51,18 +53,20 @@ if(bool(combo)):
     seed = combo["seeds"]
     path_to_store = combo["path_to_store"]
     time_steps = combo["time_steps"]
+    n_envs = combo["n_envs"]
     time_steps = int(float(time_steps))
 else:
+    n_envs = 1
     path_to_store = "data/damping123"
     path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
-    seed = 102
+    seed = 69
     time_steps = int(1e6)
 
     
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
 cfg = original_config
-
+train_cfg = TrainCfg.from_yaml(path_to_cfg)
 
 #Generate path to sampled data if not exist
 if not os.path.exists(path_to_store+str(seed)):
@@ -73,7 +77,7 @@ if not os.path.exists(path_to_store+str(seed)):
 cfg["odm"]["seed"] = seed
 cfg["max_steps"] = 200 
 
-
+vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
 #Create env
 env = TrajTrackingEnv(
     cfg,
@@ -81,6 +85,15 @@ env = TrajTrackingEnv(
 )
 env = gym.wrappers.FlattenObservation(env)
 
+# env = make_vec_env(
+#     TrajTrackingEnv,
+#     n_envs=n_envs,
+#     seed=seed,
+#     vec_env_cls=vec_env_cls,
+#     env_kwargs={"cfg": train_cfg.env}, 
+#     wrapper_class=gym.wrappers.FlattenObservation,
+# )
+# print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__})")
 device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
 
 # Load trained Sac model
@@ -96,7 +109,6 @@ for i in range(time_steps):
         
     action, states = model.predict(obs, deterministic=True)
     obs, reward, terminated, truncated, info = env.step(action)
-    
     angles = np.take(info["True_states"], [12, 13])
     thruster_speeds = np.take(info["True_states"], [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
     rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
