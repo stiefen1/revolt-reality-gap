@@ -1,0 +1,86 @@
+from src.rl.env import TrajTrackingEnv
+import gymnasium as gym, numpy as np, numpy.typing as npt, os, json
+from python_vehicle_simulator.lib.weather import Wind, Current
+from src.utils.normalize import normalize
+from typing import Dict, LiteralString, Optional, Tuple, List, Literal
+from src.PHASE3.fifo import Fifo
+
+class Phase3TrajTrackingEnv(TrajTrackingEnv):
+    def __init__(self, cfg, render_mode = None, map_bounds = 25, initial_angle_range = (-180, 180), fault_params = (1, 1, 1, 1, 1, 1)):
+        super().__init__(cfg, render_mode, map_bounds, initial_angle_range, fault_params)
+    
+    
+    def reset(self, seed = None, options = None):
+        self.h = Fifo(7, 50)
+        return super().reset(seed, options)
+    
+    # def _get_obs(self):
+    #     mother_obs = super()._get_obs()
+    #     return mother_obs
+    
+    def init_observation_space(self):
+        print("Loading here first")
+        super().init_observation_space()
+        print("this is the space ", self.observation_space)
+        
+
+
+    def init_observation_space(self) -> None:
+        """
+        Initialize observation space with normalized ranges.
+        
+        Sets up Dict observation space with bounds [-1,1] for all components
+        and defines mapping ranges for normalization.
+        """
+        out: dict[str, gym.spaces.Box]= {}
+        for key, val in self.cfg.observation_space.items():
+            out = out | {
+                key: gym.spaces.Box(-1.0, 1.0, shape=val["min"].shape, dtype=np.float32) # Observation space is normalized to enhance learning stability
+                }
+        self.observation_space = gym.spaces.Dict(spaces=out) # type: ignore
+        self.observation_space["history"] = gym.spaces.Box(-1.0, 1.0, shape=(7, 50))
+        print(self.observation_space)
+        self.load_ranges_from_cfg()
+        
+    
+    def _get_obs(self) -> Dict:
+        """
+        Convert internal state to normalized observation format.
+        
+        Returns:
+            Dict: Normalized observations 
+        """
+        # info = self._get_info()
+        rm = self.raw_meas
+        ts = self.own_vessel.states
+        ee = self.own_vessel.navigation.prev["eta"]
+        en = self.own_vessel.navigation.prev["nu"]
+        curr = self.own_vessel.navigation.prev["current"]        
+        angles = np.take(ts, [12, 13])
+        thruster_speeds = np.take(ts, [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
+        if(curr is None):
+            rel_current = np.array(self.current.uv0(ee[5])) - en[0:2] #TODO, be aware that we uses estimated uvr to get current.
+        else:
+            rel_current = np.array(curr.uv0(ee[5])) - en[0:2]
+        self.h.add(np.hstack([np.take(rm, [3, 4, 5]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
+        
+        # print("done!", self.h.get())
+        states = self.own_vessel.navigation.prev["states"] # type: ignore
+        current: Current = self.own_vessel.navigation.prev["current"] or self.current
+        wind: Wind = self.own_vessel.navigation.prev["wind"] or self.wind #Adding wind as well
+
+        self.targets = self.get_target_wpts()
+
+        out = {}
+        
+        for obs_name in self.cfg.observation_space.keys():          
+            obs_range = getattr(self, obs_name + "_range")
+            out = out | {
+                obs_name: normalize(
+                    getattr(self, "get_" + obs_name)(states=states, current=current, wind=wind, V_des=self.V_des, targets=self.targets, n_active_thrusters=self.n_active_thrusters, vessel=self.own_vessel),
+                    obs_range["min"],
+                    obs_range["max"]
+                ).astype(np.float32)
+            }
+        out = out | {"history": np.flipud(self.h.get())}
+        return out
