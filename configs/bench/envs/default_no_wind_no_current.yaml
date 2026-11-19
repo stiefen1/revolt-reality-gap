@@ -1,7 +1,7 @@
 
 
 env:
-  model_to_benchmark: ['models/vanilla/2026_11_04_11_09_57_task0/vanilla.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/initial_model_before_training.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/checkpoint/huan_350000_steps.zip']
+  model_to_benchmark: ['models/vanilla/2026_11_04_11_09_57_task0/vanilla.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/initial_model_before_training.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/checkpoint/huan_350000_steps.zip', 'models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase3models/checkpoint/huan_220000_steps.zip', 'models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase3models/initial_model_before_training.zip']
   experiment_name: 'default_no_wind_no_current'
   out_folder: "benchmark/default_no_wind_no_current"
   len_episodes: 500

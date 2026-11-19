@@ -1,9 +1,11 @@
 
 
 env:
-  model_to_benchmark: ['models/coriolis_mass/SAC/2026_09_22_14_59_53_task8/coriolis_mass.zip']
+  model_to_benchmark: ['models/vanilla/2026_11_04_11_09_57_task0/vanilla.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/initial_model_before_training.zip', 'models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase3models/checkpoint/huan_350000_steps.zip', 'models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase3models/checkpoint/huan_220000_steps.zip', 'models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase3models/initial_model_before_training.zip']
   experiment_name: 'hydro_time_consts'
   out_folder: "benchmark/hydro_time_consts"
+  len_episodes: 500
+  num_episodes: 20
   odm: # Operational Domain Model
     seed: 42
     vessel:
