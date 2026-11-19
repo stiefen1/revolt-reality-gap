@@ -77,14 +77,15 @@ if not os.path.exists(path_to_store+str(seed)):
 cfg["odm"]["seed"] = seed
 cfg["max_steps"] = 200 
 
-# vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
-#Create env
+
+# Create env
 env = TrajTrackingEnv(
     cfg,
     render_mode="human",
 )
 env = gym.wrappers.FlattenObservation(env)
 
+# vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
 # env = make_vec_env(
 #     TrajTrackingEnv,
 #     n_envs=n_envs,
@@ -107,7 +108,6 @@ obs, info = env.reset()
 history = []
 dataset = []
 for i in range(time_steps):
-        
     action, states = model.predict(obs, deterministic=True)
     obs, reward, terminated, truncated, info = env.step(action)
     angles = np.take(info["True_states"], [12, 13])
@@ -115,7 +115,8 @@ for i in range(time_steps):
     rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
 
     
-    history.append(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
+    
+    history.append(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  *thruster_speeds, *angles, *rel_current, *action]))
     # history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles))]))
     obs_tensor = th.tensor(np.array([obs])).to(device)
     label = extractor.get_prv_info(obs_tensor).numpy(force=True).copy()
