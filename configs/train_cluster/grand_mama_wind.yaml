@@ -133,7 +133,7 @@ env: # Configuration of training environment
     # coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
     # munk_moment: [[37], [50]]
     damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
-    thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
+    thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos THIS IS A BUG, SHOULD BE dim = 2, since we dont use front bow.
 
 
 
