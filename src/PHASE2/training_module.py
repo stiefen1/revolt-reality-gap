@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import pickle
 from torch.utils.data import Dataset, DataLoader
 from src.PHASE2.custom_dataset import CustomDataset
-from src.PHASE2.scale import scale
+from src.PHASE2.scale import scale3, calculate_input_data_1
 import matplotlib.pyplot as plt
 from stable_baselines3.sac import SAC
 from pathlib import Path
@@ -33,10 +33,12 @@ class TrainingModule:
                 cnn_channel_size = [32],
                 mlp_net_size = [64, 64],    #MLP structure
                 cnn_inn_channel = 1,
+                input_type = -1,
                 input_shape = -1,
                 adaptation_model_path = ""):             #For 2d is this always 1
-        
+        assert input_type != -1
         assert input_shape != -1
+        self.input_type = input_type
         self.device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
         self.mhistory_length = mhistory_length
         model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=self.device)
@@ -46,7 +48,6 @@ class TrainingModule:
         dummy = self.extractor.ann(th.zeros((1, input_shape), dtype=th.float32).to(self.device)).detach()
         latent_space_dim = int(dummy.shape[1])
         print("INITIALIZING WITH LATENT SPACE", latent_space_dim)
-        
         # # NN Initialization
         self.adaptation_net1 = Nett(
                 cnn_kernel_size = kernel_size,
@@ -65,9 +66,7 @@ class TrainingModule:
         self.adaptation_net1.to(self.device)
         
         self.criterion = nn.MSELoss()
-        # self.criterion = nn.CrossEntropyLoss()
         self.optimizer = optim.Adam(self.adaptation_net1.parameters(), lr=lr)
-        # path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
 
 
 
@@ -89,15 +88,26 @@ class TrainingModule:
         test_labels = []
         # print(loaded_training)
         print("loading data")
+        max_ = np.array([2.37515754,  1.94355429,  1.36492537,  2.37515754,  1.94355429,  1.36492537, 96.22498976, 96.22493067,  1.57079633,  1.57079633,  0.42234111,  0.23623232, 1., 1., 1., 1.])
+        min_ = np.array([-1.72400878e+00, -1.89889861e+00,-1.33589213e+00, -1.72400878e+00, -1.89889861e+00,-1.33589213e+00,  0.0,  0.0, -1.57079633e+00, -1.57079633e+00, -1.02688303e+00, -2.36685901e-01, -1., -1., -1., -1.])
+        
         for l in loaded_training:
             a,b = l
             for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
-                training_data.append(np.stack([a[i:i+self.mhistory_length, :].T]))
+                if(self.input_type == 1):
+                    training_data.append(np.stack([calculate_input_data_1(scale3(a[i:i+self.mhistory_length, :], min_, max_)).T]))
+                if(self.input_type == 2):
+                    training_data.append(np.stack([scale3(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))  
+
                 training_labels.append(b[0]) 
         for l in loaded_test:
             a,b = l
             for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
-                test_data.append(np.stack([a[i:i+self.mhistory_length, :].T]))
+                if(self.input_type == 1):
+                    test_data.append(np.stack([calculate_input_data_1(scale3(a[i:i+self.mhistory_length, :], min_, max_)).T]))
+                if(self.input_type == 2):
+                    test_data.append(np.stack([scale3(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))           
+
                 test_labels.append(b[0])
 
             
@@ -122,16 +132,7 @@ class TrainingModule:
         
         
 
-        min_max_path = Path("src/PHASE2/min_max.pkl")
-        if min_max_path.exists():
-            print("File exists")
-            [min, max] = pickle.load(open(min_max_path, "rb"))
-            training_data, min, max = scale(training_data, min, max)
-        else:
-            print("File does not exist")
-            training_data, min, max = scale(training_data)
-            pickle.dump([min, max], open(min_max_path, "wb"))
-        test_data, _, _ = scale(test_data, min, max)
+
 
 
         #Load dataset
@@ -165,23 +166,23 @@ class TrainingModule:
             true_test = []
             pred_test = []
             for batch_data_training, batch_labels_training in training_dataloader:
-                batch_data_training, batch_labels_training = batch_data_training.to(self.device), batch_labels_training.to(self.device)
+                # batch_data_training, batch_labels_training = batch_data_training.to(self.device), batch_labels_training.to(self.device)
                 j += 1
                 # if j>2000: alpha=0
                 # else:      alpha = 1 - j*5e-4
                 
                 
                 #Gradually going to the noisy measurements instead!
-                u = alpha*batch_data_training[:, :, 0, :] + (1-alpha)*batch_data_training[:, :, 3, :]
-                v = alpha*batch_data_training[:, :, 1, :] + (1-alpha)*batch_data_training[:, :, 4, :]
-                r = alpha*batch_data_training[:, :, 2, :] + (1-alpha)*batch_data_training[:, :, 5, :]
-                u = u.reshape(-1, 1, 1, self.mhistory_length) #Shape back to the original 
-                v = v.reshape(-1, 1, 1, self.mhistory_length)
-                r = r.reshape(-1, 1, 1, self.mhistory_length)
+                # u = alpha*batch_data_training[:, :, 0, :] + (1-alpha)*batch_data_training[:, :, 3, :]
+                # v = alpha*batch_data_training[:, :, 1, :] + (1-alpha)*batch_data_training[:, :, 4, :]
+                # r = alpha*batch_data_training[:, :, 2, :] + (1-alpha)*batch_data_training[:, :, 5, :]
+                # u = u.reshape(-1, 1, 1, self.mhistory_length) #Shape back to the original 
+                # v = v.reshape(-1, 1, 1, self.mhistory_length)
+                # r = r.reshape(-1, 1, 1, self.mhistory_length)
                 
     
-                m = th.cat([u, v, r], dim=2)
-                batch_data_training = th.cat([m, batch_data_training[:, :, 6:, :]], dim=2)
+                # m = th.cat([u, v, r], dim=2)
+                # batch_data_training = th.cat([m, batch_data_training[:, :, 6:, :]], dim=2)
                 
 
                 # print("training shape", batch_data_training.shape)
@@ -212,16 +213,16 @@ class TrainingModule:
             #Test loss
             s = []
             for batch_data, batch_labels in test_dataloader:
-                batch_data, batch_labels = batch_data.to(self.device), batch_labels.to(self.device)
+                # batch_data, batch_labels = batch_data.to(self.device), batch_labels.to(self.device)
                 #Gradually going to the noisy measurements instead!
-                u = alpha*batch_data[:, :, 0, :] + (1-alpha)*batch_data[:, :, 3, :]
-                v = alpha*batch_data[:, :, 1, :] + (1-alpha)*batch_data[:, :, 4, :]
-                r = alpha*batch_data[:, :, 2, :] + (1-alpha)*batch_data[:, :, 5, :]
-                u = u.reshape(-1, 1, 1, self.mhistory_length) #Shape back to the original 
-                v = v.reshape(-1, 1, 1, self.mhistory_length)
-                r = r.reshape(-1, 1, 1, self.mhistory_length)
-                m = th.cat([u, v, r], dim=2)
-                batch_data = th.cat([m, batch_data[:, :, 6:, :]], dim=2)
+                # u = alpha*batch_data[:, :, 0, :] + (1-alpha)*batch_data[:, :, 3, :]
+                # v = alpha*batch_data[:, :, 1, :] + (1-alpha)*batch_data[:, :, 4, :]
+                # r = alpha*batch_data[:, :, 2, :] + (1-alpha)*batch_data[:, :, 5, :]
+                # u = u.reshape(-1, 1, 1, self.mhistory_length) #Shape back to the original 
+                # v = v.reshape(-1, 1, 1, self.mhistory_length)
+                # r = r.reshape(-1, 1, 1, self.mhistory_length)
+                # m = th.cat([u, v, r], dim=2)
+                # batch_data = th.cat([m, batch_data[:, :, 6:, :]], dim=2)
                 batch_data = batch_data.detach().to(th.float32).to(self.device)
                 batch_labels = batch_labels.detach().to(th.float32).to(self.device)
                 # print("shape of test data", batch_data.shape)

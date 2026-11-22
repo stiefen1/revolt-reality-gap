@@ -274,6 +274,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         )
 
         print("before reset obs")
+        self.action_ = np.array([0,0,0,0])
         observation = self._get_obs()
         print("after reset obs")
         info = self._get_info()
@@ -300,7 +301,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             Tuple: (observation, reward, terminated, truncated, info)
         """
         self._step += 1
-
+        self.action_ = action #used in phase 3 obs.
         # Step vessels
         for _ in range(self.action_repeat):
             self.own_vessel.step(self.current, self.wind, [], [], control_commands=self.map_action_to_command(action, n_active_thrusters=self.n_active_thrusters), theta=self.fault_params)

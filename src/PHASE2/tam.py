@@ -3,8 +3,9 @@ from src.PHASE2.training_module import TrainingModule
 import torch as th
 import pickle
 import os, pathlib, argparse
-
-
+from src.PHASE3.train import start_phase_3_training
+import numpy as np
+from datetime import datetime
 
 
 # Initialize the parser
@@ -39,38 +40,132 @@ if task_id_str is not None and args.combinations is not None:
 if(bool(combo)):
     print("Going through combinations")
     phase1_path = combo["path_to_models"]
-    training_folder = combo["training_folder"]
-    test_folder = combo["test_folder"]
-    input_shape = combo["input_shape"]
+    tf = phase1_path.split("/")[-1][:-4]
+    training_folder = "data/sampled/" + tf + "/train"
+    test_folder = "data/sampled/" + tf + "/test"
     lr = combo["lr"]
+    history_width = 7
+    
+    #Hacky way to get input shape of prv info
+    input_shape = -1
+    if(tf == "wind"): 
+        input_shape = 2
+        input_type = 1
+    if(tf == "damping_wind"): 
+        input_shape = 7
+        input_type = 1
+    if(tf == "damping"): 
+        input_shape = 5
+        input_type = 1
+    if(tf == "coriolis_mass"): 
+        input_shape = 4
+        input_type = 1
+    if(tf == "hydro_params"): 
+        input_shape = 9
+        input_type = 1
+    if(tf == "hydro_params_wind"): 
+        input_shape = 11
+        input_type = 1
+    
+    
+    if(tf == "hydro_params_and_time_consts"): 
+        input_shape = 13
+        history_width = 13
+        input_type = 2
+    if(tf == "hydro_params_and_time_consts_wind"): 
+        input_shape = 15
+        history_width = 13
+        input_type = 2
+    if(tf == "vanilla"): assert 0 #This does not need phase 2 training
+    if(tf == "grand_mama"): 
+        input_type = 2
+        history_width = 13
+        input_shape = 21 #BUG, this should be 20, we should have 2x thrust coeff. not 3. 
+    if(tf == "grand_mama_wind"): 
+        input_shape = 23 #this should be 22, we should have 2x thrust coeff. not 3.
+        history_width = 13
+        input_type = 2
+    assert input_shape != -1 #This should not happen
+
     history_length = combo["history_length"]
     kkk = combo["kernel_size"]
-    k = [tuple(kk) for kk in kkk]
+    
+    k = [tuple([history_width, kk[1]]) for kk in kkk] #Bad code, 
     kernel_size = k
     sss = combo["kernel_size"]
-    s = [tuple(ss) for ss in sss]
+    s = [tuple([history_width, ss[1]]) for ss in sss]
     stride_size = s
     cnn_channel_size = combo["cnn_channel_size"]
     mlp_net_size = combo["mlp_net_size"]
+    
 else:
     print("LENOVO")
-    # phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
-    phase1_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
-    input_shape = 2
-    training_folder = "data/sampled/wind/train"
-    test_folder = "data/sampled/wind/test"
+    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
+    # phase1_path = "models/19_nov/models/grand_mama/SAC/2026_11_18_20_49_01_task0/grand_mama.zip"
+    
+    tf = phase1_path.split("/")[-1][:-4]
+    training_folder = "data/data_20_nov/sampled/" + tf + "/train"
+    test_folder = "data/data_20_nov/sampled/" + tf + "/test"
+    print("train folder", training_folder)
+    print("test folder", test_folder)
+    input_shape = -1
+    history_width = 7
+    if(tf == "wind"): 
+        input_shape = 2
+        input_type = 1
+    if(tf == "damping_wind"): 
+        input_shape = 7
+        input_type = 1
+    if(tf == "damping"): 
+        input_shape = 5
+        input_type = 1
+    if(tf == "coriolis_mass"): 
+        input_shape = 4
+        input_type = 1
+    if(tf == "hydro_params"): 
+        input_shape = 9
+        input_type = 1
+    if(tf == "hydro_params_wind"): 
+        input_shape = 11
+        input_type = 1
+    
+    
+    if(tf == "hydro_params_and_time_consts"): 
+        input_shape = 13
+        history_width = 13
+        input_type = 2
+    if(tf == "hydro_params_and_time_consts_wind"): 
+        input_shape = 15
+        history_width = 13
+        input_type = 2
+    if(tf == "vanilla"): assert 0 #This does not need phase 2 training
+    if(tf == "grand_mama"): 
+        input_type = 2
+        history_width = 13
+        input_shape = 21 #BUG, this should be 20, we should have 2x thrust coeff. not 3. 
+    if(tf == "grand_mama_wind"): 
+        input_shape = 23 #this should be 22, we should have 2x thrust coeff. not 3.
+        history_width = 13
+        input_type = 2
+    assert input_shape != -1 #This should not happen
+    
+    
     task_id_str = "huston"
-    kernel_size = [(7, 5)]
-    stride_size = [(7, 5)]
+    kernel_size = [(history_width, 5)]
+    stride_size = [(history_width, 5)]
     cnn_channel_size = [32]
     mlp_net_size = [64, 64]
     lr = 0.001
     
+    
 
-epochs = 5
-semi_epochs = 5
+    
+    
+
+epochs = 30
+semi_epochs = 10
 batch_size = 10000
-
+c = 100
 
 
 
@@ -91,9 +186,9 @@ print("path of pickles ", training_paths)
 
 
 #init the ml module
-tm = TrainingModule(phase1_path, input_shape=input_shape, lr=lr, kernel_size=kernel_size, stride_size=stride_size, cnn_channel_size=cnn_channel_size, mlp_net_size=mlp_net_size)
+tm = TrainingModule(phase1_path, input_shape=input_shape, input_type=input_type, history_width=history_width, lr=lr, kernel_size=kernel_size, stride_size=stride_size, cnn_channel_size=cnn_channel_size, mlp_net_size=mlp_net_size)
 
-c = 100
+
 chunks = [training_paths[x:x+c] for x in range(0, len(training_paths), c)]
 chunks_test = [test_paths[x:x+c] for x in range(0, len(test_paths), c)]
 # chunks = training_paths
@@ -102,20 +197,58 @@ training_losses = []
 test_losses = []
 j = 0
 
+if not os.path.exists(phase1_path[:-4] + "/phase2models/" + task_id_str):
+    os.makedirs(phase1_path[:-4] + "/phase2models/" + task_id_str)
 
-for _ in range(epochs):
+best_running_score = 1000
+last_high_score = 0
+start_time = datetime.now()
+
+for epoch in range(epochs):
     for p in chunks:
         print("Running new batch", i+1, "out of", len(chunks))
         train_loss, test_loss, j = tm.run(p, chunks_test[i%len(chunks_test)], j, num_epochs=semi_epochs, batch_size=batch_size)
         training_losses += train_loss
         test_losses += test_loss
-        if not os.path.exists(phase1_path[:-4] + "/phase2models/" + task_id_str):
-            os.makedirs(phase1_path[:-4] + "/phase2models/" + task_id_str)
-        th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".th")
+        checkpoint = {
+            'epoch': epoch,
+            'model_state_dict': tm.adaptation_net1.state_dict(),
+            'optimizer_state_dict': tm.optimizer.state_dict(),
+            'loss': [train_loss, test_loss],
+            'history_width': history_width,
+            'kernel_size': kernel_size,
+            'stride_size' : stride_size,
+            'cnn_channel_size' : cnn_channel_size,
+            'mlp_net_size' : mlp_net_size,
+        }
+        
+        th.save(checkpoint, phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".pth")
+        if(np.mean(test_loss) < best_running_score):
+            best_checkpoint = phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".pth"
+            last_high_score = 0
+        last_high_score += 1
         i+=1
         print("Done with that batch")
+        end_time = datetime.now()
+        if(end_time - start_time).total_seconds()>5*3600 or last_high_score>4*len(chunks): #Five hours max
+            print("Going out of loop")
+            break
+    else: 
+        continue
+    break
+
         
-th.save(tm.adaptation_net1.state_dict(), phase1_path[:-4] + "/phase2models/" + task_id_str + "/final_model.th")
+th.save(checkpoint, phase1_path[:-4] + "/phase2models/" + task_id_str + "/final_model.pth")
 
 pickle.dump(training_losses, open(phase1_path[:-4] + "/phase2models/" + task_id_str + "/training_losses.pkl", "wb"))
 pickle.dump(test_losses, open(phase1_path[:-4] + "/phase2models/" + task_id_str + "/test_losses.pkl", "wb"))
+
+
+
+## Start imediate phase 3.
+##
+##
+##
+##
+print("Going for phase 3 now")
+start_phase_3_training(phase1_path, checkpoint)

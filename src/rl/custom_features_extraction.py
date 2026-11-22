@@ -28,7 +28,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             prv_info_bucket: list = [],
             device: Any = "cpu",
             phase: int = 1,
-            adaptation_net_path = ""
+            checkpoint = ""
         ):
         super().__init__(observation_space, latent_space_dim + observation_space_ordinary_dim)
         self.observation_space_ordinary_dim = observation_space_ordinary_dim
@@ -72,13 +72,16 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         
         
         
-        if(adaptation_net_path != ""):
+        if(checkpoint != ""):
+            
             mhistory_length = 50
-            history_width = 7
-            kernel_size = [(7, 5)]   #CNN structure
-            stride_size = [(7, 5)]
-            cnn_channel_size = [32]
-            mlp_net_size = [64, 64]     #MLP structure
+            history_width = checkpoint["history_width"]
+            self.history_width = history_width
+            self.mhistory_length = mhistory_length
+            kernel_size = checkpoint["kernel_size"]
+            stride_size = checkpoint["stride_size"]
+            cnn_channel_size = checkpoint["cnn_channel_size"]
+            mlp_net_size = checkpoint["mlp_net_size"]     #MLP structure
             cnn_inn_channel = 1             #For 2d is this always 1
             #phase 3 stuff
             self.adaptation_net1 = Nett(
@@ -91,7 +94,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
                 history_length = mhistory_length, # how many state and action sequences to use
                 history_width = history_width,
             )  
-            self.adaptation_net1.load_state_dict(th.load(adaptation_net_path))
+            self.adaptation_net1.load_state_dict(checkpoint["model_state_dict"])
         
         
 
@@ -172,7 +175,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             #print("Custom feature ext, using phase = 2, ", self.most_recent_pred_privledged_info_encoded[0][0], " true: ", self.ann(prv_obs)[0][0])
             privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
         else:
-            history_obs = observations[:, i:].reshape(-1, 1, 7, 50)
+            history_obs = observations[:, i:].reshape(-1, 1, self.history_width, self.mhistory_length)
             privledged_info_encoded = self.adaptation_net1(history_obs)
 
         

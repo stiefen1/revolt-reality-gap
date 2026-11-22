@@ -4,14 +4,16 @@ from python_vehicle_simulator.lib.weather import Wind, Current
 from src.utils.normalize import normalize
 from typing import Dict, LiteralString, Optional, Tuple, List, Literal
 from src.PHASE3.fifo import Fifo
+from src.PHASE2.scale import scale3, calculate_input_data_2
 
 class Phase3TrajTrackingEnv(TrajTrackingEnv):
-    def __init__(self, cfg, render_mode = None, map_bounds = 25, initial_angle_range = (-180, 180), fault_params = (1, 1, 1, 1, 1, 1)):
+    def __init__(self, cfg, history_width, render_mode = None, map_bounds = 25, initial_angle_range = (-180, 180), fault_params = (1, 1, 1, 1, 1, 1)):
+        self.history_width = history_width
         super().__init__(cfg, render_mode, map_bounds, initial_angle_range, fault_params)
     
     
     def reset(self, seed = None, options = None):
-        self.h = Fifo(7, 50)
+        self.h = Fifo(self.history_width, 50)
         return super().reset(seed, options)
     
     # def _get_obs(self):
@@ -38,7 +40,7 @@ class Phase3TrajTrackingEnv(TrajTrackingEnv):
                 key: gym.spaces.Box(-1.0, 1.0, shape=val["min"].shape, dtype=np.float32) # Observation space is normalized to enhance learning stability
                 }
         self.observation_space = gym.spaces.Dict(spaces=out) # type: ignore
-        self.observation_space["history"] = gym.spaces.Box(-1.0, 1.0, shape=(7, 50))
+        self.observation_space["history"] = gym.spaces.Box(-1.0, 1.0, shape=(self.history_width, 50))
         print(self.observation_space)
         self.load_ranges_from_cfg()
         
@@ -62,8 +64,16 @@ class Phase3TrajTrackingEnv(TrajTrackingEnv):
             rel_current = np.array(self.current.uv0(ee[5])) - en[0:2] #TODO, be aware that we uses estimated uvr to get current.
         else:
             rel_current = np.array(curr.uv0(ee[5])) - en[0:2]
-        self.h.add(np.hstack([np.take(rm, [3, 4, 5]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
+
         
+        a = np.array([*np.take(ts, [6, 7, 11]).copy(), *np.take(rm, [3, 4, 5]).copy(),  *thruster_speeds, *angles, *rel_current, *self.action_])
+        max_ = np.array([2.37515754,  1.94355429,  1.36492537,  2.37515754,  1.94355429,  1.36492537, 96.22498976, 96.22493067,  1.57079633,  1.57079633,  0.42234111,  0.23623232, 1., 1., 1., 1.])
+        min_ = np.array([-1.72400878e+00, -1.89889861e+00,-1.33589213e+00, -1.72400878e+00, -1.89889861e+00,-1.33589213e+00,  0.0,  0.0, -1.57079633e+00, -1.57079633e+00, -1.02688303e+00, -2.36685901e-01, -1., -1., -1., -1.])
+        if(self.history_width == 7):
+            self.h.add(calculate_input_data_2(scale3(a, min_, max_)).T)
+        if(self.history_width == 13):
+            self.h.add(scale3(a, min_, max_)[3:].T)     
+
         # print("done!", self.h.get())
         states = self.own_vessel.navigation.prev["states"] # type: ignore
         current: Current = self.own_vessel.navigation.prev["current"] or self.current
@@ -82,5 +92,6 @@ class Phase3TrajTrackingEnv(TrajTrackingEnv):
                     obs_range["max"]
                 ).astype(np.float32)
             }
-        out = out | {"history": np.flipud(self.h.get())}
+            
+        out = out | {"history": np.flipud(self.h.get())} #This is flipped to align with phase 2 training.
         return out
