@@ -234,7 +234,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         R_se = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
 
-        print("gen nav vessel")
+    
         self.own_vessel.navigation=NavigationRevolt(
                                         self.own_vessel.states,
                                         dt=self.dt,
@@ -244,7 +244,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                         actuators_params=self.actuators_params_navigation,
                                         vessel_params=self.vessel_params_navigation
                                     )
-        print("don nav vessel")
+
         
         self.sample_new_path(smooth_radius=odm["guidance"]["smooth_radius"], seed=seed)
         self.init_target_speeds(odm["vessel"]["target_speed"]["value"])
@@ -273,10 +273,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             seed=seed
         )
 
-        print("before reset obs")
         self.action_ = np.array([0,0,0,0])
         observation = self._get_obs()
-        print("after reset obs")
         info = self._get_info()
 
         # Reset figure

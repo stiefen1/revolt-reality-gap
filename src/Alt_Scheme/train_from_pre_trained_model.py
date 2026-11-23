@@ -46,14 +46,14 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
     train_cfg.save_to(path_to_weights[:-4] + "/phaseAlt/final_model.yaml") # where the final model parameters will be saved
 
 
-
+    device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
     #Load the OG model
     env = TrajTrackingEnv(
         cfg,
         render_mode="human",
     )
     env = gym.wrappers.FlattenObservation(env)
-    model = SAC.load(os.path.join(Path.cwd(), path_to_weights), env=env, device=th.device('cpu'))
+    model = SAC.load(os.path.join(Path.cwd(), path_to_weights), env=env, device=device)
     
     
     ## Lot of settings to create new Phase 3.
@@ -83,7 +83,7 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
             "observation_space_ordinary_dim":observation_space_ordinary_dim,
             "observation_space_names_and_dim":observation_space_names_and_dim,
             "prv_info_bucket":prv_info_bucket,
-            "device":"cpu",
+            "device":device,
             "phase":3,
             "checkpoint" : checkpoint,
             "load_model": False  #Do not load any adaptation module
@@ -111,7 +111,7 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
 
     policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     alg_cfg = rl_cfg["alg"]
-    model_phase3 = SAC(rl_cfg["policy"]["type"], env_phase3, verbose=1, policy_kwargs=policy_kwargs, device="cpu", **alg_cfg.get("hyperparams", {}))
+    model_phase3 = SAC(rl_cfg["policy"]["type"], env_phase3, verbose=1, policy_kwargs=policy_kwargs, device=device, **alg_cfg.get("hyperparams", {}))
     d = {k: v for k, v in model_phase3.policy.state_dict().items() if "adaptation_net1" in k}
     d = d | model.policy.state_dict()
 

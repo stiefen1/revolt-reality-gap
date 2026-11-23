@@ -28,7 +28,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             prv_info_bucket: list = [],
             device: Any = "cpu",
             phase: int = 1,
-            checkpoint = ""
+            checkpoint = "",
+            load_model = True
         ):
         super().__init__(observation_space, latent_space_dim + observation_space_ordinary_dim)
         self.observation_space_ordinary_dim = observation_space_ordinary_dim
@@ -94,7 +95,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
                 history_length = mhistory_length, # how many state and action sequences to use
                 history_width = history_width,
             )  
-            self.adaptation_net1.load_state_dict(checkpoint["model_state_dict"])
+            if(load_model):
+                self.adaptation_net1.load_state_dict(checkpoint["model_state_dict"])
         
         
 

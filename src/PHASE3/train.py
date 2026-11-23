@@ -141,7 +141,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
 
     # Save NN weights
     model_phase3.save(path_to_weights[:-4] + "/phase3models/final_model")
-
+    
 
 
 
