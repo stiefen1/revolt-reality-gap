@@ -90,10 +90,11 @@ if(bool(combo)):
     history_length = combo["history_length"]
     kkk = combo["kernel_size"]
     
-    k = [tuple([history_width, kk[1]]) for kk in kkk] #Bad code, 
+    k = [tuple([history_width, kkk[1]])]
+    # k = [tuple([history_width, kk[1]]) for kk in kkk] #Bad code, 
     kernel_size = k
     sss = combo["kernel_size"]
-    s = [tuple([history_width, ss[1]]) for ss in sss]
+    s = [tuple([history_width, sss[1]])]
     stride_size = s
     cnn_channel_size = combo["cnn_channel_size"]
     mlp_net_size = combo["mlp_net_size"]
