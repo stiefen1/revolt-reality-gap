@@ -22,7 +22,8 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      path_to_models: ["models/coriolis_mass/SAC/2026_11_18_20_08_40_task1/coriolis_mass.zip","models/damping/SAC/2026_11_18_20_47_00_task1/damping.zip","models/damping_wind/SAC/2026_11_18_20_32_21_task1/damping_wind.zip","models/grand_mama/SAC/2026_11_18_23_01_59_task3/grand_mama.zip","models/grand_mama_wind/SAC/2026_11_12_03_09_51_task3/grand_mama_wind.zip","models/hydro_params/SAC/2026_11_19_06_09_11_task2/hydro_params.zip","models/hydro_params_and_time_consts/SAC/2026_11_19_05_13_25_task2/hydro_and_time_consts.zip","models/hydro_params_and_time_consts_wind/SAC/2026_11_19_03_24_41_task2/hydro_and_time_consts_wind.zip","models/hydro_params_wind/SAC/2026_11_19_05_52_59_task2/hydro_params_wind.zip","models/wind/SAC/2026_11_19_07_24_29_task1/wind.zip"]
+      # path_to_models: ["models/coriolis_mass/SAC/2026_11_18_20_08_40_task1/coriolis_mass.zip","models/damping/SAC/2026_11_18_20_47_00_task1/damping.zip","models/damping_wind/SAC/2026_11_18_20_32_21_task1/damping_wind.zip","models/grand_mama/SAC/2026_11_18_23_01_59_task3/grand_mama.zip","models/grand_mama_wind/SAC/2026_11_12_03_09_51_task3/grand_mama_wind.zip","models/hydro_params/SAC/2026_11_19_06_09_11_task2/hydro_params.zip","models/hydro_params_and_time_consts/SAC/2026_11_19_05_13_25_task2/hydro_and_time_consts.zip","models/hydro_params_and_time_consts_wind/SAC/2026_11_19_03_24_41_task2/hydro_and_time_consts_wind.zip","models/hydro_params_wind/SAC/2026_11_19_05_52_59_task2/hydro_params_wind.zip","models/wind/SAC/2026_11_19_07_24_29_task1/wind.zip"]
+      path_to_models: ["models/hydro_params_and_time_consts/SAC/2026_11_19_05_13_25_task2/hydro_and_time_consts.zip","models/hydro_params_and_time_consts_wind/SAC/2026_11_19_03_24_41_task2/hydro_and_time_consts_wind.zip"]
       lr: [0.001]
       history_length: [50]
       kernel_size: [[7, 5]]

@@ -68,11 +68,11 @@ if(bool(combo)):
         input_type = 1
     
     
-    if(tf == "hydro_params_and_time_consts"): 
+    if(tf == "hydro_and_time_consts"): 
         input_shape = 13
         history_width = 13
         input_type = 2
-    if(tf == "hydro_params_and_time_consts_wind"): 
+    if(tf == "hydro_and_time_consts_wind"): 
         input_shape = 15
         history_width = 13
         input_type = 2
