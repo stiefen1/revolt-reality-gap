@@ -29,7 +29,7 @@ hpc:
       kernel_size: [[7, 5]]
       stride_size: [[7, 5]]
       cnn_channel_size: [[32]]
-      mlp_net_size: [[128, 128]]
+      mlp_net_size: [[64, 64]]
 
 
 

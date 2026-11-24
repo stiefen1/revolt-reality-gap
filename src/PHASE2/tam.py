@@ -44,28 +44,28 @@ if(bool(combo)):
     training_folder = "data/sampled/" + tf + "/train"
     test_folder = "data/sampled/" + tf + "/test"
     lr = combo["lr"]
-    history_width = 7
+    history_width = 13
     
     #Hacky way to get input shape of prv info
     input_shape = -1
     if(tf == "wind"): 
         input_shape = 2
-        input_type = 1
+        input_type = 2
     if(tf == "damping_wind"): 
         input_shape = 7
-        input_type = 1
+        input_type = 2
     if(tf == "damping"): 
         input_shape = 5
-        input_type = 1
+        input_type = 2
     if(tf == "coriolis_mass"): 
         input_shape = 4
-        input_type = 1
+        input_type = 2
     if(tf == "hydro_params"): 
         input_shape = 9
-        input_type = 1
+        input_type = 2
     if(tf == "hydro_params_wind"): 
         input_shape = 11
-        input_type = 1
+        input_type = 2
     
     
     if(tf == "hydro_and_time_consts"): 
@@ -164,7 +164,7 @@ else:
     
 
 epochs = 30
-semi_epochs = 10
+semi_epochs = 5
 batch_size = 10000
 c = 100
 
@@ -208,7 +208,7 @@ start_time = datetime.now()
 for epoch in range(epochs):
     for p in chunks:
         print("Running new batch", i+1, "out of", len(chunks))
-        train_loss, test_loss, j = tm.run(p, chunks_test[i%len(chunks_test)], j, num_epochs=semi_epochs, batch_size=batch_size)
+        train_loss, test_loss, j = tm.run(training_paths=p, validation_paths=chunks_test[i%len(chunks_test)], j=j, num_epochs=semi_epochs, batch_size=batch_size)
         training_losses += train_loss
         test_losses += test_loss
         checkpoint = {

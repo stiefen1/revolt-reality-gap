@@ -205,7 +205,7 @@ class TrainingModule:
                 loss.backward()
                 self.optimizer.step()
                 
-            training_loss.append(loss.item())
+                training_loss.append(loss.item())
             
             assert round(loss.item(), 3) != 0.000
             print(f'Epoch [{epoch+1}/{num_epochs}], Loss: {loss.item():.4f}')

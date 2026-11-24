@@ -7,11 +7,12 @@ import torch as th
 from stable_baselines3.sac import SAC
 from pathlib import Path
 from src.rl.env import TrajTrackingEnv
+from src.PHASE3.phase3_env import Phase3TrajTrackingEnv
 from src.rl.configs import EnvCfg
 
 #path_to_weights = "C:\\Users\\Syver\\OneDrive - NTNU\\høst 26\\prosjektoppgave\\Repo\\revolt-reality-gap\\models\\SAC\\2026_08_24_10_54_21_task3\\demo_cluster.zip"
 # path_to_weights = "models/damping/SAC/2026_09_22_14_59_54_task6/damping.zip"
-path_to_weights = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
+path_to_weights = "models/24_nov/models/grand_mama/SAC/2026_11_18_23_01_59_task3/grand_mama/Alternating_Scheme/final_model.zip"
 #path_to_weights = "models/eksperiment_14_sept/models/vanilla/SAC/2026_09_14_11_06_08_task0/vanilla.zip"
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 # path_to_cfg_override = "configs/bench/benchmark.yaml"
@@ -25,9 +26,14 @@ cfg = original_config
 cfg["action_repeat"] = 5 #default
 cfg["wpts_space_multiplicator"] *= 1 #Temp! #this is to emulate training 
 
-env = TrajTrackingEnv(
+# env = TrajTrackingEnv(
+#     cfg,
+#     render_mode="human",
+# )
+env = Phase3TrajTrackingEnv(
     cfg,
     render_mode="human",
+    history_width = 13
 )
 env = gym.wrappers.FlattenObservation(env)
 

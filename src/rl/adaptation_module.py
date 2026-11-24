@@ -21,6 +21,7 @@ class Nett(nn.Module):
         #########################    CNN
         layers = []
         layer_0 = nn.Sequential(
+            nn.Dropout2d(p=0.2),
             nn.Conv2d(cnn_inn_channel, cnn_inn_channel, kernel_size=cnn_kernel_size[0], stride=cnn_stride_size[0], padding=0),
             nn.LeakyReLU(),
         )

@@ -48,7 +48,8 @@ def start_phase_3_training(path_to_weights, checkpoint):
     #Turn of wind and current:
     print(cfg["odm"]["wind"])
 
-
+    device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
+        
 
 
     #Opening the OG model
@@ -57,7 +58,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
         render_mode="human",
     )
     env = gym.wrappers.FlattenObservation(env)
-    model = SAC.load(os.path.join(Path.cwd(), path_to_weights), env=env, device=th.device('cpu'))
+    model = SAC.load(os.path.join(Path.cwd(), path_to_weights), env=env, device=device)
 
     #Generate a new model with. history as observations.
     env_phase3 = Phase3TrajTrackingEnv(
@@ -92,7 +93,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
             "observation_space_ordinary_dim":observation_space_ordinary_dim,
             "observation_space_names_and_dim":observation_space_names_and_dim,
             "prv_info_bucket":prv_info_bucket,
-            "device":"cpu",
+            "device":device,
             "phase":3,
             "checkpoint" : checkpoint
         }
@@ -102,7 +103,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
     policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     alg_cfg = rl_cfg["alg"]
     env_phase3 = gym.wrappers.FlattenObservation(env_phase3)
-    model_phase3 = SAC(rl_cfg["policy"]["type"], env_phase3, verbose=1, policy_kwargs=policy_kwargs, device="cpu", **alg_cfg.get("hyperparams", {}))
+    model_phase3 = SAC(rl_cfg["policy"]["type"], env_phase3, verbose=1, policy_kwargs=policy_kwargs, device=device, **alg_cfg.get("hyperparams", {}))
     d = {k: v for k, v in model_phase3.policy.state_dict().items() if "adaptation_net1" in k}
     d = d | model.policy.state_dict()
 
