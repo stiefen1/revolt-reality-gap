@@ -202,7 +202,7 @@ if __name__ == "__main__":
     
     
     
-    
+    #Now train the F.E
     
     
     
@@ -242,7 +242,8 @@ if __name__ == "__main__":
             "phase":3,
             "checkpoint" : checkpoint,
             "load_model": False  #Do not load any adaptation module
-        }
+        },
+        share_features_extractor=True
     )
     
     vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
@@ -294,9 +295,9 @@ if __name__ == "__main__":
             save_path=models_path + "/Alternating_Scheme/checkpoint_A" + str(i),
             name_prefix= "huan"
         )
-        for param in model.actor.parameters():
+        for param in model_phase3.actor.parameters():
             param.requires_grad = False
-        for param in model.actor.features_extractor.parameters():
+        for param in model_phase3.actor.features_extractor.parameters():
             param.requires_grad = True
         model_phase3.learn( #Only train F.E
             total_timesteps=time_step_per_phase,

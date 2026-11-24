@@ -87,7 +87,8 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
             "phase":3,
             "checkpoint" : checkpoint,
             "load_model": False  #Do not load any adaptation module
-        }
+        },
+        share_features_extractor=True
     )
     
     
@@ -112,6 +113,7 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
     policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     alg_cfg = rl_cfg["alg"]
     model_phase3 = SAC(rl_cfg["policy"]["type"], env_phase3, verbose=1, policy_kwargs=policy_kwargs, device=device, **alg_cfg.get("hyperparams", {}))
+    print("policy", model_phase3.policy)
     d = {k: v for k, v in model_phase3.policy.state_dict().items() if "adaptation_net1" in k}
     d = d | model.policy.state_dict()
 
@@ -153,6 +155,9 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
         #               FIRST FREEZE ACTOR, ONLY F.E
         #
         #
+ 
+
+        
         logger_path = os.path.join(root_dir, "logger/Alternating_Scheme/" + path_to_weights[:-4] + "/Alternating_A" + str(i))
         new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
         model_phase3.set_logger(new_logger)
@@ -161,10 +166,11 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
             save_path=path_to_weights[:-4] + "/Alternating_Scheme/checkpoint_A" + str(i),
             name_prefix= "huan"
         )
-        for param in model.actor.parameters():
+        for param in model_phase3.actor.parameters():
             param.requires_grad = False
-        for param in model.actor.features_extractor.parameters():
+        for param in model_phase3.actor.features_extractor.parameters(): #Since we use common F.E for actor / critic, this also freezes critic f.e, ie they are the same.
             param.requires_grad = True
+            
         model_phase3.learn( #Only train F.E
             total_timesteps=time_step_per_phase,
             tb_log_name="ehh",
@@ -172,6 +178,7 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
             log_interval=io_cfg["logging"]["interval"]
         )
 
+        
         
         
         #
@@ -191,7 +198,7 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
         )
         for param in model.actor.parameters():
             param.requires_grad = True
-        for param in model.actor.features_extractor.parameters():
+        for param in model_phase3.actor.features_extractor.parameters():
             param.requires_grad = False
         model_phase3.learn(#Only train rest of actor.
             total_timesteps=time_step_per_phase,

@@ -144,7 +144,7 @@ if __name__ == "__main__":
         assert input_shape != -1 #This should not happen
 
         total_alternatings=1
-        time_step_per_phase=5000
+        time_step_per_phase=10000
         task_id_str = "huston"
         kernel_size = [(history_width, 5)]
         stride_size = [(history_width, 5)]

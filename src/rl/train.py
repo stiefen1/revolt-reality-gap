@@ -185,6 +185,7 @@ if __name__ == "__main__":
             **alg_cfg.get("hyperparams", {})
         )
 
+
     model.set_logger(new_logger)
     model.learn(
         total_timesteps=int(float(rl_cfg["total_timesteps"])),
