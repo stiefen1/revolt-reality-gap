@@ -213,7 +213,7 @@ if __name__ == "__main__":
         "kernel_size":[(13, 5)],
         "stride_size": [(13, 5)],
         "cnn_channel_size": [32],
-        "mlp_net_size": [64, 64]
+        "mlp_net_size": [32, 32]
     }
     
     features_extractor_net_size = rl_cfg["custom_features_extraction"]["net_size"]
