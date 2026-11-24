@@ -22,11 +22,9 @@ import matplotlib.pyplot as plt
 import torch.nn as nn
 from src.rl.custom_features_extraction import CustomFeatureExtraction
 from stable_baselines3.common.logger import configure
+from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
+from stable_baselines3.common.env_util import make_vec_env
 
-# path_to_weights = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
-# adaptation_model_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase2models/huston/checkpoint_21.th"
-# path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
-# adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/71/checkpoint_23.th"
 
 def start_phase_3_training(path_to_weights, checkpoint):
     path_to_cfg = path_to_weights.replace("zip", "yaml")
@@ -49,7 +47,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
     print(cfg["odm"]["wind"])
 
     device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
-        
+    seed_cfg = train_cfg.as_dict()["seed"]
 
 
     #Opening the OG model
@@ -59,12 +57,18 @@ def start_phase_3_training(path_to_weights, checkpoint):
     )
     env = gym.wrappers.FlattenObservation(env)
     model = SAC.load(os.path.join(Path.cwd(), path_to_weights), env=env, device=device)
-
+    
+    n_envs = rl_cfg.get("n_envs", 1)
     #Generate a new model with. history as observations.
-    env_phase3 = Phase3TrajTrackingEnv(
-        cfg,
-        render_mode="human",
-        history_width = checkpoint["history_width"]
+    vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
+    
+    env_phase3 = make_vec_env(
+        Phase3TrajTrackingEnv,
+        n_envs=n_envs,
+        seed=seed_cfg["global"],
+        vec_env_cls=vec_env_cls,
+        env_kwargs={"cfg": train_cfg.env, "history_width":checkpoint["history_width"]}, 
+        wrapper_class=gym.wrappers.FlattenObservation,
     )
 
 
@@ -102,7 +106,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
 
     policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     alg_cfg = rl_cfg["alg"]
-    env_phase3 = gym.wrappers.FlattenObservation(env_phase3)
+    
     model_phase3 = SAC(rl_cfg["policy"]["type"], env_phase3, verbose=1, policy_kwargs=policy_kwargs, device=device, **alg_cfg.get("hyperparams", {}))
     d = {k: v for k, v in model_phase3.policy.state_dict().items() if "adaptation_net1" in k}
     d = d | model.policy.state_dict()
@@ -149,40 +153,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
 
 
 
-    # y = []
-    # y_hat = []
-    # looser = []
-    # m = pickle.load(open("src/PHASE3/min_max.pkl", "rb"))
-    # [min, max] = m
-    # criterion = nn.MSELoss()
-    # history = Fifo(10, 50)
 
-    # for i in range(5000):
-            
-    #     action, states = model.predict(obs, deterministic=True)
-    #     obs, reward, terminated, truncated, info = env.step(action)
-        
-    #     angles = np.take(info["True_states"], [12, 13])
-    #     thruster_speeds = np.take(info["True_states"], [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
-    #     rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
-
-        
-    #     history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles)), *rel_current]))
-    #     h = np.stack([[np.flipud(history.get()).T]])
-    #     # h = np.stack([[history.get().T]])
-    #     h, _, _ = scale(h, min, max)
-    #     h = np.take(h, [3, 4, 5, 6, 7, 8, 9], axis=2)
-
-
-    #     obs_tensor = th.tensor(np.array([obs]))
-    #     label = extractor.get_enc_prv_info(obs_tensor).detach().numpy().copy()
-
-    #     env.render()
-
-        
-    #     if terminated or truncated:
-    #         obs, info = env.reset()
-    #         history = Fifo(width=10, height=50)
 
 
 
