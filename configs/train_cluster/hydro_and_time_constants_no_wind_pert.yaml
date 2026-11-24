@@ -79,7 +79,7 @@ hpc:
     params: # Launch one training for each combination of parameters
       rl.alg.hyperparams.learning_rate: [0.002]
       rl.custom_features_extraction.net_size: [[32, 32]]
-      rl.custom_features_extraction.latent_space_dim: [4]
+      rl.custom_features_extraction.latent_space_dim: [8]
       env.wpts_space_multiplicator: [3]
 
   launcher:
