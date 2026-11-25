@@ -209,9 +209,9 @@ if __name__ == "__main__":
     
     
     checkpoint = {
-        "history_width":13,
-        "kernel_size":[(13, 5)],
-        "stride_size": [(13, 5)],
+        "history_width":5,
+        "kernel_size":[(5, 5)],
+        "stride_size": [(5, 5)],
         "cnn_channel_size": [32],
         "mlp_net_size": [32, 32]
     }
@@ -277,7 +277,7 @@ if __name__ == "__main__":
 
     
     root_dir = pathlib.Path(__file__).parent.parent.parent # rl-afd directory
-    
+
     total_alternatings = 10
     time_step_per_phase = 50000
 

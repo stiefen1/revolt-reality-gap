@@ -4,7 +4,7 @@ from python_vehicle_simulator.lib.weather import Wind, Current
 from src.utils.normalize import normalize
 from typing import Dict, LiteralString, Optional, Tuple, List, Literal
 from src.PHASE3.fifo import Fifo
-from src.PHASE2.scale import scale3, calculate_input_data_2
+from src.PHASE2.scale import scale3, calculate_input_data_2, calculate_input_data_hw_5
 
 class Phase3TrajTrackingEnv(TrajTrackingEnv):
     def __init__(self, cfg, history_width, render_mode = None, map_bounds = 25, initial_angle_range = (-180, 180), fault_params = (1, 1, 1, 1, 1, 1)):
@@ -69,6 +69,8 @@ class Phase3TrajTrackingEnv(TrajTrackingEnv):
         a = np.array([*np.take(ts, [6, 7, 11]).copy(), *np.take(rm, [3, 4, 5]).copy(),  *thruster_speeds, *angles, *rel_current, *self.action_])
         max_ = np.array([2.37515754,  1.94355429,  1.36492537,  2.37515754,  1.94355429,  1.36492537, 96.22498976, 96.22493067,  1.57079633,  1.57079633,  0.42234111,  0.23623232, 1., 1., 1., 1.])
         min_ = np.array([-1.72400878e+00, -1.89889861e+00,-1.33589213e+00, -1.72400878e+00, -1.89889861e+00,-1.33589213e+00,  0.0,  0.0, -1.57079633e+00, -1.57079633e+00, -1.02688303e+00, -2.36685901e-01, -1., -1., -1., -1.])
+        if(self.history_width == 5):
+            self.h.add(calculate_input_data_hw_5(scale3(a, min_, max_)).T)
         if(self.history_width == 7):
             self.h.add(calculate_input_data_2(scale3(a, min_, max_)).T)
         if(self.history_width == 13):

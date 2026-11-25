@@ -83,7 +83,7 @@ hpc:
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster/damping_no_wind_no_current_less_noise.yaml
+    command: python -m src.rl.train_then_alt_scheme -c configs/train_cluster/damping_no_wind_no_current_less_noise.yaml
 
 env: # Configuration of training environment
   dt: 0.2
