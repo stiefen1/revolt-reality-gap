@@ -145,7 +145,10 @@ class RLWrapper:
         return np.hstack((vp.Xu, vp.Yv, vp.Nv, vp.Yr, vp.Nr))
     
     def get_thrust_power_coef(self, vessel: ReVolt3, **kwargs) -> npt.NDArray:
-        return vessel.actuator_params.k_pos
+        if(vessel.dp_mode):
+            return np.hstack((vessel.actuator_params.k_pos, vessel.actuator_params.k_pos))
+        else:
+            return np.hstack((vessel.actuator_params.k_pos[0:2], vessel.actuator_params.k_pos[0:2]))
     
         
     def map_action_to_command(self, action: npt.NDArray, n_active_thrusters: int) -> npt.NDArray:
