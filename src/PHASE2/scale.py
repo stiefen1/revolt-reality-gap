@@ -69,10 +69,10 @@ def scale3(data, min=None, max=None):
 def calculate_input_data_1(data):
     raw_meas = data[:, 3:6]
     
-    thrust1 = data[:, 6:8] * np.cos(3.1415*data[8:10]-1.570796327)
+    thrust1 = data[:, 6:8] * np.cos(3.1415*data[:, 8:10]-1.570796327)
     thrust1 = thrust1.sum(axis=1).reshape(-1, 1) * 0.5
     
-    thrust2 = data[:, 6:8] * np.sin(3.1415*data[8:10]-1.570796327)
+    thrust2 = data[:, 6:8] * np.sin(3.1415*data[:, 8:10]-1.570796327)
     thrust2 = thrust2.sum(axis=1).reshape(-1, 1) * 0.5
 
     curr = data[:, 10:12]

@@ -111,7 +111,7 @@ else:
     print("train folder", training_folder)
     print("test folder", test_folder)
     input_shape = -1
-    history_width = 13
+    history_width = 7
     if(tf == "wind"): 
         input_shape = 2
         input_type = 2
