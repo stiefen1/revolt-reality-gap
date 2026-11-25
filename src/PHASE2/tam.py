@@ -101,7 +101,8 @@ if(bool(combo)):
     
 else:
     print("LENOVO")
-    phase1_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task0/damping.zip"
+    # phase1_path = "models/24_nov/models/damping/SAC/2026_11_18_20_47_00_task1/damping.zip"
+    phase1_path = "models/24_nov/models/damping/SAC/2026_11_18_20_47_00_task2/damping.zip"
     # phase1_path = "models/19_nov/models/grand_mama/SAC/2026_11_18_20_49_01_task0/grand_mama.zip"
     
     tf = phase1_path.split("/")[-1][:-4]
@@ -110,25 +111,26 @@ else:
     print("train folder", training_folder)
     print("test folder", test_folder)
     input_shape = -1
-    history_width = 7
+    history_width = 13
     if(tf == "wind"): 
         input_shape = 2
-        input_type = 1
+        input_type = 2
     if(tf == "damping_wind"): 
         input_shape = 7
-        input_type = 1
+        input_type = 2
     if(tf == "damping"): 
         input_shape = 5
         input_type = 1
+        history_width = 7
     if(tf == "coriolis_mass"): 
         input_shape = 4
-        input_type = 1
+        input_type = 2
     if(tf == "hydro_params"): 
         input_shape = 9
-        input_type = 1
+        input_type = 2
     if(tf == "hydro_params_wind"): 
         input_shape = 11
-        input_type = 1
+        input_type = 2
     
     
     if(tf == "hydro_params_and_time_consts"): 
@@ -190,8 +192,13 @@ print("path of pickles ", training_paths)
 tm = TrainingModule(phase1_path, input_shape=input_shape, input_type=input_type, history_width=history_width, lr=lr, kernel_size=kernel_size, stride_size=stride_size, cnn_channel_size=cnn_channel_size, mlp_net_size=mlp_net_size)
 
 
+import random
+random.shuffle(training_paths)
+random.shuffle(test_paths)
 chunks = [training_paths[x:x+c] for x in range(0, len(training_paths), c)]
 chunks_test = [test_paths[x:x+c] for x in range(0, len(test_paths), c)]
+
+
 # chunks = training_paths
 i = 0
 training_losses = []
@@ -252,4 +259,4 @@ pickle.dump(test_losses, open(phase1_path[:-4] + "/phase2models/" + task_id_str 
 ##
 ##
 print("Going for phase 3 now")
-start_phase_3_training(phase1_path, checkpoint)
+# start_phase_3_training(phase1_path, checkpoint)

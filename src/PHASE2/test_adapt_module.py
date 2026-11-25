@@ -16,10 +16,10 @@ from src.PHASE2.scale import scale
 import matplotlib.pyplot as plt
 import torch.nn as nn
 
-path_to_weights = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
-adaptation_model_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase2models/huston/checkpoint_3.th"
-# path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
-# adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/71/checkpoint_23.th"
+# path_to_weights = "models/wind/SAC/2026_11_13_11_23_25_task0/wind.zip"
+# adaptation_model_path = "models/wind/SAC/2026_11_13_11_23_25_task0/wind/phase2models/huston/checkpoint_3.th"
+path_to_weights = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping.zip"
+adaptation_model_path = "models/damping/damping/SAC/2026_11_05_12_49_44_task1/damping/phase2models/71/checkpoint_23.th"
 
 path_to_cfg = path_to_weights.replace("zip", "yaml")
 original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
