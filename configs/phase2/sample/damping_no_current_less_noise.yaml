@@ -1,0 +1,45 @@
+
+
+hpc:
+  partition: GPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/phase2/sample/damping_no_current_less_noise
+    job_name: sample_d
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    params: # Launch one training for each combination of parameters
+      path_to_models: ["models/damping/SAC/2026_11_18_20_47_00_task2/damping.zip"]
+      seeds: [2, 56, 3730, 58, 68]
+      path_to_store: ["data/sampled/damping_no_current_less_noise/damping_no_current_less_noise"]
+      time_steps: [1e6]
+      n_envs: [7]
+      no_wind: 0
+      no_current: 1
+      less_noise: 1
+      # lr: [0.001]
+    #   momentum: [0.9]
+    #   history_length: [50]
+    #   #kernel_size: [[[7, 5], [1, 5]], [[1, 5], [7, 5], [1, 5]], [[1, 5], [7, 5]]]
+    #   kernel_size: [[[1, 5], [7, 5], [1, 5]]]
+    #   mlp_net_size: [[64, 64]]
+    #   loss_function: ["cos"]
+
+
+
+  launcher:
+    kind: python
+    command: python -m src.PHASE2.sample_data
