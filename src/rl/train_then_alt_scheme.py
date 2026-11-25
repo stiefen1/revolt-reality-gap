@@ -219,7 +219,7 @@ if __name__ == "__main__":
     features_extractor_net_size = rl_cfg["custom_features_extraction"]["net_size"]
     features_extractor_latent_space_dim = rl_cfg["custom_features_extraction"]["latent_space_dim"]
     prv_info_bucket = ["rel_wind_uv", "time_constants", "wind_coef", "mass_matrix", "coriolis_matrix_no_munk_moment", "munk_moment", "damping_matrix", "thrust_power_coef"]
-    obs_space_full = cfg["observation_space"]
+    obs_space_full = env_cfg["observation_space"]
     observation_space_names_and_dim = {}
     count_full_dim = 0
     prv_info_dim = 0
@@ -277,7 +277,7 @@ if __name__ == "__main__":
 
     
     root_dir = pathlib.Path(__file__).parent.parent.parent # rl-afd directory
-
+    
     total_alternatings = 10
     time_step_per_phase = 50000
 
@@ -287,7 +287,8 @@ if __name__ == "__main__":
         #               FIRST FREEZE ACTOR, ONLY F.E
         #
         #
-        logger_path = os.path.join(root_dir, "logger/Alternating_Scheme/" + models_path + "/Alternating_A" + str(i))
+
+        logger_path = os.path.join(root_dir, "logger/AlternatingScheme/" + io_cfg["final_model_dir"], alg_cfg["name"], run_id, "_A"+str(i))
         new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
         model_phase3.set_logger(new_logger)
         checkpoint_callback = CheckpointCallback(
@@ -315,7 +316,7 @@ if __name__ == "__main__":
         #
         
         
-        logger_path = os.path.join(root_dir, "logger/Alternating_Scheme/" + models_path + "/Alternating_B" + str(i))
+        logger_path = os.path.join(root_dir, "logger/AlternatingScheme/" + io_cfg["final_model_dir"], alg_cfg["name"], run_id, "_B"+str(i))
         new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
         model_phase3.set_logger(new_logger)
         checkpoint_callback = CheckpointCallback(
