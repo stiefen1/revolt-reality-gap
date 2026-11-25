@@ -57,6 +57,7 @@ if __name__ == "__main__":
         time_steps = int(float(time_steps))
         no_wind = combo["no_wind"]
         no_current = combo["no_current"]
+        less_noise = combo["less_noise"]
     else:
         n_envs = 2
         path_to_store = "data/damping123"
