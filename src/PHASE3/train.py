@@ -7,7 +7,7 @@ import torch as th
 from stable_baselines3.sac import SAC
 from pathlib import Path
 import pathlib
-from src.PHASE3.phase3_env import Phase3TrajTrackingEnv
+from src.PHASE3.phase3_env import Phase3TrajTrackingEnv, PHASE3_SEED_OFFSET
 from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 from src.rl.configs import TrainCfg
@@ -58,6 +58,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
     env = gym.wrappers.FlattenObservation(env)
     model = SAC.load(os.path.join(Path.cwd(), path_to_weights), env=env, device=device)
     
+    rl_cfg = train_cfg.rl
     n_envs = rl_cfg.get("n_envs", 1)
     #Generate a new model with. history as observations.
     vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
@@ -65,7 +66,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
     env_phase3 = make_vec_env(
         Phase3TrajTrackingEnv,
         n_envs=n_envs,
-        seed=seed_cfg["global"],
+        seed=seed_cfg["global"] + PHASE3_SEED_OFFSET, # not the scenarios phase 1 was trained on
         vec_env_cls=vec_env_cls,
         env_kwargs={"cfg": train_cfg.env, "history_width":checkpoint["history_width"]}, 
         wrapper_class=gym.wrappers.FlattenObservation,
@@ -73,7 +74,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
 
 
     #Copy all the kwargs from src.rl.train
-    rl_cfg = train_cfg.rl
+    
     io_cfg = train_cfg.io
     features_extractor_net_size = rl_cfg["custom_features_extraction"]["net_size"]
     features_extractor_latent_space_dim = rl_cfg["custom_features_extraction"]["latent_space_dim"]
@@ -100,7 +101,8 @@ def start_phase_3_training(path_to_weights, checkpoint):
             "device":device,
             "phase":3,
             "checkpoint" : checkpoint
-        }
+        },
+        share_features_extractor=True
     )
 
 
@@ -112,6 +114,10 @@ def start_phase_3_training(path_to_weights, checkpoint):
     d = d | model.policy.state_dict()
 
     model_phase3.policy.load_state_dict(d)
+    #The entropy coeff is not part of the policy state_dict, so it is carried over separately.
+    if model.log_ent_coef is not None and model_phase3.log_ent_coef is not None:
+        with th.no_grad():
+            model_phase3.log_ent_coef.copy_(model.log_ent_coef)
     extractor = model_phase3.actor.features_extractor
     # extractor.load_adaptation_module(adaptation_model_path)
     extractor.phase = 3 #

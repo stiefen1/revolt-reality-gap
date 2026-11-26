@@ -28,7 +28,7 @@ if __name__ == "__main__":
     from stable_baselines3.common.logger import configure
     from datetime import datetime
     import os, pathlib, argparse
-    from src.PHASE3.phase3_env import Phase3TrajTrackingEnv
+    from src.PHASE3.phase3_env import Phase3TrajTrackingEnv, PHASE3_SEED_OFFSET
 
     ALGS: Dict[str, SAC.__class__ | PPO.__class__] = {"SAC": SAC, "PPO": PPO}
 
@@ -164,7 +164,8 @@ if __name__ == "__main__":
                 "observation_space_names_and_dim":observation_space_names_and_dim,
                 "prv_info_bucket":prv_info_bucket,
                 "device":device
-            }
+            },
+            share_features_extractor=True
         )
         policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     else: #If not => don't
@@ -281,7 +282,7 @@ if __name__ == "__main__":
     env = make_vec_env(
         Phase3TrajTrackingEnv,
         n_envs=n_envs,
-        seed=seed_cfg["global"],
+        seed=seed_cfg["global"] + PHASE3_SEED_OFFSET, # not the scenarios phase 1 was trained on
         vec_env_cls=vec_env_cls,
         env_kwargs={"cfg": cfg.env, "history_width":13}, 
         wrapper_class=gym.wrappers.FlattenObservation,
@@ -307,7 +308,8 @@ if __name__ == "__main__":
             "phase":3,
             "checkpoint": checkpoint,
             "load_model": False
-        }
+        },
+        share_features_extractor=True
     )
 
 
@@ -319,6 +321,10 @@ if __name__ == "__main__":
     d = d | model.policy.state_dict()
     
     model_phase3.policy.load_state_dict(d)
+    #The entropy coeff is not part of the policy state_dict, so it is carried over separately.
+    if model.log_ent_coef is not None and model_phase3.log_ent_coef is not None:
+        with th.no_grad():
+            model_phase3.log_ent_coef.copy_(model.log_ent_coef)
     extractor = model_phase3.actor.features_extractor
 
 

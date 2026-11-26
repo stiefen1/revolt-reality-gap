@@ -6,14 +6,19 @@ from typing import Dict, LiteralString, Optional, Tuple, List, Literal
 from src.PHASE3.fifo import Fifo
 from src.PHASE2.scale import scale3, calculate_input_data_2, calculate_input_data_hw_5
 
+# Added to the phase 1 seed, so that phase 3 does not replay the scenarios phase 1 was trained on
+PHASE3_SEED_OFFSET = 10_000_000
+
 class Phase3TrajTrackingEnv(TrajTrackingEnv):
     def __init__(self, cfg, history_width, render_mode = None, map_bounds = 25, initial_angle_range = (-180, 180), fault_params = (1, 1, 1, 1, 1, 1)):
         self.history_width = history_width
+        self.new_episode = False
         super().__init__(cfg, render_mode, map_bounds, initial_angle_range, fault_params)
     
     
     def reset(self, seed = None, options = None):
         self.h = Fifo(self.history_width, 50)
+        self.new_episode = True
         return super().reset(seed, options)
     
     # def _get_obs(self):
@@ -53,6 +58,10 @@ class Phase3TrajTrackingEnv(TrajTrackingEnv):
             Dict: Normalized observations 
         """
         # info = self._get_info()
+        if self.new_episode:
+            # No step has been taken yet: measure the initial state instead of reusing the last measurement of the previous episode
+            self.raw_meas = self.own_vessel.navigation.measure_states(self.own_vessel.states)
+            self.new_episode = False
         rm = self.raw_meas
         ts = self.own_vessel.states
         ee = self.own_vessel.navigation.prev["eta"]
@@ -95,5 +104,5 @@ class Phase3TrajTrackingEnv(TrajTrackingEnv):
                 ).astype(np.float32)
             }
             
-        out = out | {"history": np.flipud(self.h.get())} #This is flipped to align with phase 2 training.
+        out = out | {"history": np.flipud(self.h.get()).T} #This is flipped to align with phase 2 training.
         return out

@@ -15,7 +15,8 @@ import numpy as np, numpy.typing as npt, gymnasium as gym
 
 
 Q_REVOLT = np.diag([0.3**2, 0.3**2, 0, 0, 0, (0.4*np.pi/180)**2, 0.02**2, 0.02**2, 0, 0, 0, 15*np.pi/180/3600, *np.array(3*[np.pi/100]), *np.array(3*[1.0])]) / 100
-R_REVOLT = np.diag([1e-2, 1e-2, 0.2*np.pi/180, 5e-2, 5e-2, 5e-2, *np.array(3*[np.pi/100])])
+# Variances (std**2) of [north, east, yaw, u, v, r, azimuth 1-3], see the accuracies listed in NavigationRevolt
+R_REVOLT = np.diag([0.01**2, 0.01**2, (0.2*np.pi/180)**2, 0.05**2, 0.05**2, (0.05*np.pi/180)**2, *np.array(3*[(np.pi/100)**2])])
 
 R_WIND = np.diag([np.pi/5, 0.2])    # direction [rad], speed [m/s]
 R_CURRENT = np.diag([np.pi/20, 0.1]) # direction [rad], speed [m/s]
@@ -37,6 +38,7 @@ class NavigationRevolt(INavigation):
             dp_mode: bool = True,
             Q_se: Optional[np.ndarray] = Q_REVOLT,          # process noise     (state estimator)
             R_se: Optional[np.ndarray] = R_REVOLT,          # measurement noise (state estimator)
+            R_meas: np.ndarray = R_REVOLT,                  # measurement noise (covariance the measurements are drawn from)
             P0_se: np.ndarray = np.eye(18),                 # state covariance  (state estimator)
             seed: Optional[int] = None,
             sensors: Dict[str, ISensor] = {},
@@ -46,6 +48,7 @@ class NavigationRevolt(INavigation):
     ):
         self.vessel_params = vessel_params
         self.actuators_params = actuators_params
+        self.R_meas = R_meas
         self.state_estimator_params = {
             'Q': Q_se,
             'R': R_se,
@@ -70,7 +73,7 @@ class NavigationRevolt(INavigation):
         return self.state_estimator.dp_mode
 
     def measure_states(self, states: npt.NDArray) -> npt.NDArray:
-        noise = self.np_random.multivariate_normal(np.array(9*[0]), R_REVOLT)
+        noise = self.np_random.multivariate_normal(np.array(9*[0]), self.R_meas)
         noisy_states = np.array([states[0], states[1], states[5], states[6], states[7], states[11], *states[12:15]]) + noise
         return noisy_states
 

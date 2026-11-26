@@ -95,7 +95,7 @@ if(bool(combo)):
     k = [tuple([history_width, kkk[1]])]
     # k = [tuple([history_width, kk[1]]) for kk in kkk] #Bad code, 
     kernel_size = k
-    sss = combo["kernel_size"]
+    sss = combo["stride_size"]
     s = [tuple([history_width, sss[1]])]
     stride_size = s
     cnn_channel_size = combo["cnn_channel_size"]
@@ -168,6 +168,7 @@ else:
     cnn_channel_size = [32]
     mlp_net_size = [64, 64]
     lr = 0.001
+    experiment_name = "lenovo_stuff"
     
     
 
@@ -239,9 +240,9 @@ for epoch in range(epochs):
             'mlp_net_size' : mlp_net_size,
         }
         
-        th.save(checkpoint, phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".pth")
+        th.save(checkpoint, phase1_path[:-4] + "/phase2models/" + experiment_name+ task_id_str + "/checkpoint_" +str(i)+".pth")
         if(np.mean(test_loss) < best_running_score):
-            best_checkpoint = phase1_path[:-4] + "/phase2models/" + task_id_str + "/checkpoint_" +str(i)+".pth"
+            best_running_score = phase1_path[:-4] + "/phase2models/" + experiment_name+ task_id_str + "/checkpoint_" +str(i)+".pth"
             last_high_score = 0
         last_high_score += 1
         i+=1
@@ -268,4 +269,4 @@ pickle.dump(test_losses, open(phase1_path[:-4] + "/phase2models/" + experiment_n
 ##
 ##
 print("Going for phase 3 now")
-# start_phase_3_training(phase1_path, checkpoint)
+start_phase_3_training(phase1_path, checkpoint)

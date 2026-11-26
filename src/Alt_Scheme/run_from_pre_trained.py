@@ -87,7 +87,7 @@ if __name__ == "__main__":
         k = [tuple([history_width, kkk[1]])]
         # k = [tuple([history_width, kk[1]]) for kk in kkk] #Bad code, 
         kernel_size = k
-        sss = combo["kernel_size"]
+        sss = combo["stride_size"]
         s = [tuple([history_width, sss[1]])]
         stride_size = s
         cnn_channel_size = combo["cnn_channel_size"]

@@ -11,7 +11,7 @@ from python_vehicle_simulator.vehicles.revolt3 import ReVolt3, RevoltThrusterPar
 from src.utils.normalize import normalize
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from src.vessel.navigation import NavigationRevolt
+from src.vessel.navigation import NavigationRevolt, Q_REVOLT, R_REVOLT
 from src.rl.configs import EnvCfg
 from src.rl.wrapper import RLWrapper
 
@@ -74,7 +74,8 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
 
         self.raw_meas = np.zeros(6)
         
-        self.seed = 1 # Default value => 
+        self.seed = 0
+        self._episode_count = 0
         
         
         # Rendering 
@@ -96,10 +97,15 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         """
         # IMPORTANT: Must call this first to seed the random number generator
         super().reset(seed=seed, options=options)
-        # self.np_random, _ = gym.utils.seeding.np_random(seed) # type: ignore
+
+        if seed is not None:
+            self.seed = int(seed)
+            self._episode_count = 0
+        else:
+            self._episode_count += 1
+            self.seed = int(self.np_random.integers(2**32))
 
         # Sample scenario
-        # self.seed += 1 #we need this to induce randomeness. TODO shit code. 
         self.cfg.reset(self.seed)
         scenario = self.cfg(n=1)[0]
         odm = scenario["odm"]
@@ -229,24 +235,30 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                                *self.actuators_params.speed_max])
         
         self.own_vessel.reset(random=True, seed=self.seed, x_min=x_init_min, x_max=x_init_max)
-        self.own_vessel.reset()
+    
         self.prev_states = self.own_vessel.states.copy()
 
-        R_se = np.diag(odm["navigation"]["states"]["noise_covariance"]["value"])
+        nav_cfg = odm["navigation"]["states"]
+        R_se = np.diag(nav_cfg["noise_covariance"]["value"])
+        # Configs saved before these keys existed fall back to the defaults
+        R_meas = np.diag(nav_cfg["measurement_noise_covariance"]["value"]) if "measurement_noise_covariance" in nav_cfg else R_REVOLT
+        Q_se = np.diag(nav_cfg["process_noise_covariance"]["value"]) if "process_noise_covariance" in nav_cfg else Q_REVOLT
 
     
         self.own_vessel.navigation=NavigationRevolt(
                                         self.own_vessel.states,
                                         dt=self.dt,
-                                        seed=seed,
+                                        seed=self.seed,
+                                        Q_se=Q_se,
                                         R_se=R_se,
+                                        R_meas=R_meas,
                                         dp_mode=self.dp_mode,
                                         actuators_params=self.actuators_params_navigation,
                                         vessel_params=self.vessel_params_navigation
                                     )
 
         
-        self.sample_new_path(smooth_radius=odm["guidance"]["smooth_radius"], seed=seed)
+        self.sample_new_path(smooth_radius=odm["guidance"]["smooth_radius"], seed=self.seed)
         self.init_target_speeds(odm["vessel"]["target_speed"]["value"])
         self.update_target_speed()
 
@@ -259,7 +271,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_norm=wind_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
-            seed=seed
+            seed=self.seed
         )
 
         self.current = Current(
@@ -270,7 +282,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
             attraction_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["attraction"],
             amplitude_norm=current_cfg["speed"]["ornstein_uhlenbeck"]["amplitude"],
             dt=self.dt,
-            seed=seed
+            seed=self.seed
         )
 
         self.action_ = np.array([0,0,0,0])
@@ -466,6 +478,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
                 ).astype(np.float32)
             }
         return out
+    
 
     def init_observation_space(self) -> None:
         """
@@ -508,14 +521,12 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         estimated_eta = self.own_vessel.navigation.prev["eta"] #North, East, Down, roll, pitch, yaw
         estimated_nu = self.own_vessel.navigation.prev["nu"] #u, v, r, roll_rate, pitch_rate, yaw_rate
         
-        obs = self._get_obs()
         return {
             "AE" : {"d": d, "se":se, "p":p}, # Absolute error, distance and speed
             "NEY" : ney,
             "UVR" : uvr,
             "Est_ETA" : estimated_eta,
             "Est_NU": estimated_nu,
-            "OBS": obs,
             "Raw_Meas": self.raw_meas,
             "True_states": self.own_vessel.states,
             "Current": self.own_vessel.navigation.prev["current"],

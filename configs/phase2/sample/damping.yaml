@@ -23,7 +23,7 @@ hpc:
     enabled: true
     params: # Launch one training for each combination of parameters
       path_to_models: ["models/damping/SAC/2026_11_18_20_47_00_task2/damping.zip"]
-      seeds: [2, 56, 3730, 58, 68]
+      seeds: [2, 56, 3730, 158, 68]
       path_to_store: ["data/sampled/damping/damping"]
       time_steps: [1e6]
       n_envs: [7]

@@ -114,8 +114,9 @@ if __name__ == "__main__":
     print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__})")
 
     # save NN weights at a given frequency
+    # save_freq is given in timesteps, but the callback counts vec-env steps (n_envs timesteps each)
     checkpoint_callback = CheckpointCallback(
-        save_freq=checkpoints_cfg.pop("save_freq"),
+        save_freq=max(checkpoints_cfg.pop("save_freq") // n_envs, 1),
         save_path=checkpoints_path,
         name_prefix=name_prefix
     )
@@ -163,7 +164,8 @@ if __name__ == "__main__":
                 "observation_space_names_and_dim":observation_space_names_and_dim,
                 "prv_info_bucket":prv_info_bucket,
                 "device":device
-            }
+            },
+            share_features_extractor=True
         )
         policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     else: #If not => don't
@@ -179,6 +181,7 @@ if __name__ == "__main__":
             rl_cfg["policy"]["type"],
             env,
             verbose=1,
+            seed=seed_cfg["global"],
             tensorboard_log=tensorboard_path,
             policy_kwargs=policy_kwargs, 
             device=device,

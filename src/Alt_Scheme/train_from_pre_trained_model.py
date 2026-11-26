@@ -7,7 +7,7 @@ import torch as th
 from stable_baselines3.sac import SAC
 from pathlib import Path
 import pathlib
-from src.PHASE3.phase3_env import Phase3TrajTrackingEnv
+from src.PHASE3.phase3_env import Phase3TrajTrackingEnv, PHASE3_SEED_OFFSET
 from src.rl.env import TrajTrackingEnv
 from src.rl.configs import EnvCfg
 from src.rl.configs import TrainCfg
@@ -104,7 +104,7 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
     env_phase3 = make_vec_env(
         Phase3TrajTrackingEnv,
         n_envs=n_envs,
-        seed=seed_cfg["global"],
+        seed=seed_cfg["global"] + PHASE3_SEED_OFFSET, # not the scenarios phase 1 was trained on
         vec_env_cls=vec_env_cls,
         env_kwargs={"cfg": train_cfg.env, "history_width":checkpoint["history_width"]}, 
         wrapper_class=gym.wrappers.FlattenObservation,
@@ -118,6 +118,10 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
     d = d | model.policy.state_dict()
 
     model_phase3.policy.load_state_dict(d)
+    #The entropy coeff is not part of the policy state_dict, so it is carried over separately.
+    if model.log_ent_coef is not None and model_phase3.log_ent_coef is not None:
+        with th.no_grad():
+            model_phase3.log_ent_coef.copy_(model.log_ent_coef)
     extractor = model_phase3.actor.features_extractor
     # extractor.load_adaptation_module(adaptation_model_path)
     extractor.phase = 3 #
@@ -196,7 +200,7 @@ def start_phase_alternating_training(path_to_weights, checkpoint, total_alternat
             save_path=path_to_weights[:-4] + "/Alternating_Scheme/checkpoint_B" + str(i),
             name_prefix= "huan"
         )
-        for param in model.actor.parameters():
+        for param in model_phase3.actor.parameters():
             param.requires_grad = True
         for param in model_phase3.actor.features_extractor.parameters():
             param.requires_grad = False

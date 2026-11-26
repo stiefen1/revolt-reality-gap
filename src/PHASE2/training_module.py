@@ -20,6 +20,21 @@ from stable_baselines3.sac import SAC
 from pathlib import Path
 
 
+def window_labels(b, n_steps, history_length):
+    """Label for each window a[i:i+history_length]: the privileged info at the window's newest step.
+
+    Accepts per-step labels, (n_steps, 1, d) or (n_steps, d), and the older
+    one-label-per-episode format, (1, d). Returns (n_steps - history_length, d).
+    """
+    b = np.asarray(b)
+    b = b.reshape(-1, b.shape[-1])
+    n_windows = max(n_steps - history_length, 0)
+    if b.shape[0] == n_steps:
+        return b[history_length - 1:history_length - 1 + n_windows]
+    if b.shape[0] == 1:
+        return np.repeat(b, n_windows, axis=0)
+    raise ValueError(f"Got {b.shape[0]} labels for an episode of {n_steps} steps, expected 1 or {n_steps}")
+
 
 class TrainingModule:
     def __init__(self,
@@ -99,9 +114,9 @@ class TrainingModule:
                 if(self.input_type == 2):
                     training_data.append(np.stack([scale3(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))  
                 if(self.input_type == 3):
-                    training_data.append(np.stack([calculate_input_data_hw_5(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))  
+                    training_data.append(np.stack([calculate_input_data_hw_5(scale3(a[i:i+self.mhistory_length, :], min_, max_))[:, 3:].T]))  
 
-                training_labels.append(b[0])  #TODO
+            training_labels.extend(window_labels(b, a.shape[0], self.mhistory_length))
         for l in loaded_test:
             a,b = l
             for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
@@ -110,7 +125,7 @@ class TrainingModule:
                 if(self.input_type == 2):
                     test_data.append(np.stack([scale3(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))           
 
-                test_labels.append(b[0])
+            test_labels.extend(window_labels(b, a.shape[0], self.mhistory_length))
 
             
         # print("done loading data")
@@ -199,6 +214,7 @@ class TrainingModule:
                 y_true = self.extractor.ann(batch_labels_training).detach()
                 # print(outputs_training[0:10])
                 # print("output ", y_true[0:10])
+                assert outputs_training.shape == y_true.shape, f"prediction {tuple(outputs_training.shape)} vs target {tuple(y_true.shape)}"
                 loss = self.criterion(outputs_training, y_true)
                 pred_training.append(outputs_training)
                 true_training.append(y_true)
@@ -234,6 +250,7 @@ class TrainingModule:
                 y_true = self.extractor.ann(batch_labels).detach()
                 pred_test.append(outputs)
                 true_test.append(y_true)
+                assert outputs.shape == y_true.shape, f"prediction {tuple(outputs.shape)} vs target {tuple(y_true.shape)}"
                 loss = self.criterion(outputs, y_true)
                 test_loss.append(loss.item())
                 s.append(loss.item())

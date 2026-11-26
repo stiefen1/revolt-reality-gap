@@ -42,7 +42,7 @@ rl:
       gradient_steps: 1
       
   n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 3e6      # 3e6
+  total_timesteps: 5e5      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -77,8 +77,8 @@ hpc:
     enabled: true
     params: # Launch one training for each combination of parameters
       rl.alg.hyperparams.learning_rate: [0.004] 
-      rl.custom_features_extraction.latent_space_dim: [1, 2, 3, 4, 8]
-      rl.custom_features_extraction.net_size: [[32, 32]]
+      rl.custom_features_extraction.latent_space_dim: [3]
+      rl.custom_features_extraction.net_size: [[32, 32], [32], []]
       env.wpts_space_multiplicator: [3]
 
   launcher:
@@ -128,7 +128,7 @@ env: # Configuration of training environment
     #coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
     #munk_moment: [[37], [50]]
     damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
-    #thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
+    #thrust_power_coef: [[0.00225, 0.00225], [0.00275, 0.00275]] #Also known as k_pos
 
 
 
@@ -165,14 +165,14 @@ env: # Configuration of training environment
             - 10.0
         k_pos:
           used: 0
-          min: 
-            - 0.001
-            - 0.001
-            - 0.001
-          max: 
-            - 0.002
-            - 0.002
-            - 0.002
+          min:
+            - 0.00225
+            - 0.00225
+            - 0.00225
+          max:
+            - 0.00275
+            - 0.00275
+            - 0.00275
       hull:
         volume:
           used: 0
@@ -305,27 +305,89 @@ env: # Configuration of training environment
 
     navigation:
       states:
-        noise_covariance:
+        noise_covariance: # Measurement noise covariance R (diagonal) assumed by the EKF: the nominal variances (std^2)
           min:
-            - 1e-3
-            - 1e-3
-            - 0.00035
-            - 5e-3
-            - 5e-3
-            - 5e-3
-            - 0.00314159
-            - 0.00314159
-            - 0.00314159
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
           max:
-            - 1e-2
-            - 1e-2
-            - 0.0035
-            - 5e-2
-            - 5e-2
-            - 5e-2
-            - 0.0314159
-            - 0.0314159
-            - 0.0314159
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
+        # Variances (std^2) the simulated measurements are drawn from, sampled uniformly in [min, max] at each reset. Same values as noise_covariance.
+        measurement_noise_covariance:
+          min:
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
+          max:
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
+        # Process noise covariance Q (diagonal) of the EKF, sampled uniformly in [min, max] at each reset. Measured states use the same variances as noise_covariance. Previous values: configs/old_q_values.yaml
+        process_noise_covariance:
+          min:
+            - 1.0e-4            # north             (0.01 m)^2
+            - 1.0e-4            # east              (0.01 m)^2
+            - 0.0               # down
+            - 0.0               # roll
+            - 0.0               # pitch
+            - 1.2184696791e-5   # yaw               (0.2 deg)^2
+            - 2.5e-3            # u                 (0.05 m/s)^2
+            - 2.5e-3            # v                 (0.05 m/s)^2
+            - 0.0               # w
+            - 0.0               # p
+            - 0.0               # q
+            - 7.6154354947e-7   # r                 (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3         (1.8 deg)^2
+            - 1.0e-2            # thruster speed 1  not measured
+            - 1.0e-2            # thruster speed 2  not measured
+            - 1.0e-2            # thruster speed 3  not measured
+          max:
+            - 1.0e-4            # north             (0.01 m)^2
+            - 1.0e-4            # east              (0.01 m)^2
+            - 0.0               # down
+            - 0.0               # roll
+            - 0.0               # pitch
+            - 1.2184696791e-5   # yaw               (0.2 deg)^2
+            - 2.5e-3            # u                 (0.05 m/s)^2
+            - 2.5e-3            # v                 (0.05 m/s)^2
+            - 0.0               # w
+            - 0.0               # p
+            - 0.0               # q
+            - 7.6154354947e-7   # r                 (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3         (1.8 deg)^2
+            - 1.0e-2            # thruster speed 1  not measured
+            - 1.0e-2            # thruster speed 2  not measured
+            - 1.0e-2            # thruster speed 3  not measured
 
     wind:
       angle:

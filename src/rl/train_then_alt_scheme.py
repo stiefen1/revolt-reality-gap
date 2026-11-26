@@ -28,7 +28,7 @@ if __name__ == "__main__":
     from stable_baselines3.common.logger import configure
     from datetime import datetime
     import os, pathlib, argparse
-    from src.PHASE3.phase3_env import Phase3TrajTrackingEnv
+    from src.PHASE3.phase3_env import Phase3TrajTrackingEnv, PHASE3_SEED_OFFSET
 
     ALGS: Dict[str, SAC.__class__ | PPO.__class__] = {"SAC": SAC, "PPO": PPO}
 
@@ -115,8 +115,9 @@ if __name__ == "__main__":
     print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__})")
 
     # save NN weights at a given frequency
+    # save_freq is given in timesteps, but the callback counts vec-env steps (n_envs timesteps each)
     checkpoint_callback = CheckpointCallback(
-        save_freq=checkpoints_cfg.pop("save_freq"),
+        save_freq=max(checkpoints_cfg.pop("save_freq") // n_envs, 1),
         save_path=checkpoints_path,
         name_prefix=name_prefix
     )
@@ -153,6 +154,12 @@ if __name__ == "__main__":
             prv_info_dim += len(v[0])
     observation_space_ordinary_dim = count_full_dim - prv_info_dim
     print("obs names, and dims ", observation_space_names_and_dim)
+    # Fail here rather than after phase 1: the alternating scheme needs SAC and a privileged-information extractor
+    if alg_cfg["name"] != "SAC" or prv_info_dim == 0:
+        raise ValueError(
+            f"train_then_alt_scheme needs alg SAC and privileged information in env.observation_space "
+            f"(got alg={alg_cfg['name']}, prv_info_dim={prv_info_dim}). Use src.rl.train for this config."
+        )
     if(prv_info_dim != 0): # If we have prv info => create the feature extractor
         custom_extractor_kwargs = dict(
             features_extractor_class=CustomFeatureExtraction,
@@ -164,7 +171,8 @@ if __name__ == "__main__":
                 "observation_space_names_and_dim":observation_space_names_and_dim,
                 "prv_info_bucket":prv_info_bucket,
                 "device":device
-            }
+            },
+            share_features_extractor=True
         )
         policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     else: #If not => don't
@@ -180,6 +188,7 @@ if __name__ == "__main__":
             rl_cfg["policy"]["type"],
             env,
             verbose=1,
+            seed=seed_cfg["global"],
             tensorboard_log=tensorboard_path,
             policy_kwargs=policy_kwargs, 
             device=device,
@@ -196,6 +205,7 @@ if __name__ == "__main__":
 
     # Save NN weights
     model.save(models_path)
+    env.close() # phase 1 workers are not needed anymore
     
 
     
@@ -246,11 +256,14 @@ if __name__ == "__main__":
         share_features_extractor=True
     )
     
+    # Phase 3 must not replay the scenarios phase 1 was trained on.
+    # SAC re-seeds the env workers with its own seed, so the env and the model get the same offset seed.
+    seed_phase3 = seed_cfg["global"] + PHASE3_SEED_OFFSET
     vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
     env_phase3 = make_vec_env(
         Phase3TrajTrackingEnv,
         n_envs=n_envs,
-        seed=seed_cfg["global"],
+        seed=seed_phase3,
         vec_env_cls=vec_env_cls,
         env_kwargs={"cfg": cfg.env, "history_width":checkpoint["history_width"]}, 
         wrapper_class=gym.wrappers.FlattenObservation,
@@ -259,11 +272,23 @@ if __name__ == "__main__":
 
     policy_kwargs = rl_cfg["policy"]["kwargs"] | custom_extractor_kwargs
     alg_cfg = rl_cfg["alg"]
-    model_phase3 = SAC(rl_cfg["policy"]["type"], env_phase3, verbose=1, policy_kwargs=policy_kwargs, device=device, **alg_cfg.get("hyperparams", {}))
+    model_phase3 = SAC(
+        rl_cfg["policy"]["type"],
+        env_phase3,
+        verbose=1,
+        seed=seed_phase3,
+        policy_kwargs=policy_kwargs,
+        device=device,
+        **alg_cfg.get("hyperparams", {})
+    )
     d = {k: v for k, v in model_phase3.policy.state_dict().items() if "adaptation_net1" in k}
     d = d | model.policy.state_dict()
 
     model_phase3.policy.load_state_dict(d)
+    #The entropy coeff is not part of the policy state_dict, so it is carried over separately.
+    if model.log_ent_coef is not None and model_phase3.log_ent_coef is not None:
+        with th.no_grad():
+            model_phase3.log_ent_coef.copy_(model.log_ent_coef)
     extractor = model_phase3.actor.features_extractor
     # extractor.load_adaptation_module(adaptation_model_path)
     extractor.phase = 3 #
@@ -280,6 +305,7 @@ if __name__ == "__main__":
 
     total_alternatings = 10
     time_step_per_phase = 50000
+    alt_save_freq = max(10000 // n_envs, 1) # 10 000 timesteps, the callback counts vec-env steps
 
     for i in range(total_alternatings):
         
@@ -292,7 +318,7 @@ if __name__ == "__main__":
         new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
         model_phase3.set_logger(new_logger)
         checkpoint_callback = CheckpointCallback(
-            save_freq=10000,
+            save_freq=alt_save_freq,
             save_path=models_path + "/Alternating_Scheme/checkpoint_A" + str(i),
             name_prefix= "huan"
         )
@@ -306,6 +332,9 @@ if __name__ == "__main__":
             callback=checkpoint_callback,
             log_interval=io_cfg["logging"]["interval"]
         )
+        # Every learn() restarts its timestep counter. The replay buffer is filled from here on,
+        # so skip the random-action warm-up in the following stages.
+        model_phase3.learning_starts = 0
 
         
         
@@ -320,13 +349,13 @@ if __name__ == "__main__":
         new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
         model_phase3.set_logger(new_logger)
         checkpoint_callback = CheckpointCallback(
-            save_freq=10000,
+            save_freq=alt_save_freq,
             save_path=models_path + "/Alternating_Scheme/checkpoint_B" + str(i),
             name_prefix= "huan"
         )
-        for param in model.actor.parameters():
+        for param in model_phase3.actor.parameters():
             param.requires_grad = True
-        for param in model.actor.features_extractor.parameters():
+        for param in model_phase3.actor.features_extractor.parameters():
             param.requires_grad = False
         model_phase3.learn(#Only train rest of actor.
             total_timesteps=time_step_per_phase,

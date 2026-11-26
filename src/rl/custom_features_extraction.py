@@ -45,29 +45,26 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         #           Stack layers based on input    
         #
         layers = []
-        layer_0 = nn.Sequential(
-            nn.Linear(prv_info_dim, net_size[0]),
-            nn.LeakyReLU()
-        )
-        layers.append(layer_0)
-        n_out = net_size[0]
-        for n_ in net_size[1:]:
-            n_in, n_out = n_out, n_
+        n_out = prv_info_dim
+
+        for n_ in net_size:
             layer_ = nn.Sequential(
-                        nn.Linear(n_in, n_out),
-                        nn.LeakyReLU()
-                    )
+                nn.Linear(n_out, n_),
+                nn.LeakyReLU()
+            )
             layers.append(layer_)
-        
-        layers.append(nn.Linear(n_out, latent_space_dim)) #truncate it down to the latent space
-        layers.append(nn.Tanh())
+            n_out = n_
+
+        layers.append(nn.Linear(n_out, latent_space_dim))
+
+        if len(net_size) > 0:
+            layers.append(nn.Tanh())
+
         self.ann = nn.Sequential(*layers)
         
         self.phase = phase
         print("init phase", self.phase)
         self.most_recent_pred_privledged_info_encoded = th.tensor(np.stack([np.zeros(latent_space_dim)]), dtype=th.float32)
-        d = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
-        self.device = d
         
         
         
@@ -105,7 +102,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
     
     def get_normal_obs(self, observations: th.Tensor) -> th.Tensor:
         
-        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(observations.device)
         i = 0
         for k, v in self.observation_space_names_and_dim.items():
             if k not in self.prv_info_bucket:
@@ -116,7 +113,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         return normal_obs 
     
     def get_prv_info(self, observations: th.Tensor) -> th.Tensor:
-        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(observations.device)
         i = 0
         for k, v in self.observation_space_names_and_dim.items():
             if k not in self.prv_info_bucket:
@@ -129,7 +126,7 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         return prv_obs
     
     def get_enc_prv_info(self, observations: th.Tensor) -> th.Tensor:
-        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(observations.device)
         i = 0
         for k, v in self.observation_space_names_and_dim.items():
             if k not in self.prv_info_bucket:
@@ -154,8 +151,8 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
         To the policy and actor net.
         
         """
-        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
-        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(self.device)
+        normal_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(observations.device)
+        prv_obs = th.empty((observations.shape[0], 0), dtype=th.float32).to(observations.device)
         i = 0
         for k, v in self.observation_space_names_and_dim.items():
             if k not in self.prv_info_bucket:

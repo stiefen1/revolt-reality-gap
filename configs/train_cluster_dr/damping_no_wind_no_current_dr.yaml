@@ -12,24 +12,25 @@ config:
 
 project:
   mode: train
-  experiment_name: vanilla
+  experiment_name: damping_no_wind_no_current_dr
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/vanilla/
+  final_model_dir: models/damping_no_wind_no_current_dr/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/vanilla/
+    dir: checkpoints/damping_no_wind_no_current_dr/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/vanilla/
+    dir: tb_logs/damping_no_wind_no_current_dr/
     interval: 1
   logger:
-    dir: vanilla/
+    dir: damping_no_wind_no_current_dr/
+
 rl:
   alg:
     name: SAC                  # SAC | PPO
@@ -41,7 +42,7 @@ rl:
       gradient_steps: 1
       
   n_envs: 8                 # parallel rollout workers — set to (cpus_per_task - 1) on HPC
-  total_timesteps: 3e6      # 3e6
+  total_timesteps: 5e5      # 3e6
   resume_from: null
   policy: 
     type: MlpPolicy         # MlpPolicy | CnnPolicy | MultiInputPolicy
@@ -64,8 +65,8 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/vanilla/
-    job_name: demo_array
+    output_dir: slurm_files/damping_no_wind_no_current_dr/
+    job_name: damping_no_wind_no_current_dr
 
   environment:
     modules:
@@ -75,12 +76,11 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      rl.alg.hyperparams.learning_rate: [0.004]
-      env.wpts_space_multiplicator: [3]
+      rl.alg.hyperparams.learning_rate: [0.004] 
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster/vanilla.yaml
+    command: python -m src.rl.train -c configs/train_cluster_dr/damping_no_wind_no_current_dr.yaml
 
 env: # Configuration of training environment
   dt: 0.2
@@ -124,8 +124,8 @@ env: # Configuration of training environment
     #mass_matrix: [[230, 275, 6, 266.42], [293, 340, 36.5, 393]] #mass-X_u_dot, mass-Y_v_dot, mass*xg-Y_r_dot, Iz - N_v_dot
     #coriolis_matrix_no_munk_moment: [[235, 45], [293, 83.5]] #(m - X_u_dot), (mxg - Y_v_dot)
     #munk_moment: [[37], [50]]
-    #damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
-    #thrust_power_coef: [[0.001, 0.001, 0.001], [0.002, 0.002, 0.002]] #Also known as k_pos
+    # damping_matrix: [[-55.7, -661.6, -91.4, -91.4, -295], [-45.6, -541.3, -74.7, -74.7, -241.4]]
+    #thrust_power_coef: [[0.00225, 0.00225], [0.00275, 0.00275]] #Also known as k_pos
 
 
 
@@ -162,14 +162,14 @@ env: # Configuration of training environment
             - 10.0
         k_pos:
           used: 0
-          min: 
-            - 0.001
-            - 0.001
-            - 0.001
-          max: 
-            - 0.002
-            - 0.002
-            - 0.002
+          min:
+            - 0.00225
+            - 0.00225
+            - 0.00225
+          max:
+            - 0.00275
+            - 0.00275
+            - 0.00275
       hull:
         volume:
           used: 0
@@ -229,39 +229,39 @@ env: # Configuration of training environment
             - 0.1
       HydrodynamicParameters: #Se parameters.txt
         X_u_dot: #-6.94991
-          used: 1
+          used: 0
           min: -8.0
           max: -5.0
         Y_v_dot: #-49.5
-          used: 1
+          used: 0
           min: -55.0
           max: -45.0
         Y_r_dot: #-7
-          used: 1
+          used: 0
           min: -8.0
           max: -6.0
         N_v_dot:
-          used: 1
+          used: 0
           min: -28.0
           max: -20.0
         X_u: #-91
-          used: 0
+          used: 1
           min: -55.7
           max: -45.6
         Y_v:
-          used: 0
+          used: 1
           min: -661.6
           max: -541.3
         Y_r:
-          used: 0
+          used: 1
           min: -91.4
           max: -74.7
         N_v:
-          used: 0
+          used: 1
           min: -91.4
           max: -74.7
         N_r:
-          used: 0
+          used: 1
           min: -295.0
           max: -241.4
 
@@ -302,52 +302,114 @@ env: # Configuration of training environment
 
     navigation:
       states:
-        noise_covariance:
+        noise_covariance: # Measurement noise covariance R (diagonal) assumed by the EKF: the nominal variances (std^2)
           min:
-            - 1e-3
-            - 1e-3
-            - 0.00035
-            - 5e-3
-            - 5e-3
-            - 5e-3
-            - 0.00314159
-            - 0.00314159
-            - 0.00314159
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
           max:
-            - 1e-2
-            - 1e-2
-            - 0.0035
-            - 5e-2
-            - 5e-2
-            - 5e-2
-            - 0.0314159
-            - 0.0314159
-            - 0.0314159
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
+        # Variances (std^2) the simulated measurements are drawn from, sampled uniformly in [min, max] at each reset. Same values as noise_covariance.
+        measurement_noise_covariance:
+          min:
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
+          max:
+            - 1.0e-4            # north      (0.01 m)^2
+            - 1.0e-4            # east       (0.01 m)^2
+            - 1.2184696791e-5   # yaw        (0.2 deg)^2
+            - 2.5e-3            # u          (0.05 m/s)^2
+            - 2.5e-3            # v          (0.05 m/s)^2
+            - 7.6154354947e-7   # r          (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2  (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3  (1.8 deg)^2
+        # Process noise covariance Q (diagonal) of the EKF, sampled uniformly in [min, max] at each reset. Measured states use the same variances as noise_covariance. Previous values: configs/old_q_values.yaml
+        process_noise_covariance:
+          min:
+            - 1.0e-4            # north             (0.01 m)^2
+            - 1.0e-4            # east              (0.01 m)^2
+            - 0.0               # down
+            - 0.0               # roll
+            - 0.0               # pitch
+            - 1.2184696791e-5   # yaw               (0.2 deg)^2
+            - 2.5e-3            # u                 (0.05 m/s)^2
+            - 2.5e-3            # v                 (0.05 m/s)^2
+            - 0.0               # w
+            - 0.0               # p
+            - 0.0               # q
+            - 7.6154354947e-7   # r                 (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3         (1.8 deg)^2
+            - 1.0e-2            # thruster speed 1  not measured
+            - 1.0e-2            # thruster speed 2  not measured
+            - 1.0e-2            # thruster speed 3  not measured
+          max:
+            - 1.0e-4            # north             (0.01 m)^2
+            - 1.0e-4            # east              (0.01 m)^2
+            - 0.0               # down
+            - 0.0               # roll
+            - 0.0               # pitch
+            - 1.2184696791e-5   # yaw               (0.2 deg)^2
+            - 2.5e-3            # u                 (0.05 m/s)^2
+            - 2.5e-3            # v                 (0.05 m/s)^2
+            - 0.0               # w
+            - 0.0               # p
+            - 0.0               # q
+            - 7.6154354947e-7   # r                 (0.05 deg/s)^2
+            - 9.8696044011e-4   # azimuth 1         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 2         (1.8 deg)^2
+            - 9.8696044011e-4   # azimuth 3         (1.8 deg)^2
+            - 1.0e-2            # thruster speed 1  not measured
+            - 1.0e-2            # thruster speed 2  not measured
+            - 1.0e-2            # thruster speed 3  not measured
 
     wind:
       angle:
-        min: -3.14159
-        max: 3.14159
+        min: -0.0
+        max: 0.0
         ornstein_uhlenbeck:
-          attraction: 0.03
-          amplitude: 0.05
+          attraction: 0.0
+          amplitude: 0.0
       speed:
         min: 0.0
-        max: 5.0
+        max: 0.0
         ornstein_uhlenbeck:
-          attraction: 0.03
-          amplitude: 0.1
+          attraction: 0.0
+          amplitude: 0.0
 
     current:
       angle:
-        min: -3.14159
-        max: 3.14159
+        min: -0.0
+        max: 0.0
         ornstein_uhlenbeck:
-          attraction: 0.03
-          amplitude: 0.01
+          attraction: 0.0
+          amplitude: 0.0
       speed:
         min: 0.0
-        max: 0.1
+        max: 0.0
         ornstein_uhlenbeck:
-          attraction: 0.01
-          amplitude: 0.1
+          attraction: 0.0
+          amplitude: 0.0

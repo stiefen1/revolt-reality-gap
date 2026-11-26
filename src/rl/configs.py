@@ -5,7 +5,7 @@ from src.utils.configs import load_config
 from src.utils.random import set_seed
 from src.utils.node import sample_node
 
-import numpy as np, json, yaml
+import numpy as np, json, yaml, os
 
 class EnvCfg:
     cfg: Dict
@@ -30,13 +30,14 @@ class EnvCfg:
 
         if seed is not None:
             self.base_seed = seed
+            self.rng = np.random.default_rng(seed)
 
-        # scenario seed is incremented when a new scenario is being generated
-        self.scenario_seed = self.base_seed
+        # __call__ advances this before generating each scenario.
+        self.scenario_seed = self.base_seed - 1
         
     def sample_scenario(self, seed: int) -> Dict:
-        # rng = np.random.default_rng(seed)
-        return sample_node(self.rng, self.cfg)
+        rng = np.random.default_rng(seed)
+        return sample_node(rng, self.cfg)
 
     def __getitem__(self, item: Any) -> Any:
         return self.cfg[item]

@@ -57,7 +57,6 @@ if __name__ == "__main__":
         time_steps = int(float(time_steps))
         no_wind = combo["no_wind"]
         no_current = combo["no_current"]
-        less_noise = combo["less_noise"]
     else:
         n_envs = 2
         path_to_store = "data/damping123"
@@ -66,7 +65,6 @@ if __name__ == "__main__":
         time_steps = int(1e6)
         no_wind = True
         no_current = True
-        less_noise = 1
 
         
     path_to_cfg = path_to_weights.replace("zip", "yaml")
@@ -103,17 +101,19 @@ if __name__ == "__main__":
         cfg["odm"]["current"]["speed"]["max"] = 0.0
         cfg["odm"]["current"]["speed"]["ornstein_uhlenbeck"]["attraction"] = 0.0
         cfg["odm"]["current"]["speed"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
-    if less_noise:
-        cfg["odm"]["navigation"]["states"]["noise_covariance"]["max"] = cfg["odm"]["navigation"]["states"]["noise_covariance"]["min"]
-        
 
 
 
-    env = TrajTrackingEnv(
-        cfg,
-        render_mode="human",
+    vec_env_cls = SubprocVecEnv if n_envs > 1 else DummyVecEnv
+    env = make_vec_env(
+        TrajTrackingEnv,
+        n_envs=n_envs,
+        seed=seed,
+        vec_env_cls=vec_env_cls,
+        env_kwargs={"cfg": cfg},
+        wrapper_class=gym.wrappers.FlattenObservation,
     )
-    env = gym.wrappers.FlattenObservation(env)
+    print(f"Vectorized env: {n_envs} workers ({vec_env_cls.__name__})")
 
 
     device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
@@ -123,34 +123,41 @@ if __name__ == "__main__":
     extractor = model.actor.features_extractor
 
 
-    obs, info = env.reset()
-    history = []
+    obs = env.reset()
+    history = [[] for _ in range(n_envs)]
     dataset = []
-    labels = []
-    for i in range(time_steps):
-        action, states = model.predict(obs, deterministic=True)
-        obs, reward, terminated, truncated, info = env.step(action)
-        angles = np.take(info["True_states"], [12, 13])
-        thruster_speeds = np.take(info["True_states"], [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
-        rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
+    labels = [[] for _ in range(n_envs)]
+    # Each step yields one sample per env, so time_steps stays the total number of samples
+    dump_every = max(1, 10000 // n_envs)
+    for i in range(time_steps // n_envs):
+        actions, states = model.predict(obs, deterministic=True)
+        obs, rewards, dones, infos = env.step(actions)
+        for e in range(n_envs):
+            info = infos[e]
+            action = actions[e]
+            angles = np.take(info["True_states"], [12, 13])
+            thruster_speeds = np.take(info["True_states"], [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
+            rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
 
-        
-        
-        history.append(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  *thruster_speeds, *angles, *rel_current, *action]))
-        # history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles))]))
-        obs_tensor = th.tensor(np.array([obs])).to(device)
-        labels.append(extractor.get_prv_info(obs_tensor).numpy(force=True).copy()) #usefull, when wind is included as prv info.
+            
+            
+            history[e].append(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  *thruster_speeds, *angles, *rel_current, *action]))
+            # history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles))]))
+            # A finished env has already been reset by the VecEnv, its last observation is in the info
+            last_obs = info["terminal_observation"] if dones[e] else obs[e]
+            obs_tensor = th.tensor(np.array([last_obs])).to(device)
+            labels[e].append(extractor.get_prv_info(obs_tensor).numpy(force=True).copy()) #usefull, when wind is included as prv info.
         
         # env.render()
         
         
-        if((i+1)%10000==0):
+        if((i+1)%dump_every==0):
             pickle.dump(dataset, open(path_to_store+str(seed)+"/datapackagee_"+str(i)+"__seed_"+str(seed)+".pkl", "wb"))
             print("Dumping i = ", i)
             dataset = []
-        if terminated or truncated:
-            obs, info = env.reset()
-            dataset.append([np.array(history).copy(), np.array(labels).copy()])
-            history = []
-            labels = []
+        for e in range(n_envs):
+            if dones[e]:
+                dataset.append([np.array(history[e]).copy(), np.array(labels[e]).copy()])
+                history[e] = []
+                labels[e] = []
 

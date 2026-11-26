@@ -68,6 +68,8 @@ def benchmark_model(path_to_weights, phase):
     env_cfg_dict = EnvCfg.from_yaml(path_to_cfg).as_dict()
     env_merged_dict = env_cfg_dict | cfg #Overriding whatever is specified in the benchmark yaml
     
+    
+    #TODO, add checkpoint in the phase 3
     if phase==1:
         env = TrajTrackingEnv( 
                 env_merged_dict,
@@ -84,7 +86,8 @@ def benchmark_model(path_to_weights, phase):
 
 
     # Run episode using trained model
-    obs, info = env.reset()
+    # Fixed seed so every model meets the same scenarios; kept apart from the training seeds (42-49)
+    obs, info = env.reset(seed=1000)
     reward_list = []
 
     d1 = {} #Reward
