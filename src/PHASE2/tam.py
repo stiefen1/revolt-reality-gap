@@ -40,12 +40,13 @@ if task_id_str is not None and args.combinations is not None:
 if(bool(combo)):
     print("Going through combinations")
     phase1_path = combo["path_to_models"]
+    # task_id_str = int(os.environ.get("SLURM_ARRAY_TASK_ID"))
     tf = phase1_path.split("/")[-1][:-4]
     training_folder = "data/sampled/" + tf + "/train"
     test_folder = "data/sampled/" + tf + "/test"
     lr = combo["lr"]
     history_width = 13
-    
+    experiment_name = combo["experiment_name"]
     #Hacky way to get input shape of prv info
     input_shape = -1
     if(tf == "wind"): 
@@ -56,7 +57,8 @@ if(bool(combo)):
         input_type = 2
     if(tf == "damping"): 
         input_shape = 5
-        input_type = 2
+        input_type = 3 #1 = meas, thrust, current, 2 = raw states. 3 = meas, thrust
+        history_width = 5
     if(tf == "coriolis_mass"): 
         input_shape = 4
         input_type = 2
@@ -98,6 +100,11 @@ if(bool(combo)):
     stride_size = s
     cnn_channel_size = combo["cnn_channel_size"]
     mlp_net_size = combo["mlp_net_size"]
+    
+    if "training_folder" in combo:
+        training_folder = combo["training_folder"]
+    if "test_folder" in combo:
+        test_folder = combo["test_folder"]
     
 else:
     print("LENOVO")
@@ -205,8 +212,8 @@ training_losses = []
 test_losses = []
 j = 0
 
-if not os.path.exists(phase1_path[:-4] + "/phase2models/" + task_id_str):
-    os.makedirs(phase1_path[:-4] + "/phase2models/" + task_id_str)
+if not os.path.exists(phase1_path[:-4] + "/phase2models/" + experiment_name +  task_id_str):
+    os.makedirs(phase1_path[:-4] + "/phase2models/" + experiment_name +  task_id_str)
 
 best_running_score = 1000
 last_high_score = 0
@@ -246,10 +253,10 @@ for epoch in range(epochs):
     break
 
         
-th.save(checkpoint, phase1_path[:-4] + "/phase2models/" + task_id_str + "/final_model.pth")
+th.save(checkpoint, phase1_path[:-4] + "/phase2models/" + experiment_name + task_id_str + "/final_model.pth")
 
-pickle.dump(training_losses, open(phase1_path[:-4] + "/phase2models/" + task_id_str + "/training_losses.pkl", "wb"))
-pickle.dump(test_losses, open(phase1_path[:-4] + "/phase2models/" + task_id_str + "/test_losses.pkl", "wb"))
+pickle.dump(training_losses, open(phase1_path[:-4] + "/phase2models/" + experiment_name +  task_id_str + "/training_losses.pkl", "wb"))
+pickle.dump(test_losses, open(phase1_path[:-4] + "/phase2models/" + experiment_name +  task_id_str + "/test_losses.pkl", "wb"))
 
 
 

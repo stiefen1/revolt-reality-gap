@@ -100,6 +100,6 @@ def calculate_input_data_hw_5(data):
     thrust2 = data[6:8] * np.sin(3.1415*data[8:10]-1.570796327)
     thrust2 = thrust2.sum(axis=0) * 0.5
 
-    curr = data[10:12]
+    # curr = data[10:12]
     return np.array([*raw_meas, thrust1, thrust2], dtype=np.float32)
     

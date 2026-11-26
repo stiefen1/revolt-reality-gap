@@ -1,0 +1,127 @@
+
+
+hpc:
+  partition: GPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/phase2/train/all_models
+    job_name: PHASE2_Train
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    params: # Launch one training for each combination of parameters
+      path_to_models: ["models/damping/SAC/2026_11_18_20_47_00_task1/damping.zip"]
+      lr: [0.001]
+      history_length: [50]
+      kernel_size: [[7, 5]]
+      stride_size: [[7, 5]]
+      cnn_channel_size: [[32]]
+      mlp_net_size: [[64, 64]]
+      training_folder: "data/sampled/damping_no_wind_less_noise/train"
+      training_folder: "data/sampled/damping_no_wind_less_noise/test"
+      experiment_name: "damping_no_wind_less_noise"
+
+
+
+  launcher:
+    kind: python
+    command: python -m src.PHASE2.tam
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#     "models/coriolis_mass/SAC/2026_11_18_20_08_40_task1/coriolis_mass.zip",
+# "models/coriolis_mass/SAC/2026_11_18_20_08_40_task2/coriolis_mass.zip",
+# "models/coriolis_mass/SAC/2026_11_18_20_28_01_task3/coriolis_mass.zip",
+# "models/coriolis_mass/SAC/2026_11_18_20_29_25_task4/coriolis_mass.zip",
+# "models/damping/SAC/2026_11_18_20_45_58_task0/damping.zip",
+# "models/damping/SAC/2026_11_18_20_47_00_task1/damping.zip",
+# "models/damping/SAC/2026_11_18_20_47_00_task2/damping.zip",
+# "models/damping/SAC/2026_11_18_20_47_29_task3/damping.zip",
+# "models/damping/SAC/2026_11_18_20_49_01_task4/damping.zip",
+# "models/damping_wind/SAC/2026_11_18_20_30_19_task0/damping_wind.zip",
+# "models/damping_wind/SAC/2026_11_18_20_32_21_task1/damping_wind.zip",
+# "models/damping_wind/SAC/2026_11_18_20_40_25_task2/damping_wind.zip",
+# "models/damping_wind/SAC/2026_11_18_20_41_39_task3/damping_wind.zip",
+# "models/damping_wind/SAC/2026_11_18_20_44_57_task4/damping_wind.zip",
+# "models/grand_mama/SAC/2026_11_18_20_49_01_task0/grand_mama.zip",
+# "models/grand_mama/SAC/2026_11_18_20_49_31_task1/grand_mama.zip",
+# "models/grand_mama/SAC/2026_11_18_23_00_37_task2/grand_mama.zip",
+# "models/grand_mama/SAC/2026_11_18_23_01_59_task3/grand_mama.zip",
+# "models/grand_mama/SAC/2026_11_18_23_41_18_task4/grand_mama.zip",
+# "models/grand_mama_wind/SAC/2026_11_12_03_01_44_task0/grand_mama.zip",
+# "models/grand_mama_wind/SAC/2026_11_12_03_05_03_task1/grand_mama.zip",
+# "models/grand_mama_wind/SAC/2026_11_12_03_09_51_task3/grand_mama.zip",
+# "models/grand_mama_wind/SAC/2026_11_12_03_10_00_task2/grand_mama.zip",
+# "models/grand_mama_wind/SAC/2026_11_12_03_10_57_task4/grand_mama.zip",
+# "models/hydro_params/SAC/2026_11_19_06_07_14_task0/hydro_params.zip",
+# "models/hydro_params/SAC/2026_11_19_06_09_11_task1/hydro_params.zip",
+# "models/hydro_params/SAC/2026_11_19_06_09_11_task2/hydro_params.zip",
+# "models/hydro_params/SAC/2026_11_19_06_14_14_task3/hydro_params.zip",
+# "models/hydro_params/SAC/2026_11_19_06_14_14_task4/hydro_params.zip",
+# "models/hydro_params_and_time_consts/SAC/2026_11_19_05_13_18_task3/hydro_and_time_consts.zip",
+# "models/hydro_params_and_time_consts/SAC/2026_11_19_05_13_24_task0/hydro_and_time_consts.zip",
+# "models/hydro_params_and_time_consts/SAC/2026_11_19_05_13_25_task1/hydro_and_time_consts.zip",
+# "models/hydro_params_and_time_consts/SAC/2026_11_19_05_13_25_task2/hydro_and_time_consts.zip",
+# "models/hydro_params_and_time_consts/SAC/2026_11_19_05_14_19_task4/hydro_and_time_consts.zip",
+# "models/hydro_params_and_time_consts_wind/SAC/2026_11_18_23_51_34_task0/hydro_and_time_consts_wind.zip",
+# "models/hydro_params_and_time_consts_wind/SAC/2026_11_19_02_56_40_task1/hydro_and_time_consts_wind.zip",
+# "models/hydro_params_and_time_consts_wind/SAC/2026_11_19_03_24_41_task2/hydro_and_time_consts_wind.zip",
+# "models/hydro_params_and_time_consts_wind/SAC/2026_11_19_05_11_48_task3/hydro_and_time_consts_wind.zip",
+# "models/hydro_params_and_time_consts_wind/SAC/2026_11_19_05_11_48_task4/hydro_and_time_consts_wind.zip",
+# "models/hydro_params_wind/SAC/2026_11_19_05_46_07_task0/hydro_params_wind.zip",
+# "models/hydro_params_wind/SAC/2026_11_19_05_46_07_task1/hydro_params_wind.zip",
+# "models/hydro_params_wind/SAC/2026_11_19_05_52_59_task2/hydro_params_wind.zip",
+# "models/hydro_params_wind/SAC/2026_11_19_05_55_34_task3/hydro_params_wind.zip",
+# "models/hydro_params_wind/SAC/2026_11_19_05_57_08_task4/hydro_params_wind.zip",
+# "models/wind/SAC/2026_11_19_07_31_30_task2/wind.zip",
+# "models/wind/SAC/2026_11_19_07_32_29_task3/wind.zip",
+# "models/wind/SAC/2026_11_19_07_46_46_task4/wind.zip",
+# "models/wind/SAC/2026_11_19_07_47_26_task5/wind.zip",
+# "models/wind/SAC/2026_11_19_07_47_27_task6/wind.zip",
+# "models/wind/SAC/2026_11_19_07_56_03_task7/wind.zip"]

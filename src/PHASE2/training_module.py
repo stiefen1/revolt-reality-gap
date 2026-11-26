@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import pickle
 from torch.utils.data import Dataset, DataLoader
 from src.PHASE2.custom_dataset import CustomDataset
-from src.PHASE2.scale import scale3, calculate_input_data_1
+from src.PHASE2.scale import scale3, calculate_input_data_1, calculate_input_data_hw_5
 import matplotlib.pyplot as plt
 from stable_baselines3.sac import SAC
 from pathlib import Path
@@ -98,8 +98,10 @@ class TrainingModule:
                     training_data.append(np.stack([calculate_input_data_1(scale3(a[i:i+self.mhistory_length, :], min_, max_)).T]))
                 if(self.input_type == 2):
                     training_data.append(np.stack([scale3(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))  
+                if(self.input_type == 3):
+                    training_data.append(np.stack([calculate_input_data_hw_5(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))  
 
-                training_labels.append(b[0]) 
+                training_labels.append(b[0])  #TODO
         for l in loaded_test:
             a,b = l
             for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
