@@ -159,7 +159,9 @@ else:
         input_type = 2
     assert input_shape != -1 #This should not happen
     
-    
+    if "input_type" in combo:
+        input_type = combo["input_type"] #this is overwritten
+        history_width = combo["history_width"]
     task_id_str = "huston"
     kernel_size = [(history_width, 5)]
     stride_size = [(history_width, 5)]

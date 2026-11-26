@@ -32,6 +32,8 @@ hpc:
       training_folder: "data/sampled/damping_no_wind_less_noise/train"
       training_folder: "data/sampled/damping_no_wind_less_noise/test"
       experiment_name: "damping_no_wind_less_noise"
+      input_type: 1
+      history_width: 7
 
 
 
