@@ -303,7 +303,7 @@ if __name__ == "__main__":
     
     root_dir = pathlib.Path(__file__).parent.parent.parent # rl-afd directory
 
-    total_alternatings = 10
+    total_alternatings = 20
     time_step_per_phase = 50000
     alt_save_freq = max(10000 // n_envs, 1) # 10 000 timesteps, the callback counts vec-env steps
 
