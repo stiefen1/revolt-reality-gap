@@ -55,8 +55,8 @@ if __name__ == "__main__":
         time_steps = combo["time_steps"]
         n_envs = combo["n_envs"]
         time_steps = int(float(time_steps))
-        no_wind = combo["no_wind"]
-        no_current = combo["no_current"]
+        # no_wind = combo["no_wind"]
+        # no_current = combo["no_current"]
     else:
         n_envs = 2
         path_to_store = "data/damping123"
@@ -83,24 +83,24 @@ if __name__ == "__main__":
     cfg["max_steps"] = 200 
 
 
-    if no_wind:
-        cfg["odm"]["wind"]["angle"]["min"] = 0.0
-        cfg["odm"]["wind"]["angle"]["max"] = 0.0
-        cfg["odm"]["wind"]["angle"]["ornstein_uhlenbeck"]["attraction"] = 0.0
-        cfg["odm"]["wind"]["angle"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
-        cfg["odm"]["wind"]["speed"]["min"] = 0.0
-        cfg["odm"]["wind"]["speed"]["max"] = 0.0
-        cfg["odm"]["wind"]["speed"]["ornstein_uhlenbeck"]["attraction"] = 0.0
-        cfg["odm"]["wind"]["speed"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
-    if no_current:
-        cfg["odm"]["current"]["angle"]["min"] = 0.0
-        cfg["odm"]["current"]["angle"]["max"] = 0.0
-        cfg["odm"]["current"]["angle"]["ornstein_uhlenbeck"]["attraction"] = 0.0
-        cfg["odm"]["current"]["angle"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
-        cfg["odm"]["current"]["speed"]["min"] = 0.0
-        cfg["odm"]["current"]["speed"]["max"] = 0.0
-        cfg["odm"]["current"]["speed"]["ornstein_uhlenbeck"]["attraction"] = 0.0
-        cfg["odm"]["current"]["speed"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
+    # if no_wind:
+    #     cfg["odm"]["wind"]["angle"]["min"] = 0.0
+    #     cfg["odm"]["wind"]["angle"]["max"] = 0.0
+    #     cfg["odm"]["wind"]["angle"]["ornstein_uhlenbeck"]["attraction"] = 0.0
+    #     cfg["odm"]["wind"]["angle"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
+    #     cfg["odm"]["wind"]["speed"]["min"] = 0.0
+    #     cfg["odm"]["wind"]["speed"]["max"] = 0.0
+    #     cfg["odm"]["wind"]["speed"]["ornstein_uhlenbeck"]["attraction"] = 0.0
+    #     cfg["odm"]["wind"]["speed"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
+    # if no_current:
+    #     cfg["odm"]["current"]["angle"]["min"] = 0.0
+    #     cfg["odm"]["current"]["angle"]["max"] = 0.0
+    #     cfg["odm"]["current"]["angle"]["ornstein_uhlenbeck"]["attraction"] = 0.0
+    #     cfg["odm"]["current"]["angle"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
+    #     cfg["odm"]["current"]["speed"]["min"] = 0.0
+    #     cfg["odm"]["current"]["speed"]["max"] = 0.0
+    #     cfg["odm"]["current"]["speed"]["ornstein_uhlenbeck"]["attraction"] = 0.0
+    #     cfg["odm"]["current"]["speed"]["ornstein_uhlenbeck"]["amplitude"] = 0.0
 
 
 
@@ -135,13 +135,21 @@ if __name__ == "__main__":
         for e in range(n_envs):
             info = infos[e]
             action = actions[e]
-            angles = np.take(info["True_states"], [12, 13])
-            thruster_speeds = np.take(info["True_states"], [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
-            rel_current = np.array(info["Current"].uv0(info["Est_ETA"][5])) - info["Est_NU"][0:2] #TODO, be aware that we uses estimated uvr to get current.
+            angles = np.take(info["True_states_at_measurement"], [12, 13])
+            thruster_speeds = np.take(info["True_states_at_measurement"], [15, 16]) #TODO Be aware that we uses tru states for thrust and angles
+            current_ne = info["Current"].uv0(0.0)
 
-            
-            
-            history[e].append(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.take(info["Raw_Meas"], [3, 4, 5]).copy(),  *thruster_speeds, *angles, *rel_current, *action]))
+            # true uvr, raw uvr, thrusters, angles, current N/E, action, yaws, estimated uvr
+            history[e].append(np.hstack([
+                np.take(info["True_states_at_measurement"], [6, 7, 11]),
+                np.take(info["Raw_Meas"], [3, 4, 5]),
+                thruster_speeds,
+                angles,
+                current_ne,
+                action,
+                [info["True_states_at_measurement"][5], info["Est_ETA"][5], info["Raw_Meas"][2]],
+                np.take(info["Est_NU"], [0, 1, 5]),
+            ]))
             # history.add(np.hstack([np.take(info["True_states"], [6, 7, 11]).copy(), np.dot(thruster_speeds, np.cos(angles)), np.dot(thruster_speeds, np.sin(angles))]))
             # A finished env has already been reset by the VecEnv, its last observation is in the info
             last_obs = info["terminal_observation"] if dones[e] else obs[e]
@@ -161,3 +169,8 @@ if __name__ == "__main__":
                 history[e] = []
                 labels[e] = []
 
+    if dataset:
+        final_path = path_to_store + str(seed) + "/datapackagee_final__seed_" + str(seed) + ".pkl"
+        with open(final_path, "wb") as file:
+            pickle.dump(dataset, file)
+        print("Dumping final completed episodes")

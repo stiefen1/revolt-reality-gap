@@ -334,6 +334,7 @@ class TrajTrackingEnv(gym.Env, RLWrapper):
         truncated = self._step >= self.max_steps
         
         info = self._get_info()
+        info["True_states_at_measurement"] = self.own_vessel.navigation.prev["actual_states"].copy()
         self.update_target_speed()
 
         self.prev_states = self.own_vessel.states.copy()

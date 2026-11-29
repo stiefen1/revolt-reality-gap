@@ -1,0 +1,36 @@
+
+
+hpc:
+  partition: GPUQ           # GPUQ | CPUQ
+  time: "12:00:00" 
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 10
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true # Launch done through a slurm file
+    output_dir: slurm_files/phase2/sample/thrust_coeff_no_wind_pert
+    job_name: s_tc
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    params: # Launch one training for each combination of parameters
+      path_to_models: ["models/thrust_coeff_no_wind_pert/SAC/2026_11_28_13_52_21_task0/thrust_coeff_no_wind_pert.zip"]
+      seeds: [2, 56, 3730, 158, 68]
+      path_to_store: ["data/sampled/thrust_coeff_no_wind_pert/thrust_coeff_no_wind_pert"]
+      time_steps: [1e6]
+      n_envs: [7]
+
+
+
+
+  launcher:
+    kind: python
+    command: python -m src.PHASE2.sample_data

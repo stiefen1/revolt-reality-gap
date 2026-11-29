@@ -11,7 +11,7 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/phase2/sample/damping_no_wind_less_noise
+    output_dir: slurm_files/phase2/sample/damping_no_wind_no_current
     job_name: sample_d
 
   environment:
@@ -22,13 +22,13 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      path_to_models: ["models/damping/SAC/2026_11_18_20_47_00_task2/damping.zip"]
+      path_to_models: ["models/damping_no_wind_no_current/SAC/2026_11_27_09_06_42_task0/damping_no_wind_no_current.zip"]
       seeds: [2, 56, 3730, 158, 68]
-      path_to_store: ["data/sampled/damping_no_wind_less_noise/damping_no_wind_less_noise"]
       time_steps: [1e6]
       n_envs: [7]
       no_wind: 1
-      no_current: 0
+      no_current: 1
+      path_to_store: ["data/sampled/damping_no_wind_no_current/damping_no_wind_no_current"]
       # lr: [0.001]
     #   momentum: [0.9]
     #   history_length: [50]

@@ -22,7 +22,7 @@ hpc:
   array:
     enabled: true
     params: # Launch one training for each combination of parameters
-      path_to_models: ["models/damping_wind/SAC/2026_11_18_20_41_39_task3/damping_wind.zip"]
+      path_to_models: ["models/damping_wind/SAC/2026_11_27_09_29_47_task1/damping_wind.zip"]
       seeds: [2, 56, 3730, 158, 68]
       path_to_store: ["data/sampled/damping_wind/damping_wind"]
       time_steps: [1e6]
