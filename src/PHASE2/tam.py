@@ -49,7 +49,7 @@ if __name__ == "__main__":
         test_folder = "data/sampled/" + tf + "/test"
         lr = combo["lr"]
         history_width = 7
-        experiment_name = combo["experiment_name"]
+        experiment_name = "default"
         #Hacky way to get input shape of prv info
         input_shape = -1
         if(tf == "wind"): 
