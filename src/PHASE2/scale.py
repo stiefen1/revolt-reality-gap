@@ -65,6 +65,35 @@ def scale(data, min=None, max=None):
 def scale3(data, min=None, max=None):
     return (data - min)/(max - min)
 
+def relative_current(current_ne, yaw, uv):
+    """Current relative to the vessel in the body frame, same as Current.uv0(yaw) - uv.
+
+    current_ne: (n, 2) current north/east, yaw: (n,) heading in rad, uv: (n, 2) vessel surge/sway.
+    """
+    c, s = np.cos(yaw), np.sin(yaw)
+    return np.stack([c*current_ne[:, 0] + s*current_ne[:, 1], c*current_ne[:, 1] - s*current_ne[:, 0]], axis=1) - uv
+
+def calculate_input_data(a, input_type, use_true_states=True):
+    """Unscaled inputs of one episode sampled by sample_data.py, (n_steps, 22) -> (n_steps, history_width).
+
+    input_type 1: uvr, allocated thrust, relative current
+               2: uvr, thruster speeds, angles, relative current, action
+               3: uvr, allocated thrust
+    use_true_states picks the true uvr and yaw, otherwise the measured uvr and the estimated yaw and uv.
+    """
+    assert a.shape[1] == 22, f"expected the 22 columns of sample_data.py, got {a.shape[1]}"
+    uvr, yaw, uv = (a[:, 0:3], a[:, 16], a[:, 0:2]) if use_true_states else (a[:, 3:6], a[:, 17], a[:, 19:21])
+    thrust, angles = a[:, 6:8], a[:, 8:10]
+    allocated = 0.5 * np.stack([(thrust*np.cos(angles)).sum(axis=1), (thrust*np.sin(angles)).sum(axis=1)], axis=1)
+    rel_current = relative_current(a[:, 10:12], yaw, uv)
+    if input_type == 1:
+        return np.hstack([uvr, allocated, rel_current])
+    if input_type == 2:
+        return np.hstack([uvr, thrust, angles, rel_current, a[:, 12:16]])
+    if input_type == 3:
+        return np.hstack([uvr, allocated])
+    raise ValueError(f"Unknown input_type {input_type}")
+
 # np.dot(thruster_speeds, np.cos(angles))
 def calculate_input_data_1(data):
     raw_meas = data[:, 3:6]

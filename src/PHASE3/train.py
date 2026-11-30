@@ -26,7 +26,8 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
 from stable_baselines3.common.env_util import make_vec_env
 
 
-def start_phase_3_training(path_to_weights, checkpoint):
+def start_phase_3_training(path_to_weights, checkpoint, run_name):
+    out_dir = path_to_weights[:-4] + "/phase3models/" + run_name #One folder per run, so parallel runs do not overwrite each other
     path_to_cfg = path_to_weights.replace("zip", "yaml")
     original_config = EnvCfg.from_yaml(path_to_cfg).as_dict()
     train_cfg = TrainCfg.from_yaml(path_to_cfg)
@@ -36,9 +37,9 @@ def start_phase_3_training(path_to_weights, checkpoint):
     cfg["odm"]["vessel"]["target_speed"]["min"] = 0.2
 
 
-    if not os.path.isdir(path_to_weights[:-4] + "/phase3models"):
-        os.makedirs(path_to_weights[:-4] + "/phase3models")
-    train_cfg.save_to(path_to_weights[:-4] + "/phase3models/final_model.yaml") # where the final model parameters will be saved
+    if not os.path.isdir(out_dir):
+        os.makedirs(out_dir)
+    train_cfg.save_to(out_dir + "/final_model.yaml") # where the final model parameters will be saved
 
 
     print(cfg["odm"]["vessel"]["target_speed"]["min"])
@@ -68,7 +69,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
         n_envs=n_envs,
         seed=seed_cfg["global"] + PHASE3_SEED_OFFSET, # not the scenarios phase 1 was trained on
         vec_env_cls=vec_env_cls,
-        env_kwargs={"cfg": train_cfg.env, "history_width":checkpoint["history_width"]}, 
+        env_kwargs={"cfg": train_cfg.env, "history_width":checkpoint["history_width"], **{k: checkpoint[k] for k in ("input_type", "use_true_states", "min_", "max_")}}, 
         wrapper_class=gym.wrappers.FlattenObservation,
     )
 
@@ -123,18 +124,18 @@ def start_phase_3_training(path_to_weights, checkpoint):
     extractor.phase = 3 #
 
     #Before any training, store this model for further evaluations. 
-    train_cfg.save_to(path_to_weights[:-4] + "/phase3models/initial_model_before_training.yaml") # where the final model parameters will be saved
-    model_phase3.save(path_to_weights[:-4] + "/phase3models/initial_model_before_training")
+    train_cfg.save_to(out_dir + "/initial_model_before_training.yaml") # where the final model parameters will be saved
+    model_phase3.save(out_dir + "/initial_model_before_training")
 
     
     root_dir = pathlib.Path(__file__).parent.parent.parent # rl-afd directory
-    logger_path = os.path.join(root_dir, "logger/phase3log/" + path_to_weights[:-4])
+    logger_path = os.path.join(root_dir, "logger/phase3log/" + path_to_weights[:-4] + "/" + run_name)
     new_logger = configure(logger_path, ["stdout", "csv", "tensorboard"])
 
 
     checkpoint_callback = CheckpointCallback(
         save_freq=10000,
-        save_path=path_to_weights[:-4] + "/phase3models/checkpoint",
+        save_path=out_dir + "/checkpoint",
         name_prefix= "huan"
     )
     model_phase3.set_logger(new_logger)
@@ -151,7 +152,7 @@ def start_phase_3_training(path_to_weights, checkpoint):
     # train_cfg.save_to(os.path.join(checkpoints_path, proj_cfg["experiment_name"] + ".yaml")) # where the checkpoints will be saved
 
     # Save NN weights
-    model_phase3.save(path_to_weights[:-4] + "/phase3models/final_model")
+    model_phase3.save(out_dir + "/final_model")
     
 
 

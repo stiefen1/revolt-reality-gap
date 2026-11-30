@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import pickle
 from torch.utils.data import Dataset, DataLoader
 from src.PHASE2.custom_dataset import CustomDataset
-from src.PHASE2.scale import scale3, calculate_input_data_1, calculate_input_data_hw_5
+from src.PHASE2.scale import scale3, calculate_input_data
 import matplotlib.pyplot as plt
 from stable_baselines3.sac import SAC
 from pathlib import Path
@@ -39,6 +39,8 @@ def window_labels(b, n_steps, history_length):
 class TrainingModule:
     def __init__(self,
                 path_to_extractor,
+                training_paths,
+                test_paths,
                 mhistory_length = 50,
                 history_width = 7,
                 lr = 0.001,
@@ -50,10 +52,19 @@ class TrainingModule:
                 cnn_inn_channel = 1,
                 input_type = -1,
                 input_shape = -1,
+                use_true_states = True,
                 adaptation_model_path = ""):             #For 2d is this always 1
         assert input_type != -1
         assert input_shape != -1
         self.input_type = input_type
+        self.use_true_states = use_true_states
+        #Min/max of each input feature over all the sampled data, used to scale the inputs in run
+        self.min_, self.max_ = np.inf, -np.inf
+        for p in [*training_paths, *test_paths]:
+            for a, _ in pickle.load(open(p, 'rb')):
+                x = calculate_input_data(a, input_type, use_true_states)
+                self.min_, self.max_ = np.minimum(self.min_, x.min(axis=0)), np.maximum(self.max_, x.max(axis=0))
+        assert np.all(self.max_ > self.min_), f"constant input column, min {self.min_}, max {self.max_}"
         self.device = th.device(th.accelerator.current_accelerator().type if th.accelerator.is_available() else 'cpu')
         self.mhistory_length = mhistory_length
         model = SAC.load(os.path.join(Path.cwd(), path_to_extractor), device=self.device)
@@ -103,27 +114,19 @@ class TrainingModule:
         test_labels = []
         # print(loaded_training)
         print("loading data")
-        max_ = np.array([2.37515754,  1.94355429,  1.36492537,  2.37515754,  1.94355429,  1.36492537, 96.22498976, 96.22493067,  1.57079633,  1.57079633,  0.42234111,  0.23623232, 1., 1., 1., 1.])
-        min_ = np.array([-1.72400878e+00, -1.89889861e+00,-1.33589213e+00, -1.72400878e+00, -1.89889861e+00,-1.33589213e+00,  0.0,  0.0, -1.57079633e+00, -1.57079633e+00, -1.02688303e+00, -2.36685901e-01, -1., -1., -1., -1.])
-        
+
         for l in loaded_training:
             a,b = l
+            x = scale3(calculate_input_data(a, self.input_type, self.use_true_states), self.min_, self.max_)
             for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
-                if(self.input_type == 1):
-                    training_data.append(np.stack([calculate_input_data_1(scale3(a[i:i+self.mhistory_length, :], min_, max_)).T]))
-                if(self.input_type == 2):
-                    training_data.append(np.stack([scale3(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))  
-                if(self.input_type == 3):
-                    training_data.append(np.stack([calculate_input_data_hw_5(scale3(a[i:i+self.mhistory_length, :], min_, max_))[:, 3:].T]))  
+                training_data.append(np.stack([x[i:i+self.mhistory_length].T]))
 
             training_labels.extend(window_labels(b, a.shape[0], self.mhistory_length))
         for l in loaded_test:
             a,b = l
+            x = scale3(calculate_input_data(a, self.input_type, self.use_true_states), self.min_, self.max_)
             for i in range(a.shape[0]-self.mhistory_length): #going through the history => add it to training data.
-                if(self.input_type == 1):
-                    test_data.append(np.stack([calculate_input_data_1(scale3(a[i:i+self.mhistory_length, :], min_, max_)).T]))
-                if(self.input_type == 2):
-                    test_data.append(np.stack([scale3(a[i:i+self.mhistory_length, :], min_, max_)[:, 3:].T]))           
+                test_data.append(np.stack([x[i:i+self.mhistory_length].T]))
 
             test_labels.extend(window_labels(b, a.shape[0], self.mhistory_length))
 
