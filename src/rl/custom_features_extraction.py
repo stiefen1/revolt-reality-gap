@@ -76,6 +76,12 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             history_width = checkpoint["history_width"]
             self.history_width = history_width
             self.mhistory_length = mhistory_length
+            expected_observation_dim = sum(self.observation_space_names_and_dim.values()) + history_width * mhistory_length
+            if phase == 3 and observation_space.shape != (expected_observation_dim,):
+                raise ValueError(
+                    f"Phase 3 observation shape {observation_space.shape} does not match "
+                    f"base features plus appended history ({expected_observation_dim},)"
+                )
             kernel_size = checkpoint["kernel_size"]
             stride_size = checkpoint["stride_size"]
             cnn_channel_size = checkpoint["cnn_channel_size"]
@@ -174,7 +180,16 @@ class CustomFeatureExtraction(BaseFeaturesExtractor):
             #print("Custom feature ext, using phase = 2, ", self.most_recent_pred_privledged_info_encoded[0][0], " true: ", self.ann(prv_obs)[0][0])
             privledged_info_encoded = self.most_recent_pred_privledged_info_encoded #Phase = 2
         else:
-            history_obs = observations[:, i:].reshape(-1, 1, self.history_width, self.mhistory_length)
+            history_flat = observations[:, i:]
+            expected_history_dim = self.history_width * self.mhistory_length
+            if history_flat.shape[1] != expected_history_dim:
+                raise ValueError(
+                    f"Expected {expected_history_dim} flattened history values after "
+                    f"{i} phase-1 features, got {history_flat.shape[1]}"
+                )
+            history_obs = history_flat.reshape(
+                observations.shape[0], 1, self.history_width, self.mhistory_length
+            )
             privledged_info_encoded = self.adaptation_net1(history_obs)
 
         
