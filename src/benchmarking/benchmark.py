@@ -135,21 +135,24 @@ for p in path_to_weights_zip:
     w = words2[0]
     
     r = benchmark_model(p, phase)
+    episode_returns = [np.sum(rewards) for rewards in r["rewards"].values()]
+    print("mean episode return:", np.mean(episode_returns))
+    print("episode return std:", np.std(episode_returns))
     d[p] = r
 
-print(d)
+# print(d)
 
 
 
 
 
 
-try:
-    geeky_file = open(out_folder + "/" + experiment_name + "_" + '.pkl', 'wb') #cluster
-    pickle.dump(d, geeky_file)
-    geeky_file.close()
-except:
-    print("Something went wrong")
+# try:
+#     geeky_file = open(out_folder + "/" + experiment_name + "_" + '.pkl', 'wb') #cluster
+#     pickle.dump(d, geeky_file)
+#     geeky_file.close()
+# except:
+#     print("Something went wrong")
 
 
 
