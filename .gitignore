@@ -6,5 +6,7 @@ archive/
 plots/
 results/
 papers/
+presentation/
 
 __pycache__/
+report/outline.md

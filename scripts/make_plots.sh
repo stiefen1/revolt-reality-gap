@@ -102,6 +102,16 @@ if [ "$(grep -c '^RARL' $R/nominal/summary_groups.csv)" -ge 2 ]; then
     $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.5=Thrust 0.5" "$R/damping_1.5=Damping 1.5" \
         "$R/mass_1.5=Mass 1.5" "$R/current_0.5=Current 0.5 m/s" "$R/wind_15=Wind 15 m/s" \
         --out $P/improvement_overview
+    $IMPROVE "$R/nominal=Nominal" "$R/thrust_0.5=Thrust 0.5" "$R/damping_1.5=Damping 1.5" \
+        "$R/mass_1.5=Mass 1.5" "$R/current_0.5=Current 0.5 m/s" "$R/wind_15=Wind 15 m/s" \
+        --metric cvar10 --out $P/improvement_overview_cvar10
+    # Nominal test vs domain randomization test, expected return and CVaR 10%, if evaluated.
+    if [ -d $R/domain_random ]; then
+        for M in mean_reward cvar10; do
+            $IMPROVE "$R/nominal=Nominal test" "$R/domain_random=Domain randomization test" \
+                --metric $M --out $P/improvement_nominal_dr_$M
+        done
+    fi
     # Worst-case (CVaR 20% and 10%) improvement against the adversary limit, without disturbance.
     python scripts/plot_force_sweep_cvar.py $R/nominal --axis $AXIS --out $P/improvement_cvar_nominal.png
 fi
