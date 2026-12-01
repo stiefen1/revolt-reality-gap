@@ -229,19 +229,19 @@ env: # Configuration of training environment
             - 0.1
       HydrodynamicParameters: #Se parameters.txt
         X_u_dot: #-6.94991
-          used: 1
+          used: 0
           min: -8.0
           max: -5.0
         Y_v_dot: #-49.5
-          used: 1
+          used: 0
           min: -55.0
           max: -45.0
         Y_r_dot: #-7
-          used: 1
+          used: 0
           min: -8.0
           max: -6.0
         N_v_dot:
-          used: 1
+          used: 0
           min: -28.0
           max: -20.0
         X_u: #-91
