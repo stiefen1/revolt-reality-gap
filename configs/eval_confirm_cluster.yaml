@@ -1,0 +1,52 @@
+# Calm test and robustness sweeps of the RARL confirmation (rarl_confirm: 10/10/0 and
+# 20/10/10, ppo_confirm; 50 seeds each, 200-249, 150 models), on configs/test_no_dr.yaml
+# (no wind or current, nominal vessel: the training conditions).
+#   results/confirm/nominal: calm test, 1000 episodes per model (episode seeds
+#     1000000-1000999, the same as grid20), about 4 h on 32 cores.
+#   results/confirm/<sweep>_<value>: one condition changed at a time on the calm base, 200
+#     episodes per model: current 0.1-0.5 m/s, wind 5-15 m/s, mass, damping and thruster
+#     efficiency, and one stern thruster weakened (port, starboard). 30 conditions x 150
+#     models x 200 episodes = 900,000 episodes, about 23 h on 32 cores.
+# The sweeps reuse results/confirm/nominal for the nominal value, so the calm test runs first.
+# Finished conditions and models are skipped, so resubmitting continues a job that hit the
+# time limit. rsync with --exclude steps.
+# Plots: bash scripts/make_plots.sh confirm (on the laptop, after copying results/confirm).
+#   python scripts/launch_slurm.py -c configs/eval_confirm_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "3-00:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_confirm/
+    job_name: eval_confirm
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py --test-config configs/test_no_dr.yaml
+      --experiments ppo_confirm rarl_confirm
+      --seeds 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249
+      --workers ${hpc.cpus_per_task} --out results/confirm/nominal
+      --set evaluation.n_episodes=1000
+      && python scripts/run_robustness.py --test-config configs/test_no_dr.yaml
+      --sweeps current wind mass damping thrust port starboard
+      --experiments ppo_confirm rarl_confirm
+      --seeds 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249
+      --workers ${hpc.cpus_per_task}
+      --results results/confirm --plots plots/confirm
+      --set evaluation.n_episodes=200

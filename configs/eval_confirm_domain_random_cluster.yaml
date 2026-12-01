@@ -1,0 +1,48 @@
+# Domain randomization test of the RARL confirmation, everything combined (same ranges as
+# the earlier domain randomization tests): the calm test episodes plus current 0.05-0.15 m/s,
+# wind 2.5-7.5 m/s and the mass, damping and thruster efficiency scales in 0.5-1.5, drawn
+# together per episode.
+# 150 models (rarl_confirm: 10/10/0 and 20/10/10, ppo_confirm; 50 seeds each, 200-249),
+# 1000 test episodes each (episode seeds 1000000-1000999, the same as grid20), so 150,000
+# episodes, about 4 h on 32 cores. Finished models are skipped, so resubmitting continues a
+# job that hit the time limit. rsync with --exclude steps.
+# Plots: bash scripts/make_plots.sh confirm (on the laptop, after copying results/confirm).
+#   python scripts/launch_slurm.py -c configs/eval_confirm_domain_random_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "12:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_confirm_domain_random/
+    job_name: eval_confirm_domain_random
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py --test-config configs/test_no_dr.yaml
+      --experiments ppo_confirm rarl_confirm
+      --seeds 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249
+      --workers ${hpc.cpus_per_task} --out results/confirm/domain_random
+      --set evaluation.n_episodes=1000
+      env.odm.current.speed.min=0.05 env.odm.current.speed.max=0.15
+      env.odm.current.speed.ornstein_uhlenbeck.amplitude=0.1
+      env.odm.wind.speed.min=2.5 env.odm.wind.speed.max=7.5
+      env.odm.wind.speed.ornstein_uhlenbeck.amplitude=0.1
+      env.odm.vessel.mass_scale.min=0.5 env.odm.vessel.mass_scale.max=1.5
+      env.odm.vessel.damping_scale.min=0.5 env.odm.vessel.damping_scale.max=1.5
+      env.odm.vessel.thrust_scale.min=0.5 env.odm.vessel.thrust_scale.max=1.5

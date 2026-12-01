@@ -1,0 +1,207 @@
+# Confirmation of the two settings picked from the {0, 10, 20} force grid (rarl_grid20),
+# on 50 new seeds (200-249), 100 runs, with the same code and settings as the grid
+# (no DR: no wind or current, fixed EKF noise; 200 rounds; random adversary in round 1).
+#   [10, 10, 0]: chosen by the rule fixed before the grid results were read (highest mean on
+#     the combined domain randomization test, CVaR 10% second).
+#   [20, 10, 10]: added after reading the grid, for its CVaR 10% gain on the combined test
+#     (+36% over PPO on 10 seeds, best of 27), at a large nominal cost.
+# New seeds, because the best of 27 settings on 10 seeds is biased upwards.
+# PPO baseline with the same seeds and protagonist steps: configs/train_ppo_confirm.yaml.
+# Force limits are body-frame [surge N, sway N, yaw Nm].
+# About 22 h per run; 100 runs plus the 50 PPO runs share the 25 GPUs, about 5 days in all.
+# Task = 50 x setting + seed index (tasks 0-49: 10/10/0, 50-99: 20/10/10).
+#   python scripts/launch_slurm.py -c configs/rarl/train_confirm.yaml --submit
+
+config:
+  base: ../base.yaml
+
+project:
+  mode: train
+  experiment_name: rarl_confirm
+
+device: cuda            # cuda | cpu
+
+hpc:
+  partition: GPUQ
+  time: "2-00:00:00"       # About 390 s per round, so 200 rounds about 22 h.
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 2
+  gpus: 1
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/rarl_confirm/
+    job_name: rarl_confirm
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    max_parallel: 25       # Idun allows 25 GPUs per user; SLURM queues the rest.
+    # seed.global seeds the protagonist; the adversary uses seed.global + 1.
+    seeds: [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249]
+    seed_paths: [seed.global]
+    params:
+      rl.rarl.force_limits:
+        - [10.0, 10.0, 0.0]
+        - [20.0, 10.0, 10.0]
+
+  launcher:
+    kind: python
+    command: python -m src.rl.rarl.train_rarl -c configs/rarl/train_confirm.yaml
+
+io:
+  final_model_dir: models/
+  checkpoints:
+    dir: checkpoints/    # Save both players after every completed round.
+
+  # TensorBoard-only logging.
+  logging:
+    enabled: true
+    dir: tb_logs/rarl_confirm
+
+rl:
+  # Same values as configs/train_ppo_local.yaml; anything not listed uses the
+  # Stable-Baselines3 default (gae_lambda 0.95, clip_range 0.2, ent_coef 0.0).
+  protagonist:
+    alg:
+      name: PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        gamma: 0.99
+        n_steps: 2048
+        n_epochs: 10
+    policy:
+      type: MlpPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 64]
+          vf: [64, 64]
+
+  adversary:
+    alg:
+      name: PPO
+      hyperparams:
+        learning_rate: 0.0003
+        batch_size: 256
+        gamma: 0.99
+        n_steps: 2048
+        n_epochs: 10
+    policy:
+      type: MlpPolicy
+      kwargs:
+        net_arch:
+          pi: [64, 64]
+          vf: [64, 64]
+
+  rarl:
+    # One round = protagonist training, then adversary training.
+    # Phase lengths are whole rollouts of n_steps (2048). Both players get the
+    # same budget; the screen gave the adversary 8,192 and it did not learn.
+    rounds: 200            # 4,096,000 steps per player; round_100 checkpoints give the 100-round result.
+    protagonist_timesteps: 20480
+    adversary_timesteps: 20480
+    force_limits: [10.0, 10.0, 0.0]  # Overridden per task by array.params.
+
+seed:
+  global: 0
+
+env: # Configuration of training environment
+  dt: 0.2
+  n_wpts: 2
+  action_repeat: 5
+  wpts_space_multiplicator: 3
+  max_steps: 500
+  simple_path: true
+
+  reward_params:
+    mu_path: 1.0
+    mu_speed: 2.0
+    mu_power: 6.0
+    lambda_path: 0.2
+    lambda_speed: 2.0
+    lambda_power: 5.0
+
+  observation_space: # [min, max] 
+    uvr: [[-10, -10, -10], [10, 10, 10]]
+    rel_target: [[0.0, 0.0], [10.0, 10.0]]
+    rel_yaw: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    speed_error: [[-3.0, -3.0], [3.0, 3.0]]
+    azimuth_angles: [[-3.14159, -3.14159], [3.14159, 3.14159]]
+    thruster_speeds: [[0, 0], [96.225, 96.225]]
+    rel_current_uv: [[-5, -5], [5, 5]]
+
+  odm: # Operational Domain Model
+    seed: 42
+    vessel:
+      dp_mode: false
+      target_speed:
+        min: 0.1
+        max: 1.0
+      
+    guidance:
+      d_tot: 500
+      max_turn_deg: 80.0
+      seg_len_range: [10, 15]
+      smooth_radius: 10
+      start: [0, 0] # North, East
+
+    navigation:
+      states:
+        noise_covariance:
+          # Fixed at R_REVOLT, the noise measure_states really draws.
+          min:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+          max:
+            - 1e-2
+            - 1e-2
+            - 0.0035
+            - 5e-2
+            - 5e-2
+            - 5e-2
+            - 0.0314159
+            - 0.0314159
+            - 0.0314159
+
+    wind:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.05
+      speed:
+        min: 0.0
+        max: 0.0
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.0
+
+    current:
+      angle:
+        min: -3.14159
+        max: 3.14159
+        ornstein_uhlenbeck:
+          attraction: 0.03
+          amplitude: 0.01
+      speed:
+        min: 0.0
+        max: 0.0
+        ornstein_uhlenbeck:
+          attraction: 0.01
+          amplitude: 0.0
+
