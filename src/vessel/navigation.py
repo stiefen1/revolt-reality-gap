@@ -99,8 +99,12 @@ class NavigationRevolt(INavigation):
         current_meas = self.measure_current(current or Current(0, 0))
 
         states_meas = self.measure_states(states)
-        states_estimation = self.state_estimator(control_commands, states_meas, wind_meas, current_meas, theta=theta)
         
+        #using estimates
+        # states_estimation = self.state_estimator(control_commands, states_meas, wind_meas, current_meas, theta=theta)
+        
+        #When using true values
+        states_estimation = states.copy()
         observation = {
             "eta": states_estimation[0:6],
             "nu": states_estimation[6:12],
