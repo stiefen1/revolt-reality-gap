@@ -12,25 +12,25 @@ config:
 
 project:
   mode: train
-  experiment_name: thrust_extreme
+  experiment_name: thrust_extreme_dr
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/thrust_extreme/
+  final_model_dir: models/thrust_extreme_dr/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/thrust_extreme/
+    dir: checkpoints/thrust_extreme_dr/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/thrust_extreme/
+    dir: tb_logs/thrust_extreme_dr/
     interval: 1
 
   logger:
-    dir: thrust_extreme/
+    dir: thrust_extreme_dr/
 
 rl:
   alg:
@@ -66,7 +66,7 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/thrust_extreme/
+    output_dir: slurm_files/thrust_extreme_dr/
     job_name: thrust_coeff
 
   environment:
@@ -84,7 +84,7 @@ hpc:
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster/thrust_extreme.yaml
+    command: python -m src.rl.train -c configs/train_cluster_dr/thrust_extreme_dr.yaml
 
 env: # Configuration of training environment
   dt: 0.2

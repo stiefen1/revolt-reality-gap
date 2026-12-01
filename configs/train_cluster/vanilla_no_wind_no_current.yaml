@@ -12,24 +12,24 @@ config:
 
 project:
   mode: train
-  experiment_name: vanilla
+  experiment_name: vanilla_no_wind_no_current
 
 device: cuda            # cuda | cpu
 
 io:
-  final_model_dir: models/vanilla/
+  final_model_dir: models/vanilla_no_wind_no_current/
   
   checkpoints:
     save_freq: 10_000
-    dir: checkpoints/vanilla/
+    dir: checkpoints/vanilla_no_wind_no_current/
 
   # TensorBoard-only logging.
   logging:
     enabled: true
-    dir: tb_logs/vanilla/
+    dir: tb_logs/vanilla_no_wind_no_current/
     interval: 1
   logger:
-    dir: vanilla/
+    dir: vanilla_no_wind_no_current/
 rl:
   alg:
     name: SAC                  # SAC | PPO
@@ -64,7 +64,7 @@ hpc:
 
   slurm_script:
     enabled: true # Launch done through a slurm file
-    output_dir: slurm_files/vanilla/
+    output_dir: slurm_files/vanilla_no_wind_no_current/
     job_name: demo_array
 
   environment:
@@ -80,7 +80,7 @@ hpc:
 
   launcher:
     kind: python
-    command: python -m src.rl.train -c configs/train_cluster/vanilla.yaml
+    command: python -m src.rl.train -c configs/train_cluster/vanilla_no_wind_no_current.yaml
 
 env: # Configuration of training environment
   dt: 0.2
