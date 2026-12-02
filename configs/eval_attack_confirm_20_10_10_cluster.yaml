@@ -1,0 +1,49 @@
+# Evaluate the attack test [20,10,10] of the RARL confirmation (configs/rarl/attack_confirm_20_10_10_cluster.yaml):
+# the 100 models (ppo_confirm PPO and rarl_confirm RARL 20/10/10, seeds 200-249) on the calm
+# test episodes of configs/test_no_dr.yaml, 200 per model, first without disturbance
+# (results/attack_confirm_20_10_10/nominal), then each against its own fresh adversary with the
+# attackers' force limits [20,10,10] (results/attack_confirm_20_10_10/attack; test_no_dr.yaml's own
+# force_limits are overridden). Same episodes in both, so nominal and attack are paired.
+# About 2 x 100 models x 200 episodes, a few hours on 32 cores. Submit after all 100
+# attackers of the training array have finished.
+# Plots: bash scripts/make_plots.sh attack_confirm_20_10_10 (on the laptop).
+#   python scripts/launch_slurm.py -c configs/eval_attack_confirm_20_10_10_cluster.yaml --submit
+
+hpc:
+  partition: CPUQ
+  time: "12:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 32
+  gpus: 0
+  mem: 32G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/eval_attack_confirm_20_10_10/
+    job_name: eval_attack_confirm_20_10_10
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: false
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/evaluate_runs.py --test-config configs/test_no_dr.yaml
+      --out results/attack_confirm_20_10_10/nominal
+      --experiments ppo_confirm rarl_confirm --groups PPO "RARL 20/10/10"
+      --seeds 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249
+      --set evaluation.n_episodes=200
+      --workers ${hpc.cpus_per_task} &&
+      python scripts/evaluate_runs.py --test-config configs/test_no_dr.yaml
+      --out results/attack_confirm_20_10_10/attack
+      --adversaries results/attack_confirm_20_10_10/attack/adversaries
+      --experiments ppo_confirm rarl_confirm --groups PPO "RARL 20/10/10"
+      --seeds 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249
+      --set evaluation.n_episodes=200 "force_limits=[20,10,10]"
+      --workers ${hpc.cpus_per_task}

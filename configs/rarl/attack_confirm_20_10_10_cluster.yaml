@@ -1,0 +1,46 @@
+# Attack test of the RARL confirmation (RARL paper, Fig. 4), attack [20,10,10]: a fresh adversary
+# is trained against each frozen controller, ppo_confirm (PPO) and rarl_confirm RARL 20/10/10,
+# seeds 200-249 (100 models, one SLURM array task each). The attacker gets the force
+# limits [20,10,10] (the RARL setting's own), the confirmation's training env (no DR) and
+# its adversary hyperparameters; budget and seed are the same for every controller.
+# The other attack, [10,10,0], is configs/rarl/attack_confirm_10_10_0_cluster.yaml.
+# The selection (--experiments, --groups, --seeds) is fixed by name, so other runs cannot
+# shift the task indices; --expect stops a task if it is not exactly 100 runs.
+# The attacker trains on CPU (about 250 steps/s, so 409,600 steps is roughly 30-60 min).
+# Check the selection first:
+#   python scripts/train_attackers.py --list --expect 100 --experiments ppo_confirm rarl_confirm --groups PPO "RARL 20/10/10"
+#   python scripts/launch_slurm.py -c configs/rarl/attack_confirm_20_10_10_cluster.yaml --submit
+# Then evaluate: configs/eval_attack_confirm_20_10_10_cluster.yaml (results/attack_confirm_20_10_10).
+
+hpc:
+  partition: CPUQ
+  time: "04:00:00"
+  ntasks: 1
+  nodes: 1
+  cpus_per_task: 2
+  gpus: 0
+  mem: 16G
+
+  slurm_script:
+    enabled: true
+    output_dir: slurm_files/attack_confirm_20_10_10/
+    job_name: attack_confirm_20_10_10
+
+  environment:
+    modules:
+      - Miniconda3/24.7.1-0
+    conda_env: revolt-reality-gap
+
+  array:
+    enabled: true
+    size: 100              # One task per model: 50 PPO + 50 RARL 20/10/10.
+    max_parallel: 50
+
+  launcher:
+    kind: python
+    command: >-
+      python scripts/train_attackers.py --expect 100
+      --experiments ppo_confirm rarl_confirm --groups PPO "RARL 20/10/10"
+      --seeds 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249
+      --config configs/rarl/train_confirm.yaml --set "rl.rarl.force_limits=[20,10,10]"
+      --out results/attack_confirm_20_10_10/attack
