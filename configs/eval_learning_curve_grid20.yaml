@@ -1,13 +1,13 @@
 # Learning curve of the {0, 10, 20} force grid: every 10th checkpoint (rounds 10, 20, ..., 200;
 # PPO every 204,800 steps) of rarl_grid20 and ppo_grid20 on the calm test episodes (training conditions), without
-# adversary, to see whether rounds 100-200 add anything. 280 runs x 20 checkpoints x 20
-# episodes = 112,000 episodes, about 3 h on 32 cores. Submit it only once: two jobs on the
+# adversary, to see whether rounds 100-200 add anything. 280 runs x 20 checkpoints x 100
+# episodes = 560,000 episodes, about 15 h on 32 cores. Submit it only once: two jobs on the
 # same folder collide.
 #   python scripts/launch_slurm.py -c configs/eval_learning_curve_grid20.yaml --submit
 
 hpc:
   partition: CPUQ
-  time: "12:00:00"
+  time: "2-00:00:00"
   ntasks: 1
   nodes: 1
   cpus_per_task: 32
@@ -31,5 +31,5 @@ hpc:
     kind: python
     command: >-
       python scripts/evaluate_checkpoints.py --test-config configs/test_no_dr.yaml --experiments ppo_grid20 rarl_grid20 --every 10
-      --workers ${hpc.cpus_per_task} --set evaluation.n_episodes=20
+      --workers ${hpc.cpus_per_task} --set evaluation.n_episodes=100
       --out results/grid20/learning_curve

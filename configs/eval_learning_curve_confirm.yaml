@@ -1,13 +1,13 @@
 # Learning curve of the RARL confirmation: every 10th checkpoint (rounds 10, 20, ..., 200;
 # PPO every 204,800 steps) of rarl_confirm and ppo_confirm on the calm test episodes (training conditions), without
-# adversary, to see whether rounds 100-200 add anything. 150 runs x 20 checkpoints x 20
-# episodes = 60,000 episodes, about 1.5 h on 32 cores. Submit it only once: two jobs on the
+# adversary, to see whether rounds 100-200 add anything. 150 runs x 20 checkpoints x 100
+# episodes = 300,000 episodes, about 8 h on 32 cores. Submit it only once: two jobs on the
 # same folder collide.
 #   python scripts/launch_slurm.py -c configs/eval_learning_curve_confirm.yaml --submit
 
 hpc:
   partition: CPUQ
-  time: "12:00:00"
+  time: "1-00:00:00"
   ntasks: 1
   nodes: 1
   cpus_per_task: 32
@@ -31,5 +31,5 @@ hpc:
     kind: python
     command: >-
       python scripts/evaluate_checkpoints.py --test-config configs/test_no_dr.yaml --experiments ppo_confirm rarl_confirm --every 10
-      --workers ${hpc.cpus_per_task} --set evaluation.n_episodes=20
+      --workers ${hpc.cpus_per_task} --set evaluation.n_episodes=100
       --out results/confirm/learning_curve
