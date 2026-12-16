@@ -18,6 +18,14 @@ python scripts/make_table.py $R --out $P/table
 if [ "$(grep -c '^RARL [0-9.]*/' $R/nominal/summary_groups.csv)" -ge 9 ]; then
     python scripts/plot_grid.py $R --out $P
     python scripts/plot_grid.py $R --metric cvar10 --out $P
+    # Episode returns of every setting (violins), DR-combined test on top and calm test below.
+    python scripts/plot_grid_distribution.py $R --out $P/grid_distribution.png \
+        --highlight "RARL 10/10/0" "RARL 20/10/10"
+    # Learning curve of PPO, the loop without force and the two settings taken to the confirmation.
+    if [ -d $R/learning_curve ]; then
+        python scripts/plot_learning_curve.py $R/learning_curve --out $P/learning_curve.png \
+            --groups PPO "RARL 0 N" "RARL 10/10/0" "RARL 20/10/10"
+    fi
     echo "All plots in $P"
     exit 0
 fi
@@ -63,9 +71,16 @@ robustness() {
     python scripts/plot_robustness.py "$@" --xlabel "$XLABEL" --out $P/robustness_$NAME_
     python scripts/plot_improvement.py "$@" --xlabel "$XLABEL" --out $P/robustness_${NAME_}_improvement
 }
-robustness current "Maximum current speed (m/s)" $R/nominal=0.1 $R/current_0.2=0.2 $R/current_0.3=0.3 \
+# Wind and current of the nominal test: none on the calm test (configs/test_no_dr.yaml,
+# which has a current_0.1 folder), otherwise 0.1 m/s current and 5 m/s wind.
+CURRENT0=0.1; WIND0=5
+[ -d $R/current_0.1 ] && { CURRENT0=0; WIND0=0; }
+CURRENT_EXTRA=""; WIND_EXTRA=""
+[ -d $R/current_0.1 ] && CURRENT_EXTRA="$R/current_0.1=0.1"
+[ -d $R/wind_5 ] && WIND_EXTRA="$R/wind_5=5"
+robustness current "Maximum current speed (m/s)" $R/nominal=$CURRENT0 $CURRENT_EXTRA $R/current_0.2=0.2 $R/current_0.3=0.3 \
     $R/current_0.4=0.4 $R/current_0.5=0.5
-robustness wind "Maximum wind speed (m/s)" $R/nominal=5 $R/wind_7.5=7.5 $R/wind_10=10 \
+robustness wind "Maximum wind speed (m/s)" $R/nominal=$WIND0 $WIND_EXTRA $R/wind_7.5=7.5 $R/wind_10=10 \
     $R/wind_12.5=12.5 $R/wind_15=15
 robustness mass "Mass scale" $R/mass_0.5=0.5 $R/mass_0.75=0.75 $R/nominal=1 \
     $R/mass_1.25=1.25 $R/mass_1.5=1.5
@@ -80,6 +95,15 @@ for SIDE in port starboard; do
             $R/${SIDE}_0.75=0.75 $R/${SIDE}_0.875=0.875 $R/nominal=1
     fi
 done
+
+# All sweeps in one figure (mean and CVaR 10% per sweep), if the calm-base sweeps were run.
+[ -d $R/current_0.1 ] && python scripts/plot_sweeps_panel.py $R --out $P/robustness_panel.png
+
+# Episode returns as dots on the calm test and the three domain randomization tests, if evaluated.
+if [ -d $R/domain_random_env ] && [ -d $R/domain_random_vessel ] && [ -d $R/domain_random ]; then
+    python scripts/plot_episode_strip.py $R/nominal=Calm $R/domain_random_env=DR-env \
+        $R/domain_random_vessel=DR-vessel $R/domain_random=DR-combined --out $P/episode_strip.png
+fi
 
 # Improvement over PPO against the adversary limit, if there are several RARL groups:
 # surge on the x-axis for the force sweep ("RARL 10 N") and the surge sweep ("RARL 10/5/0"),

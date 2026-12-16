@@ -28,6 +28,7 @@ def apply_style() -> None:
         "axes.facecolor": SURFACE,
         "savefig.facecolor": SURFACE,
         "figure.dpi": 150,
+        "savefig.dpi": 300,
         "font.size": 10,
         "text.color": INK,
         "axes.labelcolor": INK_SECONDARY,
@@ -78,6 +79,13 @@ def run_label(method: str, info: dict) -> str:
     if method == "RARL" and info.get("force_ramp_rounds"):
         label += f" ramp{info['force_ramp_rounds']}"
     return label
+
+
+def display_label(label: str) -> str:
+    """Label as written in the report: "RARL 10/10/0" -> "RARL [10, 10, 0]", "RARL 0 N" -> "RARL [0, 0, 0]"."""
+    if not label.startswith("RARL"):
+        return label
+    return "RARL [" + ", ".join(f"{f:g}" for f in force_limits(label)) + "]"
 
 
 def group_limits(label: str) -> tuple[float, ...]:

@@ -42,19 +42,19 @@ LEVELS = [0.0, 5.0, 10.0]  # Replaced in main by the limits found in the results
 # Result folders that are test conditions: nominal, the model-error sweeps (scripts/run_robustness.py)
 # and the domain randomization tests (domain_random, domain_random_env, domain_random_vessel).
 CONDITION_PREFIXES = ("nominal", "current_", "wind_", "mass_", "damping_", "thrust_", "domain_random")
-AXES = [("surge", "Surge limit (N)"), ("sway", "Sway limit (N)"), ("yaw", "Yaw limit (Nm)")]
+AXES = [("surge", "Surge limit (N)"), ("sway", "Sway limit (N)"), ("yaw", "Yaw limit (N·m)")]
 # Key conditions for the effects plot and the heatmaps (folder name, label), in a fixed colour order.
-KEY_CONDITIONS = [("nominal", "Nominal"), ("thrust_0.5", "Thrust 0.5"), ("damping_1.5", "Damping 1.5"),
+KEY_CONDITIONS = [("nominal", "Calm"), ("thrust_0.5", "Thrust 0.5"), ("damping_1.5", "Damping 1.5"),
                   ("mass_1.5", "Mass 1.5"), ("current_0.5", "Current 0.5 m/s"), ("wind_15", "Wind 15 m/s"),
-                  ("domain_random_env", "DR environment"), ("domain_random_vessel", "DR vessel"),
-                  ("domain_random", "DR combined")]
+                  ("domain_random_env", "DR-env"), ("domain_random_vessel", "DR-vessel"),
+                  ("domain_random", "DR-combined")]
 # One stern thruster weakened (run_robustness.py port/starboard sweeps): its own effects plot,
 # kept out of CONDITION_PREFIXES so the overall and off-nominal means stay as before.
 ONE_SIDED_CONDITIONS = [("nominal", "Nominal"), ("port_0.5", "Port 0.5"), ("starboard_0.5", "Starboard 0.5"),
                         ("port_0.75", "Port 0.75"), ("starboard_0.75", "Starboard 0.75")]
 CONDITION_COLORS = ["#1c5cab", "#1f9e89", "#c2410c", "#7c3aed", "#52514e", "#ca8a04", "#0e7490", "#be185d",
                     "#4d7c0f"]
-METRIC_NAMES = {"mean_reward": "expected return", "cvar10": "CVaR 10%"}
+METRIC_NAMES = {"mean_reward": "mean return", "cvar10": "CVaR$_{10}$"}
 # Rows of the single-axis plot (columns of summary_models.csv).
 SINGLE_AXIS_METRICS = {"mean_reward": "expected return", "iqm_reward": "IQM", "cvar20": "CVaR 20%",
                        "cvar10": "CVaR 10%"}
@@ -127,13 +127,9 @@ def plot_effects(data: pd.DataFrame, conditions: list[tuple[str, str]], metric: 
     """Effect of each axis, averaged over the other two limits."""
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2), sharey=True)
     draw_effects(axes, data, conditions)
-    axes[0].set_ylabel(f"Improvement over PPO, {METRIC_NAMES[metric]} (%)")
-    axes[-1].legend(title="Test condition", loc="upper left", bbox_to_anchor=(1.02, 1))
-    fig.suptitle(f"Effect of each adversary limit on {METRIC_NAMES[metric]}, averaged over the other two limits",
-                 x=0.01, ha="left", fontsize=11, color=INK)
-    fig.text(0.01, 0.01, "Line: mean over all RARL models with that limit. Band: 95% bootstrap confidence interval "
-             "over those models (PPO's own uncertainty not included).", fontsize=8, color=INK_SECONDARY)
-    fig.tight_layout(rect=(0, 0.04, 1, 0.95))
+    axes[0].set_ylabel(f"Difference to PPO, {METRIC_NAMES[metric]} (%)")
+    axes[-1].legend(title="Test", loc="upper left", bbox_to_anchor=(1.02, 1))
+    fig.tight_layout()
     fig.savefig(out)
     plt.close(fig)
 
